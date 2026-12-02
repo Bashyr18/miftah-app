@@ -8,7 +8,8 @@ module.exports = async (p) => {
   const desk = process.env.GUIDE === 'desk', VAR = process.env.VARIANT || 'light', only = process.env.ONLY ? process.env.ONLY.split(',') : null;
   const VL = VAR === 'ar' ? 'ar' : 'en', VT = VAR === 'dark' ? 'dark' : 'light', root = process.argv[3], out = path.join(root, VAR); fs.mkdirSync(out, { recursive: true });
   const marksFile = path.join(root, 'marks.json'), marks = fs.existsSync(marksFile) ? JSON.parse(fs.readFileSync(marksFile, 'utf8')) : {};
-  const W = desk ? 1600 : 390, H = desk ? 1000 : 844, S = desk ? 1.25 : 2;
+  /* SHOT_W/SHOT_H/SHOT_S size the phone screens differently, e.g. 400 800 2.7 for Google Play's 1080 × 2160 */
+  const W = +process.env.SHOT_W || (desk ? 1600 : 390), H = +process.env.SHOT_H || (desk ? 1000 : 844), S = +process.env.SHOT_S || (desk ? 1.25 : 2);
   const wait = ms => p.wait(ms);
   if (!desk) await p.open('#/home');
   for (let i = 0; i < 80 && !(await p.eval('!!(window.A && A.S && window.Print)').catch(() => false)); i++) await wait(200);
