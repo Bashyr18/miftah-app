@@ -6,6 +6,8 @@
   if (location.origin !== 'https://miftah.example' || (location.pathname !== '/' && location.pathname !== '/index.html') || window.top !== window || !(window.chrome && chrome.webview)) return;
   var BRIDGE_TOKEN = '__MIFTAH_TOKEN__';
   window.MIFTAH_DESKTOP = true;
+  /* a Microsoft Store copy is updated by the Store, like a Google Play copy (web/js/core/update.js) */
+  if ('__MIFTAH_STORE__' === '1') window.MIFTAH_PLAY = true;
   /* the document may not exist yet at this point */
   var mark = function () { document.documentElement.classList.add('is-desk'); };
   if (document.documentElement) mark(); else document.addEventListener('readystatechange', mark, { once: true });

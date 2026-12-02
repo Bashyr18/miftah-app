@@ -612,7 +612,7 @@
     var can = window.Upd && Upd.can();
     return {
       html: head(L(['Updates', 'التحديثات']), L(['Miftāḥ checks only when you ask, or once a week if you turn that on. Your family’s record is never touched by an update.', 'لا يتحقق مفتاح إلا حين تطلب، أو مرة في الأسبوع إن فعّلت ذلك. التحديث لا يمسّ سجل أسرتك.']), 'parent', T('Parents')) +
-        '<div class="wrap" style="margin-top:14px">' + (can ? Upd.card('updates') : '<div class="card"><p>' + esc(L(['Downloads from Google Play update through Google Play. Browser builds update when their source is replaced.', 'تُحدَّث نسخ متجر Google Play من خلال المتجر. وتُحدَّث نسخ المتصفح عند استبدال مصدرها.'])) + '</p></div>') + '</div>',
+        '<div class="wrap" style="margin-top:14px">' + (can ? Upd.card('updates') : '<div class="card"><p>' + esc(L([A.N.has() ? 'This copy came from an app store, which keeps it up to date.' : 'In a web browser Miftāḥ is always the newest version.', A.N.has() ? 'جاءت هذه النسخة من متجر تطبيقات، وهو يحدّثها.' : 'في المتصفح يكون مفتاح دائمًا بأحدث إصدار.'])) + '</p></div>') + '</div>',
       mount: function () { if (can) Upd.bind(); }
     };
   }

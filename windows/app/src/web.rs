@@ -86,7 +86,7 @@ pub fn init(a: &Rc<App>) -> std::result::Result<(), String> {
             Ok(())
         })), &mut t);
 
-        let shim = SHIM.replace("__MIFTAH_TOKEN__", bridge_token());
+        let shim = SHIM.replace("__MIFTAH_TOKEN__", bridge_token()).replace("__MIFTAH_STORE__", if crate::bridge::packaged() { "1" } else { "0" });
         mc::add_script(v, &shim);
         let _ = v.AddWebResourceRequestedFilter(&h(&format!("{}/*", ORIGIN)), COREWEBVIEW2_WEB_RESOURCE_CONTEXT_ALL);
         let env = w.env.clone();

@@ -571,7 +571,7 @@
     var body = '';
     /* no install card: Miftah-Setup.exe installs Miftah like any Windows program, so this page never asks */
     body += '<div class="dk-grid2"><section class="card"><h3>' + esc(L(['Window', 'النافذة'])) + '</h3>' +
-      sw('startup', i.startup, L(['Start with Windows', 'شغّل مع ويندوز']), L(['Quietly, in the tray, ready for the phone and the reminder', 'بهدوء في شريط المهام، جاهزًا للهاتف والتذكير'])) +
+      (i.startup == null ? '' : sw('startup', i.startup, L(['Start with Windows', 'شغّل مع ويندوز']), L(['Quietly, in the tray, ready for the phone and the reminder', 'بهدوء في شريط المهام، جاهزًا للهاتف والتذكير']))) +
       sw('tray', i.tray, L(['Keep in the tray when closed', 'أبقه في شريط المهام عند الإغلاق']), L(['So a paired phone can join its record at any time', 'ليتمكن الهاتف المقترن من الدمج في أي وقت'])) +
       '<div class="dk-zoom"><span class="grow"><b>' + esc(L(['Size of everything', 'حجم كل شيء'])) + '</b><small>' + kbd('Ctrl') + kbd('+') + ' / ' + kbd('−') + '</small></span><input type="range" min="70" max="200" step="10" value="' + z + '" id="pc-z" aria-label="' + esc(L(['Size', 'الحجم'])) + '"><output id="pc-zo">' + A.num(z) + '%</output></div>' +
       '<div class="dk-row2"><button class="btn ghost" id="pc-full">' + ic('full', 18) + '<span>' + esc(L(['Full screen', 'ملء الشاشة'])) + '</span></button><button class="btn ghost" id="pc-keys">' + ic('kbd', 18) + '<span>' + esc(L(['Keyboard shortcuts', 'اختصارات لوحة المفاتيح'])) + '</span></button></div></section>';

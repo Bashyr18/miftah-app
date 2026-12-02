@@ -48,7 +48,36 @@ fn base(id: &GUID, test_sub: &str) -> PathBuf { match test() { Some(t) => Path::
 
 pub fn dir() -> PathBuf { base(&FOLDERID_LocalAppData, "LocalAppData").join("Programs").join("Miftah") }
 pub fn exe() -> PathBuf { dir().join("Miftah.exe") }
-pub fn data_dir() -> PathBuf { crate::env("MIFTAH_DATA").map(PathBuf::from).unwrap_or_else(|| known(&FOLDERID_LocalAppData).join("Miftah")) }
+/* A Microsoft Store copy runs from ...\WindowsApps\<Name>_<Version>_<Arch>_<Resource>_<PublisherId>\Miftah.exe.
+   Its family name (<Name>_<PublisherId>) names the package's own folder, which Windows never redirects. */
+pub fn package_family(exe: &Path) -> Option<String> {
+    let full = exe.parent()?;
+    if !full.parent()?.file_name()?.to_string_lossy().eq_ignore_ascii_case("WindowsApps") { return None; }
+    let full = full.file_name()?.to_string_lossy().into_owned();
+    let parts: Vec<&str> = full.split('_').collect();
+    if parts.len() != 5 || parts[0].is_empty() || parts[4].is_empty() { return None; }
+    Some(format!("{}_{}", parts[0], parts[4]))
+}
+pub fn data_dir() -> PathBuf {
+    if let Some(d) = crate::env("MIFTAH_DATA") { return PathBuf::from(d); }
+    let local = known(&FOLDERID_LocalAppData);
+    match package_family(Path::new(&crate::exe_path())) {
+        Some(family) => local.join("Packages").join(family).join("LocalState").join("Miftah"),
+        None => local.join("Miftah"),
+    }
+}
+
+#[cfg(test)]
+mod package_tests {
+    use super::package_family;
+    use std::path::Path;
+    #[test]
+    fn store_copy_uses_its_package_folder() {
+        let exe = Path::new(r"C:\Program Files\WindowsApps\Bashyr.Miftah_2.8.2.0_x64__8wekyb3d8bbwe\Miftah.exe");
+        assert_eq!(package_family(exe).as_deref(), Some("Bashyr.Miftah_8wekyb3d8bbwe"));
+        assert_eq!(package_family(Path::new(r"C:\Users\a\AppData\Local\Programs\Miftah\Miftah.exe")), None);
+    }
+}
 pub fn start_link() -> PathBuf { base(&FOLDERID_Programs, "Start").join(format!("{}.lnk", APP_NAME)) }
 pub fn desktop_link() -> PathBuf { base(&FOLDERID_Desktop, "Desktop").join(format!("{}.lnk", APP_NAME)) }
 

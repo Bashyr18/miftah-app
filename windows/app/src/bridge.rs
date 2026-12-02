@@ -12,6 +12,8 @@ use crate::{app, dialogs, link, net, store, CODE, VERSION};
 const UPD_FROM: &str = "https://github.com/Bashyr18/miftah-app/releases/";
 
 pub fn running_installed() -> bool { installer::same(Path::new(&mc::exe_path()), &installer::exe()) }
+/* installed from the Microsoft Store (an MSIX package): the Store updates the app, and Windows starts it, so neither is done here */
+pub fn packaged() -> bool { mc::exe_path().to_ascii_lowercase().contains(r"\windowsapps\") }
 
 fn post(script: String) { mc::post(move || if let Some(a) = app() { a.post(&script) }); }
 fn toast(en: &'static str, ar: &'static str) { mc::post(move || if let Some(a) = app() { a.toast(en, ar) }); }
@@ -44,8 +46,8 @@ pub fn call(name: &str, body: &[u8]) -> Option<Value> {
         "loadRestorePoint" => std::fs::read_to_string(store::root().join("before-restore.json")).ok().map(Value::String),
         "loadState" => Some(store::load_state().map(Value::String).unwrap_or(Value::Null)),
         "version" => Some(json!(VERSION)),
-        "updateCheck" => { update_check(); Some(json!(true)) }
-        "updateInstall" => Some(json!(update_install(s(0), s(1)))),
+        "updateCheck" => { if packaged() { return Some(json!(false)); } update_check(); Some(json!(true)) }
+        "updateInstall" => Some(json!(!packaged() && update_install(s(0), s(1)))),
         "lastTheme" => Some(json!(store::get_str("theme").unwrap_or_default())),
         "rememberTheme" => {
             let t = s(0);
@@ -149,7 +151,7 @@ pub fn call(name: &str, body: &[u8]) -> Option<Value> {
             let o = json!({
                 "version": VERSION, "machine": link::name(), "data": store::root().to_string_lossy(),
                 "installed": installer::installed(), "portable": !running_installed(),
-                "tray": store::flag("tray"), "startup": installer::starts_with_windows(),
+                "tray": store::flag("tray"), "startup": if packaged() { Value::Null } else { json!(installer::starts_with_windows()) },
                 "link": a.link.running(), "addresses": link::addresses(), "phones": phones,
                 "zoom": zoom, "full": a.full.get(), "focus": a.focus_lock.get(),
                 "backups": store::backups(), "audio": store::audio_stats(),
@@ -163,7 +165,7 @@ pub fn call(name: &str, body: &[u8]) -> Option<Value> {
                 let Some(a) = app() else { return };
                 match key.as_str() {
                     "tray" => { store::set("tray", json!(on)); a.tray(on); }
-                    "startup" => installer::start_with_windows(on, &if installer::exe().exists() { installer::exe() } else { PathBuf::from(mc::exe_path()) }),
+                    "startup" if !packaged() => installer::start_with_windows(on, &if installer::exe().exists() { installer::exe() } else { PathBuf::from(mc::exe_path()) }),
                     "link" => {
                         store::set("link", json!(on));
                         if on {

@@ -1,0 +1,7 @@
+{
+  "_comment": "From Partner Center > Miftāḥ > Product management > Product identity. Replace the three values marked FILL, then run python -I tools/build_msix.py",
+  "displayName": "Miftāḥ",
+  "identityName": "FILL: Package/Identity/Name, e.g. 12345Bashyr.Miftah",
+  "publisher": "FILL: Package/Identity/Publisher, e.g. CN=XXXXXXXX-XXXX-XXXX-XXXX-XXXXXXXXXXXX",
+  "publisherDisplayName": "FILL: Package/Properties/PublisherDisplayName"
+}
