@@ -25,7 +25,7 @@ html = re.sub(r'<meta http-equiv="Content-Security-Policy" content="[^"]*">', '<
 html = re.sub(r'<link rel="preload"[^>]*>\n?', '', html)
 html = html.replace('<link rel="icon" href="icon.svg" type="image/svg+xml">', '<link rel="icon" href="%s" type="image/svg+xml">' % icon)
 html = html.replace('<link rel="stylesheet" href="app.css">', '<style>\n' + css + '\n</style>')
-boot = '<script>window.MIFTAH_WEB_AUDIO=true;window.ASSETS=' + json.dumps(assets) + ';</script>\n'
+boot = '<script>window.MIFTAH_WEB_AUDIO=true;window.ASSETS=' + json.dumps(assets) + ';\n' + read('quran-rest.js').replace('</script', '<\\\\/script') + '</script>\n'
 html = html.replace('<script src="theme0.js" data-early></script>', '<script>' + read('theme0.js') + '</script>')
 html = html.replace('<script src="app.js"></script>', boot + '<script>\n' + js.replace('</script', '<\\/script') + '\n</script>')
 assert 'src="app.js"' not in html and 'href="app.css"' not in html

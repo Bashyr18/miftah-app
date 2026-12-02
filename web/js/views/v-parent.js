@@ -230,6 +230,7 @@
   A.V.parent = function (args) {
     if (!open()) return gate();
     if (args[0] === 'settings') return settings();
+    if (args[0] === 'week') return A.teachingWeek();
     if (args[0] === 'me') return mePage();
     if (args[0] === 'updates') return updatesPage();
     if (args[0] === 'voices') return voices();
@@ -550,6 +551,8 @@
         $$('[data-room]', v).forEach(function (b) { b.onclick = function () { p.off = p.off || {}; p.off[b.dataset.room] = !p.off[b.dataset.room]; A.D(p.id).path = null; A.saveNow(); var sw = $('.switch', b); if (sw) sw.classList.toggle('on', !p.off[b.dataset.room]); else A.rerender(); }; });
         $('#del-c', v).onclick = function () {
           var el = this; if (el.dataset.arm !== '1') { el.dataset.arm = '1'; el.textContent = T('Tap again to remove for good'); return; }
+          A.S.deletedProfiles = A.S.deletedProfiles || {};
+          A.S.deletedProfiles[p.id] = A.now().getTime();
           A.S.profiles = A.S.profiles.filter(function (x) { return x.id !== p.id; }); delete A.S.data[p.id]; if (A.S.cur === p.id) A.S.cur = A.S.profiles[0] ? A.S.profiles[0].id : null; A.saveNow(); A.go('parent');
         };
       }
@@ -609,7 +612,7 @@
     var can = window.Upd && Upd.can();
     return {
       html: head(L(['Updates', 'التحديثات']), L(['Miftāḥ checks only when you ask, or once a week if you turn that on. Your family’s record is never touched by an update.', 'لا يتحقق مفتاح إلا حين تطلب، أو مرة في الأسبوع إن فعّلت ذلك. التحديث لا يمسّ سجل أسرتك.']), 'parent', T('Parents')) +
-        '<div class="wrap" style="margin-top:14px">' + (can ? Upd.card('updates') : '<div class="card"><p>' + esc(L(['In a web browser Miftāḥ is always the newest version. Updates are for the Android and Windows apps.', 'في المتصفح يكون مفتاح دائمًا بأحدث إصدار. التحديثات لتطبيقَي أندرويد وويندوز.'])) + '</p></div>') + '</div>',
+        '<div class="wrap" style="margin-top:14px">' + (can ? Upd.card('updates') : '<div class="card"><p>' + esc(L(['Downloads from Google Play update through Google Play. Browser builds update when their source is replaced.', 'تُحدَّث نسخ متجر Google Play من خلال المتجر. وتُحدَّث نسخ المتصفح عند استبدال مصدرها.'])) + '</p></div>') + '</div>',
       mount: function () { if (can) Upd.bind(); }
     };
   }
@@ -629,7 +632,7 @@
         (A.N.has() ? '<button class="li" id="s-rem"><span class="grow"><b>' + esc(T('School-time reminder')) + '</b><small>' + esc(T(S.remind.on ? 'Quiet, once a day' : 'Off')) + (isDesk && S.remind.on ? ' · ' + esc(L(['Keep Miftāḥ open or in the tray', 'أبقِ مفتاح مفتوحًا أو في شريط المهام'])) : '') + '</small></span><span class="switch ' + (S.remind.on ? 'on' : '') + '"></span></button>' + (S.remind.on ? '<div class="li"><span class="grow"><b>' + esc(T('At')) + '</b></span><input type="time" id="s-time" class="input" style="width:130px;height:46px;font-size:16px" value="' + ('0' + S.remind.h).slice(-2) + ':' + ('0' + S.remind.m).slice(-2) + '"></div>' : '') + (!isDesk ? '<button class="li" id="s-wid"><span class="grow"><b>' + esc(T('Add to the home screen')) + '</b><small>' + esc(T('Today’s path as a widget')) + '</small></span></button>' : '') : '') + '</div></div>' +
         '<div class="card"><div class="lst"><a class="li" href="#/parent/me">' + A.grownAvatar(36) + '<span class="grow"><b>' + esc(A.grown() ? A.grown().name : L(['Your profile', 'ملفّك'])) + '</b><small>' + esc(A.grown() ? L(A.ROLES[A.grown().role] || A.ROLES.parent) : L(['Your name and role, parent or teacher', 'اسمك ودورك: وليّ أمر أو معلّم'])) + '</small></span>' + A.icon('next', 18) + '</a></div></div>' +
         (A.N.has() ? '<div class="card" data-fold="1"><h3>' + esc(L(['Downloaded Qurʾān audio', 'صوت القرآن المحمّل'])) + '</h3><p style="color:var(--t2);font-size:13.5px;line-height:1.45;margin-bottom:8px">' + esc(au.files ? L(['Saved on this device: ', 'محفوظ على هذا الجهاز: ']) + auSize + ' (' + A.num(au.files) + ' ' + L(['files', 'ملف']) + '). ' + L(['Bundled sūrahs and family recordings are never removed.', 'لا تُحذف السور المدمجة ولا تسجيلات الأسرة أبدًا.']) : L(['Only built-in recordings are stored right now.', 'لا توجد تحميلات إضافية الآن.'])) + '</p>' + (au.files ? '<button class="btn ghost sm" id="s-au-clr">' + esc(L(['Clear downloaded audio', 'مسح الصوت المحمّل'])) + '</button>' : '') + '</div>' : '') +
-        '<div class="card" data-fold="1"><h3>' + esc(T('Your family’s data')) + '</h3><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn sec sm" id="s-exp">' + esc(T('Back up')) + '</button><button class="btn sec sm" id="s-imp">' + esc(T('Restore')) + '</button><button class="btn sec sm" data-a="s-sync">' + esc(L(['Devices', 'الأجهزة'])) + '</button>' + (isDesk ? '<a class="btn sec sm" href="#/desk/pc">' + esc(L(['This computer', 'هذا الحاسوب'])) + '</a>' : '') + '</div></div>' +
+        '<div class="card" data-fold="1"><h3>' + esc(T('Your family’s data')) + '</h3><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn sec sm" id="s-exp">' + esc(T('Back up')) + '</button><button class="btn sec sm" id="s-imp">' + esc(T('Restore')) + '</button><button class="btn sec sm" id="s-recovery">' + esc(L(['Undo the last restore', 'تراجع عن الاستعادة الأخيرة'])) + '</button><button class="btn sec sm" data-a="s-sync">' + esc(L(['Devices', 'الأجهزة'])) + '</button>' + (isDesk ? '<a class="btn sec sm" href="#/desk/pc">' + esc(L(['This computer', 'هذا الحاسوب'])) + '</a>' : '') + '</div></div>' +
         (window.Upd && Upd.can() ? Upd.card('settings') : '') + '</div>',
       mount: function (v) {
         /* a choice changes in place; only a new language redraws the page, since every word on it changes */
@@ -652,9 +655,14 @@
           if (A.N.has()) { pendingBackup = true; A.N.call('exportFile', name, json); }
           else { A.S.lastBackup = A.now().getTime(); A.saveNow(); var u = URL.createObjectURL(new Blob([json], { type: 'application/json' })), a = document.createElement('a'); a.href = u; a.download = name; a.click(); setTimeout(function () { URL.revokeObjectURL(u); }, 60000); }
         };
+        $('#s-recovery', v).onclick = function () {
+          var backup = A.Sync.loadRestorePoint();
+          if (backup) window.__native.onImport(backup);
+          else A.toast(L(['No restore point has been saved.', 'لم تُحفظ نقطة استعادة.']));
+        };
         $('#s-imp', v).onclick = function () {
           A.__syncIn = false;
-          if (A.N.has()) { A.N.call('importFile'); return; }
+          if (A.N.has()) { A.N.call('importFile', 'restore'); return; }
           var f = document.createElement('input'); f.type = 'file'; f.accept = 'application/json'; f.onchange = function () { var r = new FileReader(); r.onload = function () { window.__native.onImport(r.result); }; r.readAsText(f.files[0]); }; f.click();
         };
       }
@@ -662,7 +670,31 @@
   }
   window.__native.onImport = function (txt) {
     if (!A.grownOpen()) return;
-    try { var o = A.Sync.parse(txt); if (!o || !Array.isArray(o.profiles)) throw 0; delete o.upd; o.pin = A.S.pin; o.gate = A.S.gate; A.S = A.shape(o); if (A.Books) A.Books.register(); A.saveNow(); A.toast(T('Restored')); A.go('parent'); A.rerender(); } catch (e) { A.toast(T('That file could not be read')); }
+    var o;
+    try { o = A.Sync.readFamily(txt); } catch (e) { A.toast(T('That file could not be read')); return; }
+    var date = typeof o.savedAt === 'number' && o.savedAt > 0 && Number.isFinite(new Date(o.savedAt).getTime()) ?
+      new Date(o.savedAt).toLocaleDateString(A.ar() ? 'ar' : 'en') : '';
+    var names = o.profiles.map(function (p) { return p.name; }).join(' · ');
+    var summary = (date ? date + ' · ' : '') + (names || L(['No learner profiles', 'لا توجد ملفات متعلّمين']));
+    A.sheet(L(['Restore this backup?', 'هل تستعيد هذه النسخة؟']), '<p>' + esc(summary) + '</p><p>' +
+      esc(L(['This replaces the learning record. Today’s record is saved first. A record backup does not carry audio or other attachments.', 'تستبدل هذه النسخة سجل التعلّم. يُحفظ سجل اليوم أولًا. لا يتضمّن ملف السجل الصوت أو المرفقات الأخرى.'])) +
+      '</p><button class="btn pri wide" id="restore-confirm">' + esc(T('Restore')) + '</button>', function (sheet) {
+      $('#restore-confirm', sheet).onclick = function () {
+        if (!A.grownOpen()) { A.closeSheet(); return; }
+        if (!A.Sync.saveRestorePoint()) {
+          A.toast(L(['Could not save today’s record first.', 'تعذّر حفظ سجل اليوم أولًا.']));
+          return;
+        }
+        var old = A.S;
+        Object.assign(o, { pin: old.pin, gate: old.gate, upd: old.upd, remind: old.remind, activityDevice: old.activityDevice, savedAt: old.savedAt });
+        A.Sync.resetPending();
+        A.S = A.shape(o);
+        if (A.Books) A.Books.register();
+        A.closeSheet();
+        A.saveNow(function (ok) { A.toast(T(ok ? 'Restored' : 'Not saved')); });
+        A.go('parent', {replace:true});
+      };
+    });
   };
   window.__native.onExported = function (ok) { if (ok && pendingBackup) { A.S.lastBackup = A.now().getTime(); A.saveNow(); } pendingBackup = false; A.toast(T(ok ? 'Saved' : 'Not saved')); };
 
@@ -698,7 +730,13 @@
             if (!A.N.has()) { A.toast(T('Recording works in the phone app.')); return; }
             if (cur && cur !== b) return;
             if (!cur) { if (A.N.call('recStart', b.dataset.rec)) { cur = b; b.classList.add('rec'); } else A.micHelp(); }
-            else { A.N.call('recStop'); b.classList.remove('rec'); cur = null; Voice.refreshVoices(); A.toast(T('Saved')); setTimeout(A.rerender, 300); }
+            else {
+              b.classList.remove('rec'); b.disabled = true;
+              Voice.finishRecording(b.dataset.rec, function (ok) {
+                cur = null; b.disabled = false; A.toast(T(ok ? 'Saved' : 'Not saved'));
+                if (b.isConnected) A.rerender();
+              });
+            }
           };
         });
       }
@@ -783,7 +821,7 @@
     sh.innerHTML = '<div class="sheet-h"><h2 id="' + tid + '">' + esc(title) + '</h2><button class="sheet-x" type="button" aria-label="' + esc(A.L(['Close', 'إغلاق'])) + '">' + A.icon('close', 20) + '</button></div><div class="sheet-b">' + html + '</div>';
     sh.querySelector('.sheet-x').onclick = function () { A.closeSheet(); };
     document.body.appendChild(bg); document.body.appendChild(sh);
-    sheetStack.push([bg, sh, prev]); bg.onclick = function () { A.closeSheet(); };
+    sheetStack.push([bg, sh, prev, opts && opts.onClose]); bg.onclick = function () { A.closeSheet(); };
     bindSheetKey();
     requestAnimationFrame(function () { bg.classList.add('on'); sh.classList.add('on'); });
     if (mount) mount(sh);
@@ -795,7 +833,8 @@
     if (!sheetStack.length) return false;
     var s = sheetStack.pop(), prev = s[2];
     if (!sheetStack.length && sheetKey) { document.removeEventListener('keydown', sheetKey); sheetKey = null; }
-    s[0].classList.remove('on'); s[1].classList.remove('on');
+    s[0].classList.remove('on'); s[1].classList.remove('on'); s[1].inert = true; s[1].removeAttribute('aria-modal');
+    if (s[3]) s[3]();
     setTimeout(function () { s[0].remove(); s[1].remove(); }, 300);
     if (prev && prev.isConnected && typeof prev.focus === 'function') { try { prev.focus({ preventScroll: true }); } catch (e) { try { prev.focus(); } catch (e2) { } } }
     return true;

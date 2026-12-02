@@ -66,7 +66,23 @@ body[data-age="3"] .pl-msg,body[data-age="4"] .pl-msg{min-height:44px}
 .lab-grid .ti:focus-visible,.lab-filters .seg:focus-visible{outline:2px solid var(--gold2);outline-offset:3px}
 .lab-grid .lab-i .grow{min-width:0;overflow-wrap:anywhere}
 .lab-grid .lab-i small{line-height:1.45}
-.surah-index,.surah-jump,.course-editor{display:none}
+.course-editor{display:none}
+#surah-open-index{margin:12px var(--g)}
+.surah-index{display:none;gap:8px;padding:12px;min-width:0}
+.surah-index.is-open{display:grid;margin-inline:var(--g)}
+.surah-index-list{max-height:42dvh}
+.surah-jump{display:flex;align-items:center;flex-wrap:wrap;gap:8px 12px;max-width:780px;margin:12px auto 0;
+  padding:8px var(--g);background:var(--s1);border:1px solid var(--line);border-radius:var(--r2);color:var(--t2)}
+.surah-jump select{width:auto;max-width:100%;min-height:44px}
+.surah-index label{font-weight:700;font-size:14px}
+.surah-index-list{display:grid;align-content:start;gap:2px;overflow:auto;overscroll-behavior:contain}
+.surah-index-link{min-height:44px;display:flex;align-items:center;gap:8px;padding:6px 8px;border-radius:var(--r2);color:var(--t1)}
+.surah-index-link b,.surah-index-link small{display:block}
+.surah-index-link small,.surah-index-num,.surah-empty{color:var(--t2);font-size:12px}
+.surah-index-num{min-width:27px}
+.surah-index-link:hover{background:var(--s2)}
+.surah-index-link[aria-current]{background:var(--s3);box-shadow:inset 0 0 0 1px var(--line2)}
+.surah-index-link>span:last-child:not(.grow){color:var(--ok)}
 .surah-reading{max-width:780px;margin-inline:auto;padding-inline:var(--g);padding-block-end:calc(116px + var(--sab,0px))}
 .surah-reading .tx-v{scroll-margin-block-start:20px}
 .quran-summary{display:grid;gap:12px;margin-block:16px 8px}
@@ -149,20 +165,11 @@ body[data-age="3"] .pl-msg,body[data-age="4"] .pl-msg{min-height:44px}
   .surah-ws{display:grid;grid-template-columns:260px minmax(0,1fr);gap:clamp(14px,2.4vw,32px);align-items:start;
     width:100%;max-width:1220px;margin-inline:auto;padding:16px var(--g) 0}
   .surah-index{display:grid;gap:8px;position:sticky;inset-block-start:16px;padding:12px;min-width:0;max-height:calc(100dvh - 32px)}
-  .surah-index label{font-weight:700;font-size:14px}
-  .surah-index-list{display:grid;align-content:start;gap:2px;overflow:auto;overscroll-behavior:contain}
-  .surah-index-link{min-height:44px;display:flex;align-items:center;gap:8px;padding:6px 8px;border-radius:var(--r2);color:var(--t1)}
-  .surah-index-link b,.surah-index-link small{display:block}
-  .surah-index-link small,.surah-index-num,.surah-empty{color:var(--t2);font-size:12px}
-  .surah-index-num{min-width:27px}
-  .surah-index-link:hover{background:var(--s2)}
-  .surah-index-link[aria-current]{background:var(--s3);box-shadow:inset 0 0 0 1px var(--line2)}
-  .surah-index-link>span:last-child:not(.grow){color:var(--ok)}
   .surah-reader{min-width:0}
   .surah-reader .ph{max-width:780px;margin-inline:auto;border-radius:var(--r3)}
-  .surah-jump{display:flex;align-items:center;flex-wrap:wrap;gap:8px 12px;max-width:780px;margin:12px auto 0;
-    padding:8px var(--g);background:var(--s1);border:1px solid var(--line);border-radius:var(--r2);color:var(--t2)}
-  .surah-jump select{width:auto;min-height:38px}
+  #surah-open-index{display:none}
+  .surah-index.is-open{margin:0}
+  .surah-index-list{max-height:none}
   .view .tw.flash-workspace{max-width:1060px}
   .flash-studio{grid-template-columns:minmax(0,1.8fr) minmax(270px,1fr);align-items:start}
   .flash-stage{width:100%;max-width:620px;margin-inline:auto}

@@ -25,7 +25,7 @@
   U('math', 'c13m', ['Mechanics and statistics, further', 'الميكانيكا والإحصاء المتقدم'], 4, 13, true);
   Topic('c13m.friction', ['Slopes and friction', 'المنحدرات والاحتكاك'], 'mountain', [['On a slope at angle θ, weight has a part mg sin θ down the slope, and mg cos θ into it. Friction is at most μR. A block slides when tan θ exceeds μ.', 'وزن الجسم على منحدر: mg sin θ على المنحدر وmg cos θ عموديًا عليه. والاحتكاك أقصاه μR. وينزلق إذا زاد tan θ عن μ.']], [
     function (r) { var m = r.int(1, 12) * 2; return P(['Force down the slope, N (g = 10).', 'القوة على المنحدر (ج = ١٠).'], m + ' kg on a 30° slope', m * 10 / 2); },
-    function (r) { var R = r.int(2, 9) * 10, k = r.pick([2, 5, 10]); return P(['Maximum friction, in N.', 'أقصى احتكاك.'], 'R = ' + R + ', μ = 1/' + k, R / k); },
+    function (r) { var R = r.int(2, 9) * 10, k = r.pick([2, 5, 10]); return P(['Maximum friction, in N.', 'احسب أقصى قوة احتكاك بالنيوتن.'], 'R = ' + R + ', μ = 1/' + k, R / k); },
     [['A block rests on a slope with no friction. It:', 'جسم على منحدر بلا احتكاك:'], ['Slides down', 'ينزلق'], ['Stays still', 'يبقى ساكنًا'], ['Moves up', 'يصعد']]
   ]);
   Topic('c13m.regress', ['Correlation coefficient and regression', 'معامل الارتباط والانحدار'], 'scale', [['r runs from −1 to 1, measuring straight-line fit. r = 0.9 is strong, and r² = 0.81 says 81% of the variation is explained by the line. Neither tells you the cause.', 'r بين −١ و١. وr = 0.9 قوي، وr² = 0.81 تعني أن الخط يفسر ٨١٪ من التغير. ولا يخبر أيهما عن السبب.']], [

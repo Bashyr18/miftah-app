@@ -15,7 +15,7 @@ On Android and Windows. Fully offline. No account. Free and open source.
 [![The illustrated guide](https://img.shields.io/badge/the%20guide-read%20online-c79c52)](https://bashyr18.github.io/miftah-app/guide/)
 [![LinkedIn](https://img.shields.io/badge/LinkedIn-Bashir%20Badmus-0a66c2?logo=linkedin&logoColor=white)](https://www.linkedin.com/in/bashirbadmus/)
 
-[**Download**](#download) · [**Watch the demo**](#watch-the-demo) · [**The guide**](#the-illustrated-guide) · [**How to use it**](#how-to-use-it) · [**Build it yourself**](#build-it-yourself) · [**The maker**](#the-maker)
+[**Download**](#download) · [**A look inside**](#a-look-inside) · [**The guide**](#the-illustrated-guide) · [**How to use it**](#how-to-use-it) · [**Build it yourself**](#build-it-yourself) · [**The maker**](#the-maker)
 
 <img src="docs/screens/hero.webp" alt="Miftāḥ on a Windows computer, with the same child's day on a phone in front of it" width="100%">
 
@@ -25,7 +25,6 @@ On Android and Windows. Fully offline. No account. Free and open source.
 
 - [What it is](#what-it-is)
 - [Download](#download) · [Installing safely](#installing-safely) · [Updates](#updates)
-- [Watch the demo](#watch-the-demo)
 - [The illustrated guide](#the-illustrated-guide)
 - [A look inside](#a-look-inside)
 - [How to use it](#how-to-use-it)
@@ -40,7 +39,7 @@ Each day a child gets a short, balanced path: Qurʾān first, then Arabic, Livin
 - **Honest learning.** A lesson counts only when the child shows it on their own. Guessing never pays.
 - **Taught, not just tested.** I show you, we do it together, you do it, you explain it.
 - **Religious text from verified sources only.** The Qurʾān is byte for byte from Tanzil, never clipped, and never turned into a game.
-- **Private.** Learning data stays on your devices. Nothing needs an account or the internet.
+- **Private.** Learning works offline without a Miftāḥ account. Android system backup can include learning records when enabled on the device.
 - **Paper that fits a hand.** Sheets made fresh each day, with real answer boxes and squared working space, printed or done on screen and marked by a grown-up.
 
 ## Download
@@ -54,7 +53,7 @@ Both read and write the same family record, so a family can use the phone and th
 
 ### Installing safely
 
-Android and Windows ask about any app from outside Google Play or the Microsoft Store, simply because they have not met it yet. Miftāḥ is open source, every update is signed with the same key, and every file has a published SHA-256 checksum.
+Android verifies the APK signing identity. Miftāḥ also verifies a signed update manifest for its GitHub updater. Windows can display an unknown-publisher warning for binaries without an Authenticode signature. Compare downloaded files with the SHA-256 checksums on the release page.
 
 <table>
 <tr>
@@ -65,7 +64,7 @@ Android and Windows ask about any app from outside Google Play or the Microsoft 
 <tr>
 <td><b>1 · Your phone asks first</b><br>Tap <b>Settings</b>.</td>
 <td><b>2 · Allow from this source</b><br>Turn it on, then go back.</td>
-<td><b>3 · Install</b><br>If Google Play Protect asks, tap <b>Scan app</b>; it finds nothing.</td>
+<td><b>3 · Install</b><br>If Google Play Protect asks, tap <b>Scan app</b> and follow its result.</td>
 </tr>
 </table>
 
@@ -74,12 +73,6 @@ On Windows, if it says **Windows protected your PC**, choose **More info › Run
 ### Updates
 
 From version 2.1, updates come from inside the app: **Parent area › Settings** on the phone, **This computer** on Windows. Press **Check for updates**, or turn on a weekly check (off by default). Miftāḥ verifies the signed update manifest and SHA-256 checksum before installing; the family's record is never touched.
-
-## Watch the demo
-
-<a href="https://github.com/Bashyr18/miftah-app/releases/latest/download/Miftah-demo.mp4"><img src="docs/screens/demo.webp" alt="Watch the 45-second demo of Miftāḥ" width="100%"></a>
-
-Forty-five seconds, every screen real: the day, the lessons, paper, the parents' view, the computer and the phone together. [Watch it (MP4)](https://github.com/Bashyr18/miftah-app/releases/latest/download/Miftah-demo.mp4).
 
 ## The illustrated guide
 
@@ -194,7 +187,7 @@ A simple path for the first week. The [illustrated guide](https://bashyr18.githu
 ## Sources and privacy
 
 - The Qurʾān from Tanzil; its translation from *The Clear Quran* (Dr Mustafa Khattab, used with permission); duʿāʾ from Ḥiṣn al-Muslim. Every source is listed in [CONTENT.md](CONTENT.md), and the build checks the text on every change.
-- No adverts, no analytics, no account. The only internet use is a video a grown-up adds, or a recitation fetched once and then kept.
+- No adverts, no analytics, no account. Optional videos, recitation downloads and GitHub update checks use the internet. Android system backup may include learning progress if enabled on the device. Cloud backup excludes recordings, imported media, downloaded audio and pairing credentials.
 
 ## Build it yourself
 
@@ -208,8 +201,10 @@ A simple path for the first week. The [illustrated guide](https://bashyr18.githu
 npm ci            # once: installs esbuild and jsdom at the versions in package-lock.json
 npm test          # the offline checks (about two minutes)
 ./build.sh        # tests, bundle, then a signed dist/Miftah.apk
-FINAL=1 ./build.sh   # also dist/Miftah.aab for the Play Store and a one-file HTML build
+FINAL=1 ./build.sh   # also an API 36 Play AAB and a one-file HTML build
 ```
+
+The Play AAB uses Play-managed updates. The GitHub APK uses the GitHub updater and keeps the Android 8 minimum. Android intermediates go to build/android.
 
 The version number lives in [`version.txt`](version.txt). Raise `code` on every release that leaves your machine.
 

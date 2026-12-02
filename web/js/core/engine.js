@@ -48,6 +48,7 @@
     var e = { i: t.toString(36) + '-' + d.led.length.toString(36), t: t, s: s, k: ev.k || 'recognition', ok: ev.ok !== false, a: !!ev.a, by: ev.by || 'child' };
     if (ev.e) e.e = ev.e;
     if (ev.rv) e.rv = 1;
+    if (ev.markId) { e.sheet = ev.sheet; e.markId = ev.markId; }
     d.led.push(e);
     if (d.led.length > 20000) d.led.splice(0, d.led.length - 20000);
     apply(key, e);
@@ -56,7 +57,7 @@
     return e;
   };
   M.forge = function (s, pid) { return M.log(s, { k: 'forge', ok: true, by: 'system' }, pid); };
-  M.tally = function (d, ms) { if (!ms) return; var k = A.day(); d.time[k] = (d.time[k] || 0) + Math.min(ms, 120000); };
+  M.tally = function (d, ms) { if (ms) A.Sync.track(d, 'time', Math.min(ms, 120000)); };
   /* a lesson left part-way, kept for a week */
   A.resumeOf = function (pid) { var r = A.D(pid).resume; if (!r) return null; if (!C.skill(r.skill) || A.now().getTime() - r.t > 7 * DAY) { A.D(pid).resume = null; return null; } return r; };
   /* the record can always be recomputed from its events */

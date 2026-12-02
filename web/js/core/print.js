@@ -126,7 +126,11 @@
   /* a question from any lesson's own review, where it can live on paper */
   function fromStep(s, rng) {
     if (!s || s.listen) return null;
-    if (s.k === 'pad' && s.eq) return { h: (s.html && typeof s.html === 'string' ? s.html : '') + eq(s.eq), a: A.num(s.a) };
+    if (s.k === 'pad' && s.eq) {
+      var prompt = s.p ? L(s.p) : '';
+      var task = prompt && prompt.trim() !== String(s.eq).trim() ? '<div class="pq-prompt">' + esc(prompt) + '</div>' : '';
+      return { h: task + (s.html && typeof s.html === 'string' ? s.html : '') + eq(s.eq), a: A.num(s.a) };
+    }
     if (s.k === 'choice' || s.k === 'sit') {
       if (!s.o || s.o.some(function (o) { return o.t == null; })) return null;
       var ok = s.o.filter(function (o) { return o.ok; })[0]; if (!ok) return null;
@@ -399,12 +403,20 @@
     if (res.opts) sh.opts = res.opts;
     d.sheets.push(sh);
     /* keep the last 120, but never drop one still waiting for a grown-up */
-    while (d.sheets.length > 120) { var j = d.sheets.findIndex(function (x) { return !Print.waiting(x); }); d.sheets.splice(j < 0 ? 0 : j, 1); }
+    Print.limitSheets(d.sheets);
     A.saveNow();
   };
   /* a kept sheet's name in today's language (the stored title is only a fallback for a kind that no longer exists) */
   Print.titleOf = function (x) { return K[x.kind] ? L(K[x.kind].title) : x.title; };
   Print.waiting = function (x) { var u = x.use || (x.q ? 'mark' : 'keep'); return u === 'mark' ? !x.marked : u === 'do' ? !x.done && !x.skip : false; };
+  Print.limitSheets = function (sheets) {
+    while (sheets.length > 120) {
+      var index = sheets.findIndex(function (sheet) { return !Print.waiting(sheet); });
+      if (index < 0) break;
+      sheets.splice(index, 1);
+    }
+    return sheets;
+  };
   Print.status = function (x) {
     var u = x.use || (x.q ? 'mark' : 'keep');
     if (u === 'mark') return x.marked ? L(['Marked', 'صُحّحت']) + ' ' + A.num(x.right) + ' / ' + A.num(x.q.length) : L(['To mark', 'للتصحيح']);
@@ -418,7 +430,8 @@
   };
   Print.mark = function (code, right, pid) {
     var d = A.D(pid), sh = (d.sheets || []).filter(function (x) { return x.id === code; })[0]; if (!sh || sh.marked) return;
-    sh.q.forEach(function (q, i) { var k0 = M.key(q.s, pid); M.log(q.s, { k: 'production', ok: !!right[i], by: 'parent', rv: !!(k0 && k0.forged), e: right[i] ? null : 'understanding' }, pid); });
+    sh.markId = A.Sync.id();
+    sh.q.forEach(function (q, i) { var k0 = M.key(q.s, pid); M.log(q.s, { k: 'production', ok: !!right[i], by: 'parent', sheet: sh.id, markId: sh.markId, rv: !!(k0 && k0.forged), e: right[i] ? null : 'understanding' }, pid); });
     sh.marked = A.now().getTime(); sh.right = right.filter(Boolean).length; A.saveNow();
   };
   /* what is worth printing today */

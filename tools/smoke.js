@@ -389,7 +389,7 @@ T = boot({ profiles: [kid(6)], cur: 'c1' }, '2026-11-05T09:00:00');
     const Sync = A.Sync, base = JSON.parse(JSON.stringify(A.S)), M = w.M, mine = JSON.parse(JSON.stringify(A.S)), id = 'c1';
     const ev = (i, sk, t, ok) => ({ i, t, s: sk, k: 'recall', ok, a: false, by: 'child' });
     mine.data[id] = Object.assign({}, mine.data[id], { led: [ev('a', 'm.add10', 1000, true)], keys: { 'm.add10': { forged: 1000, n: {}, e: {} } }, cards: [{ f: 'Q', b: 'A', next: 5 }], papers: [{ r: 'math', t: 1, p: 50 }], work: [{ title: 'E', text: 'old', t: 1 }] });
-    const theirs = JSON.parse(JSON.stringify(mine)); theirs.profiles[0].id = 'other'; theirs.data = { other: Object.assign({}, mine.data[id], { led: [ev('a', 'm.add10', 1000, true), ev('b', 'm.add10', 2000, true), ev('c', 'm.count', 3000, true)], keys: { 'm.add10': { forged: 900, n: {}, e: {} }, 'm.count': { forged: 3000, n: {}, e: {} } }, cards: [{ f: 'Q', b: 'A', next: 9 }, { f: 'Q2', b: 'B', next: 1 }], papers: [{ r: 'math', t: 2, p: 80 }], work: [{ title: 'E', text: 'new', t: 2 }] }) };
+    const theirs = JSON.parse(JSON.stringify(mine)); theirs.profiles[0].id = 'other'; theirs.profileLinks = {other: id}; theirs.data = { other: Object.assign({}, mine.data[id], { led: [ev('a', 'm.add10', 1000, true), ev('b', 'm.add10', 2000, true), ev('c', 'm.count', 3000, true)], keys: { 'm.add10': { forged: 900, n: {}, e: {} }, 'm.count': { forged: 3000, n: {}, e: {} } }, cards: [{ f: 'Q', b: 'A', next: 9 }, { f: 'Q2', b: 'B', next: 1 }], papers: [{ r: 'math', t: 2, p: 80 }], work: [{ title: 'E', text: 'new', t: 2 }] }) };
     Object.assign(mine.data[id], { hifz: { i: 2, a: 5, u: {} }, screen: { day: 15000 }, extra: { day: 5 }, notyet: { 'm.count5': 1 } });
     delete mine.data[id].pending; delete theirs.data.other.pending;
     theirs.data.other.hifz = { i: 3, a: 1, u: {} };
@@ -640,7 +640,9 @@ const unlock = (TT) => { TT.go('parent'); const qq = TT.A.$('.gate p').textConte
   A.$('#t-w-b').oninput();
   w.__t += 1000;
   w.__native.onLanSynced(true, JSON.stringify({ profiles: A.S.profiles, data: { g: { work: [{ title: 'Reflection', text: 'Initial', plan: 'Plan A', t: w.__t - 5000 }] } } }), 'HomePC', 0, 0, true);
-  ok(A.D('g').work[0].text === 'Freshly typed unsaved paragraph', 'LAN sync flushes and preserves an active essay draft');
+  ok(A.$('#t-w-b').value === 'Freshly typed unsaved paragraph' && A.route() === 'write/0', 'LAN sync leaves an active draft mounted');
+  await navigate('home');
+  ok(A.D('g').work[0].text === 'Freshly typed unsaved paragraph', 'LAN sync flushes and preserves the draft at the next safe route');
 
   /* hifz merge preserves a newer lapse rather than reviving stale half-life */
   const hA = { profiles: A.S.profiles, data: { g: { hifz: { u: { '112:1': { t: 1000, h: 10, last: 2000, lapse: 0, n: 3 } }, i: 0, a: 1, log: [], finished: [] } } } };
@@ -658,6 +660,9 @@ const unlock = (TT) => { TT.go('parent'); const qq = TT.A.$('.gate p').textConte
   await navigate('parent'); const qSum = A.$('.gate p').textContent.split('+').map(x => parseInt(x)); A.$$('.numopt').find(b => +b.dataset.v === qSum[0] + qSum[1]).click();
   A.__syncIn = false;
   w.__native.onImport(JSON.stringify({ profiles: A.S.profiles, data: {}, books: [] }));
+  ok(!!w.C.units['bk-tr1'], 'a backup preview leaves the current record intact');
+  A.$('#restore-confirm').click();
+  ok(JSON.parse(A.Sync.loadRestorePoint()).books.some(book => book.id === 'tr1'), 'restoring first saves a readable snapshot of today');
   ok(!w.C.units['bk-tr1'] && !w.C.skills['bk.tr1.1'], 'restoring an older backup removes stale course units');
 
   /* parent tHear distinguishes playable child recording vs missing audio without changing revision dates */
@@ -676,7 +681,7 @@ const unlock = (TT) => { TT.go('parent'); const qq = TT.A.$('.gate p').textConte
   A.S.profiles.push(kid(9, 's2'));
   voiceKeys.push('rec_phone_112_1', 'rec_s2_112_1');
   const androidLearner = {...A.profile('g'), id: 'phone'};
-  const clip = {profiles: [androidLearner], data: {phone: {recs: {'112:1': w.__t - 1}}}};
+  const clip = {profiles: [androidLearner], profileLinks: {phone: 'g'}, data: {phone: {recs: {'112:1': w.__t - 1}}}};
   let result = A.Sync.merge(A.S, clip, true).S.data.g;
   ok(result.recs['112:1'] === w.__t && !result.recSources?.['112:1'], 'an older transfer cannot displace the local recording');
   clip.data.phone.recs['112:1'] = w.__t;
@@ -685,6 +690,7 @@ const unlock = (TT) => { TT.go('parent'); const qq = TT.A.$('.gate p').textConte
   clip.data.phone.recs['112:1'] = w.__t + 500;
   clip.data.phone.recSources = {'112:1': {t:w.__t, ids:['s2']}};
   w.__native.onLanSynced(true, JSON.stringify(clip), 'HomePC', 1, 0, true);
+  await navigate('parent');
   await navigate('parent/g/hear');
   const transferred = A.$('[data-a="play-rec"][data-k="rec_phone_112_1"]');
   ok(!!transferred && !A.$('[data-k="rec_g_112_1"]') && !A.$('[data-k="rec_s2_112_1"]'),
@@ -699,21 +705,39 @@ const unlock = (TT) => { TT.go('parent'); const qq = TT.A.$('.gate p').textConte
   ok(!!A.$('[data-a="play-rec"][data-k="rec_phone_112_1"]'), 'the learner Record also resolves the transferred clip');
   A.__syncIn = true;
   w.__native.onImport(JSON.stringify(clip), true, true);
-  A.closeSheet();
+  A.$('#family-join-confirm').click();
   ok(A.D('g').recSources['112:1'].ids.join() === 'phone', 'family-file import keeps the current source and rejects stale provenance');
   voiceKeys.splice(voiceKeys.indexOf('rec_phone_112_1'), 1);
   await navigate('parent/g/hear');
   ok(!A.$('[data-a="play-rec"]') && !!A.$('.hear-na'), 'missing newer clip does not play the older local clip');
-  const roundTrip = A.Sync.merge({profiles: [{...A.profile('g'), id: 'third'}], data: {}}, A.S, true);
+  const roundTrip = A.Sync.merge({profiles: [{...A.profile('g'), id: 'third'}], profileLinks: {g: 'third'}, data: {}}, A.S, true);
   ok(roundTrip.S.data.third.recSources['112:1'].ids.join() === 'phone' &&
     roundTrip.S.data.third.recSources['112:1'].t === w.__t + 500, 'a second transfer retains the source and recording time');
   A.D('g').recSources['112:1'] = {t:w.__t + 500, ids:['s2']};
   ok(!w.Voice.savedRecKey('g',112,1), 'a stored source cannot resolve to another active learner’s clip');
+  const oldClip = 'take_' + 'a'.repeat(24), newClip = 'take_' + 'b'.repeat(24);
+  const current = A.D('g');
+  current.recs = {'112:1': 1000}; current.recTakes = {'112:1': {t:1000, key:oldClip}};
+  voiceKeys.push(oldClip);
+  w.Voice.refreshVoices();
+  const rerecorded = {profiles:[A.profile('g')], data:{g:{recs:{'112:1':2000}, recTakes:{'112:1':{t:2000,key:newClip}}}}};
+  const updated = A.Sync.merge(A.S, rerecorded, true).S.data.g;
+  A.S.data.g = updated;
+  ok(w.Voice.savedRecKey('g',112,1) === '', 'a new take with missing audio never falls back to the earlier file');
+  voiceKeys.push(newClip); w.Voice.refreshVoices();
+  ok(w.Voice.savedRecKey('g',112,1) === newClip, 'rerecorded audio uses the new immutable filename');
+  const oldRelay = {profiles:[A.profile('g')], data:{g:{recs:{'112:1':3000}, recTakes:updated.recTakes}}};
+  ok(!A.Sync.merge(A.S, oldRelay, true).S.data.g.recTakes, 'legacy relay cannot attach the wrong take to a newer timestamp');
+  A.S.data.g.recs['112:1'] = w.__t;
+  A.S.data.g.recTakes['112:1'].t = w.__t;
   const rSh = w.Print.make('practice-math', 's2', 1234);
   const sh1 = w.Print.toScreen(rSh, 's2'); sh1.sub = w.__t;
   await navigate('parent');
   ok(!!A.$('.fc-act[href="#/parent/s2/mark/' + sh1.id + '"]'), 'family card links directly to marking a submitted sheet');
   ok(!!A.$('.fc-act[href="#/parent/g/hear"]'), 'family card links directly to listening when recordings wait');
+  await navigate('parent/week');
+  ok(!!A.$('a[href="#/parent/g/hear"]') && !!A.$('a[href="#/parent/s2/mark/' + sh1.id + '"]'), 'the parent teaching view links to both learners’ next actions');
+  await navigate('parent');
   A.D('g').recs = {};
   A.D('g').work = [{ title: 'Private note', text: 'Only mine', plan: '', t: w.__t, shared: false }];
   await navigate('parent');

@@ -119,14 +119,27 @@
     A.S = shape(raw || {});
     if (A.Books) A.Books.register();
   };
-  var saveT = null;
-  A.saveNow = function () {
+  var saveT = null, saveSeq = 0, waitingSave = null;
+  function notifySave(ok, done) {
+    if (done) done(ok);
+    else if (!ok) A.toast(A.L(['Changes could not be saved. Keep Miftāḥ open and free up storage.', 'تعذّر حفظ التغييرات. أبقِ مفتاح مفتوحًا وحرّر مساحة تخزين.']));
+  }
+  A.saveNow = function (done) {
+    if (typeof done !== 'function') done = waitingSave && waitingSave.done;
     if (saveT) { clearTimeout(saveT); saveT = null; }
-    A.S.savedAt = Date.now();
-    var s = JSON.stringify(A.S);
-    /* Keep the last successful browser copy if this write runs out of space. */
-    try { localStorage.setItem(KEY, s); } catch (e) { }
-    A.N.call('saveState', s);
+    A.S.savedAt = Math.max(Date.now(), (A.S.savedAt || 0) + 1);
+    var s = JSON.stringify(A.S), local = false, seq = ++saveSeq;
+    try { localStorage.setItem(KEY, s); local = true; } catch (e) { }
+    var bridge = window.AndroidBridge;
+    if (bridge && bridge.saveState) {
+      waitingSave = local ? null : { seq: seq, done: done || (waitingSave && waitingSave.done) };
+      A.N.call('saveState', s, seq);
+      if (!local) setTimeout(function () { window.__native.onStateSaved(seq, false); }, 15000);
+      else if (done) done(true);
+    } else {
+      waitingSave = null;
+      notifySave(local, done);
+    }
     A.N.sync && A.N.sync();
   };
   A.save = function () { if (saveT) clearTimeout(saveT); saveT = setTimeout(A.saveNow, 250); };
@@ -175,6 +188,12 @@
     haptic: function (k) { if (!A.N.call('haptic', k || 'tick') && navigator.vibrate && !A.N.has()) { try { navigator.vibrate(k === 'success' ? [12, 40, 20] : 8); } catch (e) { } } }
   };
   window.__native = window.__native || {};
+  window.__native.onStateSaved = function (seq, ok) {
+    if (!waitingSave || seq !== waitingSave.seq) return;
+    var done = waitingSave.done;
+    waitingSave = null;
+    notifySave(ok, done);
+  };
 
   /* ---------- the router ---------- */
   A.V = {}; A.acts = {};
@@ -193,6 +212,7 @@
     lastHash = r.hash;
     try {
       if (cur && cur.unmount) { try { cur.unmount(); } catch (e) { console.error(e); } }
+      if (A.Sync) A.Sync.applyPending(!same);
       if (window.Voice) Voice.stop();
       var fn = A.V[r.name] || A.V.home;
       var v = fn(r.args, r) || {};
@@ -313,17 +333,29 @@
   A.motion = function () { return (A.S && A.S.motion) || 'calm'; };
   A.reduced = function () { return A.motion() === 'off' || (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches); };
   /* the rest of the Muṣḥaf loads only for those who have reached it */
+  var quranWaiters = null;
   A.quranAll = function (done) {
-    var Q = window.QURAN; done = done || function () { };
-    if (Q.all) { done(); return; }
-    var fin = false;
-    function merge() {
+    var Q = window.QURAN;
+    if (Q.all) { if (done) done(true); return; }
+    if (quranWaiters) { if (done) quranWaiters.push(done); return; }
+    quranWaiters = done ? [done] : [];
+    var s = document.createElement('script'), timer = setTimeout(finish, 2500);
+    function finish() {
+      clearTimeout(timer);
+      s.onload = s.onerror = null;
+      s.remove();
       var R = window.QURAN_REST;
-      if (R && !Q.all) { Q.order = Q.order.concat(R.order); Object.keys(R.q).forEach(function (n) { Q.q[n] = R.q[n]; }); Q.all = true; window.QURAN_REST = null; }
+      if (R && !Q.all) {
+        Q.order = Q.order.concat(R.order);
+        Object.keys(R.q).forEach(function (n) { Q.q[n] = R.q[n]; });
+        Q.all = true; window.QURAN_REST = null;
+      }
+      var waiters = quranWaiters;
+      quranWaiters = null;
+      waiters.forEach(function (fn) { fn(!!Q.all); });
     }
-    function go() { merge(); if (fin) return; fin = true; done(); }
-    var s = document.createElement('script'); s.src = 'quran-rest.js'; s.onload = go; s.onerror = go; document.head.appendChild(s);
-    setTimeout(go, 2500);
+    if (window.QURAN_REST) { finish(); return; }
+    s.src = 'quran-rest.js'; s.onload = finish; s.onerror = finish; document.head.appendChild(s);
   };
   A.needsQuranAll = function () {
     var Q = window.QURAN;

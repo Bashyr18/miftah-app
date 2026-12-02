@@ -14,6 +14,8 @@ with zipfile.ZipFile(proto) as src, zipfile.ZipFile(out, 'w', zipfile.ZIP_DEFLAT
     for root, _, files in os.walk(assets):
         for f in files:
             p = os.path.join(root, f)
-            z.write(p, 'assets/' + os.path.relpath(p, assets).replace('\\', '/'))
+            rel = os.path.relpath(p, assets).replace('\\', '/')
+            if rel != 'update-public-key.txt':
+                z.write(p, 'assets/' + rel)
     z.write(dex, 'dex/classes.dex')
 print('module:', out)

@@ -29,7 +29,8 @@ if [ -z "$SDK" ]; then for d in "${LOCALAPPDATA:-}/Android/Sdk" "$HOME/Library/A
 BT="$SDK/build-tools/${BT_VER:-36.0.0}"
 AJ="$SDK/platforms/android-${PLAT:-36}/android.jar"
 EXE=""; [ -f "$BT/aapt2.exe" ] && EXE=".exe"
-OUT="$ROOT/build"; DIST="$ROOT/dist"
+OUT="build/android"; DIST="${MIFTAH_DIST:-$ROOT/dist}"
+if command -v cygpath >/dev/null 2>&1; then DIST="$(cygpath -u "$DIST")"; fi
 rm -rf "$OUT"; mkdir -p "$OUT"/{gen,classes,dex,assets/www} "$DIST"
 
 # ---- the signing key, outside the repository ----
@@ -55,15 +56,17 @@ echo "[1/8] content and checks"
 "$PY" tools/build_content.py >/dev/null
 node tools/test.js | tail -1
 node tools/smoke.js | tail -1
+node --test tools/sync-regression.js | tail -8
 node tools/teach-check.js | tail -1
 node tools/strings.js | head -1
+node tools/bridge-check.js
 
 echo "[2/8] stage web assets"
 "$PY" tools/bundle.py web "$OUT/assets/www"
 if [ -n "${MIFTAH_UPDATE_PUBLIC_KEY:-}" ]; then
   printf '%s' "$MIFTAH_UPDATE_PUBLIC_KEY" > "$OUT/assets/update-public-key.txt"
 fi
-if [ "${FINAL:-0}" = "1" ]; then "$PY" tools/standalone.py "$OUT/assets/www" "dist/$APP.html" "dist/$APP-share.html"; fi
+if [ "${FINAL:-0}" = "1" ]; then "$PY" tools/standalone.py "$OUT/assets/www" "$DIST/$APP.html" "$DIST/$APP-share.html"; fi
 
 echo "[3/8] aapt2 compile"
 "$BT/aapt2$EXE" compile --dir android/res -o "$OUT/res.zip"
@@ -74,16 +77,16 @@ echo "[4/8] aapt2 link (version $VNAME, code $VCODE)"
   --version-code "$VCODE" --version-name "$VNAME" --auto-add-overlay "$OUT/res.zip"
 
 echo "[5/8] javac"
-find android/src build/gen -name '*.java' > "$OUT/sources.txt"
-javac -nowarn -Xlint:-options -encoding UTF-8 --release 8 -classpath "$AJ" -d build/classes @build/sources.txt
+find android/src "$OUT/gen" -name '*.java' > "$OUT/sources.txt"
+javac -nowarn -Xlint:-options -encoding UTF-8 --release 8 -classpath "$AJ" -d "$OUT/classes" "@$OUT/sources.txt"
 
 echo "[6/8] d8"
-find build/classes -name '*.class' > "$OUT/classes.txt"
-java -cp "$BT/lib/d8.jar" com.android.tools.r8.D8 --release --min-api 26 --lib "$AJ" --output build/dex @build/classes.txt
-"$PY" tools/pack.py build/base.apk build/assets build/dex/classes.dex build/packed.apk
+find "$OUT/classes" -name '*.class' > "$OUT/classes.txt"
+java -cp "$BT/lib/d8.jar" com.android.tools.r8.D8 --release --min-api 26 --lib "$AJ" --output "$OUT/dex" "@$OUT/classes.txt"
+"$PY" tools/pack.py "$OUT/base.apk" "$OUT/assets" "$OUT/dex/classes.dex" "$OUT/packed.apk"
 
 echo "[7/8] zipalign"
-"$BT/zipalign$EXE" -p -f 4 build/packed.apk build/aligned.apk
+"$BT/zipalign$EXE" -p -f 4 "$OUT/packed.apk" "$OUT/aligned.apk"
 
 echo "[8/8] sign"
 java -jar "$BT/lib/apksigner.jar" sign --ks "$KS" --ks-key-alias "$ALIAS" \
@@ -92,10 +95,11 @@ java -jar "$BT/lib/apksigner.jar" verify --print-certs "$DIST/$APP.apk" | head -
 
 # Play Store bundle: the same resources linked in proto format, signed with the upload key
 if [ "${FINAL:-0}" = "1" ] && [ -f tools/.bin/bundletool.jar ]; then
-  echo "[aab] Play Store bundle"
-  "$BT/aapt2$EXE" link --proto-format -o "$OUT/proto.apk" -I "$AJ" --manifest android/AndroidManifest.xml \
-    --min-sdk-version 26 --target-sdk-version 35 --version-code "$VCODE" --version-name "$VNAME" --auto-add-overlay "$OUT/res.zip"
-  "$PY" tools/aab.py "$OUT/proto.apk" "$OUT/assets" build/dex/classes.dex "$OUT/base.zip" >/dev/null
+  echo "[aab] Play Store bundle (target API 36)"
+  sed '/android:name="android.permission.REQUEST_INSTALL_PACKAGES"/d' android/AndroidManifest.xml > "$OUT/play-manifest.xml"
+  "$BT/aapt2$EXE" link --proto-format -o "$OUT/proto.apk" -I "$AJ" --manifest "$OUT/play-manifest.xml" \
+    --min-sdk-version 26 --target-sdk-version 36 --version-code "$VCODE" --version-name "$VNAME" --auto-add-overlay "$OUT/res.zip"
+  "$PY" tools/aab.py "$OUT/proto.apk" "$OUT/assets" "$OUT/dex/classes.dex" "$OUT/base.zip" >/dev/null
   rm -f "$DIST/$APP.aab"
   java -jar tools/.bin/bundletool.jar build-bundle --modules="$OUT/base.zip" --output="$DIST/$APP.aab"
   jarsigner -keystore "$KS" -storepass "$PASS" -keypass "$PASS" -sigalg SHA256withRSA -digestalg SHA-256 "$DIST/$APP.aab" "$ALIAS" >/dev/null

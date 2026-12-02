@@ -132,25 +132,46 @@
     $$('[data-g]', foot).forEach(function (b) { b.onclick = function () { Voice.stop(); cb(+b.dataset.g, by); }; });
   }
 
-  /* recording stays on the phone, so a parent can listen later */
   var recOn = false;
-  function recBtn(s, a) { return A.N.has() ? '<button class="round off" id="hf-rec" aria-pressed="false" aria-label="' + esc(T('Record me')) + '">' + A.icon('mic', 28) + '</button>' : ''; }
+  document.addEventListener('miftah-recording-interrupted', function () {
+    if (!recOn) return;
+    recOn = false;
+    var button = $('#hf-rec');
+    if (!button) return;
+    button.classList.remove('rec'); button.classList.add('off'); button.setAttribute('aria-pressed', 'false');
+    button.setAttribute('aria-label', T('Record me'));
+  });
+  function recBtn() { return A.N.has() ? '<button class="round off" id="hf-rec" aria-pressed="false" aria-label="' + esc(T('Record me')) + '">' + A.icon('mic', 28) + '</button>' : ''; }
   function stopRec() { if (recOn) { A.N.call('recStop'); recOn = false; } }
   function bindRec(s, a) {
     var b = $('#hf-rec'); if (!b) return;
-    var key = Voice.recKey(A.S.cur, s, a);
+    var key, pid = A.S.cur;
     b.onclick = function () {
-      if (!recOn) { if (A.N.call('recStart', key)) { recOn = true; b.classList.add('rec'); b.classList.remove('off'); b.setAttribute('aria-pressed', 'true'); b.setAttribute('aria-label', L(['Stop recording', 'إيقاف التسجيل'])); A.toast(A.L(['Recording. Recite, then tap again.', 'جارٍ التسجيل. اقرأ ثم انقر مجددًا.'])); } else A.micHelp(); }
-      else {
-        stopRec(); b.classList.remove('rec'); b.classList.add('off'); b.setAttribute('aria-pressed', 'false'); b.setAttribute('aria-label', T('Record me'));
-        var d = A.D(), verse = s + ':' + a;
-        d.recs = d.recs || {}; d.recs[verse] = A.now().getTime();
-        if (d.recSources) delete d.recSources[verse];
-        A.save();
-        A.toast(A.L(['Saved. Listen to yourself, and your parent can hear it too.', 'حُفظ. استمع إلى نفسك، ويمكن لوالديك سماعه.']));
-        Voice.refreshVoices();
-        later(function () { Voice.play('voice/' + key + '.m4a'); }, 300);
+      if (!recOn) {
+        key = 'take_' + A.Sync.id();
+        if (!A.N.call('recStart', key)) { A.micHelp(); return; }
+        recOn = true; b.classList.add('rec'); b.classList.remove('off'); b.setAttribute('aria-pressed', 'true'); b.setAttribute('aria-label', L(['Stop recording', 'إيقاف التسجيل']));
+        A.toast(L(['Recording. Recite, then tap again.', 'جارٍ التسجيل. اقرأ ثم انقر مجددًا.']));
+        return;
       }
+      recOn = false;
+      b.disabled = true;
+      b.classList.remove('rec'); b.classList.add('off'); b.setAttribute('aria-pressed', 'false'); b.setAttribute('aria-label', T('Record me'));
+      Voice.finishRecording(key, function (ok) {
+        b.disabled = false;
+        if (!ok) { A.toast(T('Not saved')); return; }
+        if (!A.profile(pid)) return;
+        var d = A.D(pid), verse = s + ':' + a;
+        d.recs = d.recs || {}; d.recTakes = d.recTakes || {};
+        var t = Math.max(A.now().getTime(), (+d.recs[verse] || 0) + 1);
+        d.recs[verse] = t; d.recTakes[verse] = { t: t, key: key };
+        if (d.recSources) delete d.recSources[verse];
+        A.saveNow();
+        if (b.isConnected) {
+          A.toast(L(['Saved. Listen to yourself, and your parent can hear it too.', 'حُفظ. استمع إلى نفسك، ويمكن لوالديك سماعه.']));
+          Voice.play('voice/' + key + '.m4a');
+        }
+      });
     };
   }
 
@@ -248,13 +269,33 @@
   /* reading and listening to a whole sūrah; tap any word to hear it */
   A.V.surah = function (args) {
     if (!A.P()) return { redirect: 'home' };
-    var s = +args[0], su = Q.q[s]; if (!su) return { redirect: 'room/quran' };
+    var s = +args[0], su = Q.q[s];
+    if (!Number.isInteger(s) || s < 1 || s > 114) return { redirect: 'room/quran' };
+    if (!su) return {
+      hue: 'emerald',
+      html: '<div class="wrap"><a class="backp" href="#/room/quran">' + esc(T('Qurʾān')) + '</a><p id="surah-load" role="status"></p><button class="btn sec" id="surah-retry" hidden>' +
+        esc(L(['Try again', 'حاول مجددًا'])) + '</button></div>',
+      mount: function (v) {
+        var retry = $('#surah-retry', v), status = $('#surah-load', v), route = A.route();
+        function load() {
+          retry.hidden = true;
+          status.textContent = L(['Opening the sūrah…', 'جارٍ فتح السورة…']);
+          A.quranAll(function () {
+            if (!v.isConnected || A.route() !== route) return;
+            if (Q.q[s]) { A.rerender(); return; }
+            status.textContent = L(['The sūrah could not be opened.', 'تعذّر فتح السورة.']);
+            retry.hidden = false;
+          });
+        }
+        retry.onclick = load; load();
+      }
+    };
     var cur = 0, playing = false, playRun = 0, unsubKeep = null, wide, removeWide;
     var rows = su.v.map(function (v) {
       return '<div class="tx-v" data-a2="' + v[0] + '" style="padding:10px 0;border-bottom:1px solid var(--line)"><div class="quran" lang="ar" dir="rtl" style="font-size:clamp(25px,7vw,34px)">' + ayahWords(s, v[0]) + '</div>' + trans(s, v[0]) + '</div>';
     }).join('');
     var searchLabel = L(['Find a sūrah', 'ابحث عن سورة']);
-    var jump = su.v.length > 12 ? '<div class="surah-jump"><label for="surah-jump">' + esc(L(['Jump to an āyah', 'انتقل إلى آية'])) +
+    var jump = su.v.length > 1 ? '<div class="surah-jump"><label for="surah-jump">' + esc(L(['Jump to an āyah', 'انتقل إلى آية'])) +
       '</label><select class="tin" id="surah-jump"><option value="">' + esc(L(['Choose an āyah', 'اختر آية'])) + '</option>' +
       su.v.map(function (v) { return '<option value="' + v[0] + '">' + A.num(v[0]) + '</option>'; }).join('') + '</select></div>' : '';
     function indexRows() {
@@ -274,12 +315,14 @@
     function stText() { return A.N.has() && Voice.surahCoverage ? coverageLabel(Voice.surahCoverage(s, Voice.stats())) : ''; }
     return {
       hue: 'emerald',
-      html: '<div class="surah-ws h-emerald"><aside class="surah-index card"><label for="surah-search">' + esc(searchLabel) +
+      html: '<div class="surah-ws h-emerald"><button type="button" class="btn sec" id="surah-open-index" aria-expanded="false" aria-controls="surah-index">' +
+        esc(searchLabel) + '</button><aside id="surah-index" class="surah-index card"><label for="surah-search">' + esc(searchLabel) +
         '</label><input class="tin" type="search" id="surah-search"><nav class="surah-index-list" aria-label="' + esc(L(['Sūrah index', 'فهرس السور'])) +
-        '">' + indexRows() + '</nav><small class="surah-empty" hidden>' + esc(L(['No sūrahs found.', 'لم يُعثر على سور.'])) + '</small></aside><div class="surah-reader"><div class="ph h-emerald"><a class="backp" href="#/room/quran">' + A.icon('back', 18) + '<span>' + esc(T('Qurʾān')) + '</span></a><h1>' + esc(SN(s)) + '</h1>' + (A.ar() ? '' : '<p lang="ar" style="font-family:var(--f-ar);font-size:24px">' + su.ar + '</p>') + (A.N.has() ? '<p class="qa-surah-st" id="qa-surah-st" role="status" aria-live="polite">' + esc(stText()) + '</p>' : '') + '</div>' + jump + '<div class="surah-reading">' + (s !== 1 && s !== 9 ? '<div class="bsm" style="margin:12px 0">' + Q.bsm + '</div>' : '') + rows + '</div><div class="surah-bar"><button class="btn sm sec" id="s-rec">' + esc(A.S.reciter === 'h' ? T('Teaching pace') : T('Flowing')) + '</button><button class="round" id="s-play" style="width:48px;height:48px" aria-label="' + esc(T('Listen')) + '">' + A.icon('play', 24) + '</button>' + (A.N.has() ? '<button class="btn sm ghost" data-a="hf-keep" data-s="' + s + '">' + A.icon('download', 16) + '<span>' + esc(L(['Download', 'تنزيل'])) + '</span></button>' : '<span style="width:48px"></span>') + '</div></div></div>',
+        '">' + indexRows() + '</nav><small class="surah-empty" role="status" hidden>' + esc(L(['No sūrahs found.', 'لم يُعثر على سور.'])) + '</small></aside><div class="surah-reader"><div class="ph h-emerald"><a class="backp" href="#/room/quran">' + A.icon('back', 18) + '<span>' + esc(T('Qurʾān')) + '</span></a><h1>' + esc(SN(s)) + '</h1>' + (A.ar() ? '' : '<p lang="ar" style="font-family:var(--f-ar);font-size:24px">' + su.ar + '</p>') + (A.N.has() ? '<p class="qa-surah-st" id="qa-surah-st" role="status" aria-live="polite">' + esc(stText()) + '</p>' : '') + '</div>' + jump + '<div class="surah-reading">' + (s !== 1 && s !== 9 ? '<div class="bsm" style="margin:12px 0">' + Q.bsm + '</div>' : '') + rows + '</div><div class="surah-bar"><button class="btn sm sec" id="s-rec">' + esc(A.S.reciter === 'h' ? T('Teaching pace') : T('Flowing')) + '</button><button class="round" id="s-play" style="width:48px;height:48px" aria-label="' + esc(T('Listen')) + '">' + A.icon('play', 24) + '</button>' + (A.N.has() ? '<button class="btn sm ghost" data-a="hf-keep" data-s="' + s + '">' + A.icon('download', 16) + '<span>' + esc(L(['Download', 'تنزيل'])) + '</span></button>' : '<span style="width:48px"></span>') + '</div></div></div>',
       mount: function (v) {
         $$('.tx-v', v).forEach(function (row) { bindWords(row, s, +row.dataset.a2); });
         var search = $('#surah-search', v), index = $('.surah-index-list', v);
+        var openIndex = $('#surah-open-index', v), panel = $('#surah-index', v);
         function filter() {
           var query = searchKey(search.value), isNumber = /^\d+$/.test(query), hasMatch = false;
           $$('[data-surah]', index).forEach(function (link) {
@@ -296,7 +339,7 @@
         }
         var loading = false;
         function prepareIndex() {
-          if (!wide.matches) return;
+          if (!(wide && wide.matches) && !panel.classList.contains('is-open')) return;
           centerActive();
           if (Q.all || loading) return;
           loading = true;
@@ -307,6 +350,20 @@
             filter(); centerActive();
           });
         }
+        function toggleIndex(on) {
+          openIndex.setAttribute('aria-expanded', String(on));
+          panel.classList.toggle('is-open', on);
+          if (on) { prepareIndex(); search.focus(); }
+          else openIndex.focus();
+        }
+        openIndex.onclick = function () { toggleIndex(openIndex.getAttribute('aria-expanded') !== 'true'); };
+        panel.addEventListener('keydown', function (e) {
+          if (e.key === 'Escape' && !(wide && wide.matches)) { e.preventDefault(); toggleIndex(false); }
+        });
+        panel.addEventListener('click', function (e) {
+          var link = e.target.closest('[data-surah]');
+          if (link && +link.dataset.surah === s && !(wide && wide.matches)) { e.preventDefault(); toggleIndex(false); }
+        });
         search.oninput = filter;
         if (window.matchMedia) {
           wide = matchMedia('(min-width: 960px)');
@@ -324,7 +381,7 @@
           var i = su.v.findIndex(function (verse) { return verse[0] === ayah; });
           if (i < 0) return;
           cur = i;
-          if (playing) { Voice.stop(); go(); return; }
+          if (playing) { ++playRun; Voice.stop(); go(); return; }
           var row = $('.tx-v[data-a2="' + ayah + '"]', v);
           if (row && row.scrollIntoView) row.scrollIntoView({ block: 'start', behavior: A.reduced() ? 'auto' : 'smooth' });
         };

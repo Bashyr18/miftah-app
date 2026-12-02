@@ -119,8 +119,33 @@
     var valid = function (id) { return typeof id === 'string' && /^[a-z0-9_-]{1,96}$/i.test(id); };
     return Array.isArray(ids) && ids.some(valid) ? ids.filter(valid) : [pid].filter(valid);
   };
+  V.recordingTake = function (data, verse) {
+    var take = data && data.recTakes && data.recTakes[verse];
+    return take && take.t === (data.recs || {})[verse] && /^take_[a-f0-9]{24}$/.test(take.key) ? take : null;
+  };
+  var recordingDone = Object.create(null);
+  window.__native.onCaptureInterrupted = function () {
+    document.dispatchEvent(new Event('miftah-recording-interrupted'));
+  };
+  window.__native.onRecordingSaved = function (key, ok) {
+    var done = recordingDone[key];
+    if (!done) return;
+    delete recordingDone[key];
+    if (ok) V.refreshVoices();
+    done(ok);
+  };
+  V.finishRecording = function (key, done) {
+    recordingDone[key] = done;
+    var status = A.N.call('recStop', key);
+    if (typeof status === 'boolean') window.__native.onRecordingSaved(key, status);
+    else setTimeout(function () {
+      if (recordingDone[key] === done) window.__native.onRecordingSaved(key, false);
+    }, 15000);
+  };
   V.savedRecKey = function (pid, s, a) {
-    var ids = V.recSources(A.D(pid), s + ':' + a, pid);
+    var data = A.D(pid), verse = s + ':' + a, take = V.recordingTake(data, verse);
+    if (take) return V.hasVoice(take.key) ? take.key : '';
+    var ids = V.recSources(data, verse, pid);
     var source = ids.find(function (id) {
       return !A.S.profiles.some(function (p) {
         return p.id !== pid && String(p.id).toLowerCase() === id.toLowerCase();

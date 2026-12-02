@@ -10,12 +10,15 @@
      SQUEEZE a maths working area shorter than 9 mm (no room to work)
      SLOT    an answer box narrower than 20 mm or lower than 8 mm, or wider than its column */
 module.exports = async (p) => {
+  if (!process.env.CDP_ATTACH) await p.open('#/home');
   const SEEDS = +(process.env.SHEET_SEEDS || 25);
   for (let i = 0; i < 80 && !(await p.eval('!!(window.A&&A.S&&window.Print&&window.C)').catch(() => false)); i++) await p.wait(200);
   await p.size(1400, 900, 1);
   const res = await p.eval(`(async function(){
     var MM = 96 / 25.4, out = [], made = 0, keep = JSON.stringify(A.S), lang0 = A.S.lang, dir0 = document.documentElement.dir;
-    var y = A.now().getFullYear();
+    await document.fonts.ready;
+    var now = A.now, y = now().getFullYear(), moment = +new Date(y, 5, 1, 9);
+    A.now = function () { return new Date(moment++); };
     /* three learners that cover every stage's sheets: what they know decides which questions appear */
     A.S.profiles = [{ id: 'c6', name: 'Amina', by: y - 6, bm: 1, g: 'f' }, { id: 'c10', name: 'Yusuf Abdullah', by: y - 10, bm: 1, g: 'm' }, { id: 'c17', name: 'Khadijah', by: y - 17, bm: 1, g: 'f' }];
     A.S.data = {};
@@ -46,8 +49,9 @@ module.exports = async (p) => {
               });
               pg.querySelectorAll('.pq').forEach(function (c, i) {
                 var C0 = r(c), body = c.querySelector('.pq-b'), w = c.querySelector('.pq-w'), Q = r(body), n = i + 1;
-                if (Q.bottom > C0.bottom + 1 || body.scrollHeight > body.clientHeight + 2) out.push(['BLEED'].concat(tag, pn + 1, 'q' + n + ' ' + body.textContent.trim().slice(0, 30)));
-                if (w) { var W = r(w); if (W.top < Q.bottom - 1) out.push(['OVERLAP'].concat(tag, pn + 1, 'q' + n)); if (w.classList.contains('sq') && W.height < 9 * MM) out.push(['SQUEEZE'].concat(tag, pn + 1, 'q' + n + ' ' + (W.height / MM).toFixed(1) + 'mm')); }
+                var contentBottom = Q.top + Math.max(Q.height, body.scrollHeight);
+                if (contentBottom > C0.bottom + 1) out.push(['BLEED'].concat(tag, pn + 1, 'q' + n + ' ' + body.textContent.trim().slice(0, 30)));
+                if (w) { var W = r(w); if (W.top < contentBottom - 1) out.push(['OVERLAP'].concat(tag, pn + 1, 'q' + n)); if (w.classList.contains('sq') && W.height < 9 * MM) out.push(['SQUEEZE'].concat(tag, pn + 1, 'q' + n + ' ' + (W.height / MM).toFixed(1) + 'mm')); }
                 c.querySelectorAll('.blank').forEach(function (b) { var X = r(b); if (X.width < 20 * MM || X.height < 8 * MM || X.right > C0.right + 1 || X.left < C0.left - 1) out.push(['SLOT'].concat(tag, pn + 1, 'q' + n + ' ' + (X.width / MM).toFixed(0) + 'x' + (X.height / MM).toFixed(0) + 'mm')); });
               });
             });
@@ -55,7 +59,7 @@ module.exports = async (p) => {
         }
       }
     }
-    host.remove(); A.S = JSON.parse(keep); A.S.lang = lang0; document.documentElement.dir = dir0;
+    host.remove(); A.now = now; A.S = JSON.parse(keep); A.S.lang = lang0; document.documentElement.dir = dir0;
     return { made: made, out: out };
   })()`);
   const by = {}; res.out.forEach(x => { const key = x[0] + ' ' + x[3]; (by[key] = by[key] || []).push(x.slice(1).join(' ')); });

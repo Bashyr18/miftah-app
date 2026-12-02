@@ -368,9 +368,9 @@ pub fn open_file(a: &App, path: &Path) {
     let p = path.to_path_buf();
     if e == ".zip" || e == ".json" || e == ".miftah" {
         std::thread::spawn(move || {
-            let r = store::read_import(&p);
+            let r = store::read_import(&p, false);
             mc::post(move || if let Some(a) = app() {
-                match r { Some((json, files)) => a.post(&format!("__native.onImport({},{},true)", js(&json), files)), None => a.toast("That file could not be read", "تعذرت قراءة الملف") }
+                match r { Some(r) => a.post(&format!("__native.onImport({},{},true,{},{})", js(&r.json), r.token != 0, r.token, r.files)), None => a.toast("That file could not be read", "تعذرت قراءة الملف") }
             });
         });
         return;

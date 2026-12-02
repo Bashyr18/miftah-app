@@ -318,8 +318,8 @@
     v.unmount = function () { if (!gone && un0) un0(); };
     v.mount = function (el) {
       m0(el);
-      var x = $('#t-w-x', el); if (x) twoTap(x, function () { gone = true; A.D().work.splice(+id, 1); A.saveNow(); A.go('write'); });
-      var vb = $('#t-w-v', el); if (vb) vb.onclick = function () { A.picker(L(['Versions', 'النسخ']), w.versions.map(function (q, i) { return { v: String(i), t: new Date(q.t).toLocaleDateString(A.ar() ? 'ar-u-nu-arab' : 'en', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }) + ' · ' + N(words(q.text)) + ' ' + L(['words', 'كلمة']) }; }).reverse(), '', function (i) { var q = w.versions[+i]; w.versions.push({ t: A.now().getTime(), text: w.text }); w.text = q.text; A.saveNow(); gone = true; A.rerender(); }); };
+      var x = $('#t-w-x', el); if (x) twoTap(x, function () { gone = true; var d = A.D(); d.deletedWork = d.deletedWork || {}; d.deletedWork[A.Sync.workId(w)] = A.now().getTime(); d.work.splice(+id, 1); A.saveNow(); A.go('write'); });
+      var vb = $('#t-w-v', el); if (vb) vb.onclick = function () { A.picker(L(['Versions', 'النسخ']), w.versions.map(function (q, i) { return { v: String(i), t: new Date(q.t).toLocaleDateString(A.ar() ? 'ar-u-nu-arab' : 'en', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }) + ' · ' + N(words(q.text)) + ' ' + L(['words', 'كلمة']) }; }).reverse(), '', function (i) { var q = w.versions[+i]; w.versions.push({ t: A.now().getTime(), text: w.text }); w.text = q.text; w.t = A.now().getTime(); A.saveNow(); gone = true; A.rerender(); }); };
     };
     return v;
   };

@@ -33,7 +33,15 @@ pub fn call(name: &str, body: &[u8]) -> Option<Value> {
             use base64::Engine;
             Some(json!(crate::speech::wav(s(0), s(1)).map(|w| base64::engine::general_purpose::STANDARD.encode(w)).unwrap_or_default()))
         }
-        "saveState" => { store::save_state(s(0)); None }
+        "saveState" => { store::save_state(s(0), args.get(1).and_then(Value::as_u64).unwrap_or(0)); None }
+        "saveRestorePoint" => {
+            let json = s(0);
+            let file = store::root().join("before-restore.json");
+            Some(json!(!json.is_empty() && json.len() <= 60_000_000 &&
+                store::write_atomic(&file, json.as_bytes()).is_ok() &&
+                std::fs::read(&file).is_ok_and(|contents| contents == json.as_bytes())))
+        }
+        "loadRestorePoint" => std::fs::read_to_string(store::root().join("before-restore.json")).ok().map(Value::String),
         "loadState" => Some(store::load_state().map(Value::String).unwrap_or(Value::Null)),
         "version" => Some(json!(VERSION)),
         "updateCheck" => { update_check(); Some(json!(true)) }
@@ -51,7 +59,7 @@ pub fn call(name: &str, body: &[u8]) -> Option<Value> {
         "voiceSave" => {
             use base64::Engine;
             let ok = store::safe(&s(0)).zip(base64::engine::general_purpose::STANDARD.decode(s(1)).ok())
-                .map(|(k, d)| std::fs::write(store::dirs().voice.join(format!("{}.m4a", k)), d).is_ok()).unwrap_or(false);
+                .map(|(k, d)| !d.is_empty() && store::write_atomic(&store::dirs().voice.join(format!("{}.m4a", k)), &d).is_ok()).unwrap_or(false);
             Some(json!(ok))
         }
         "voiceList" => Some(json!(serde_json::to_string(&store::names(&store::dirs().voice).into_iter().filter_map(|n| n.strip_suffix(".m4a").map(String::from)).collect::<Vec<_>>()).unwrap_or_default())),
@@ -114,15 +122,18 @@ pub fn call(name: &str, body: &[u8]) -> Option<Value> {
         "mediaPick" => { pick(None); Some(json!(true)) }
         "mediaDelete" => { if let Some(n) = store::safe(&s(0)) { let _ = std::fs::remove_file(store::dirs().media.join(n)); } None }
         "importFile" => {
+            let restore = s(0) == "restore";
             mc::later(move || {
-                let Some(p) = dialogs::open(hwnd, &[("Miftāḥ files", "*.zip;*.json;*.miftah"), ("All files", "*.*")], &dialogs::documents()) else { return };
-                std::thread::spawn(move || match store::read_import(&p) {
-                    Some((json, files)) => post(format!("__native.onImport({},{},false)", js(&json), files)),
+                let filters = if restore { &[("Miftāḥ backup", "*.json")][..] } else { &[("Miftāḥ files", "*.zip;*.json;*.miftah"), ("All files", "*.*")][..] };
+                let Some(p) = dialogs::open(hwnd, filters, &dialogs::documents()) else { return };
+                std::thread::spawn(move || match store::read_import(&p, restore) {
+                    Some(r) => post(format!("__native.onImport({},{},{},{},{})", js(&r.json), r.token != 0, !restore, r.token, r.files)),
                     None => toast("Could not read that file", "تعذرت قراءة الملف"),
                 });
             });
             None
         }
+        "finishImport" => Some(json!(store::finish_import(args.first().and_then(Value::as_u64).unwrap_or(0), b(1)))),
         "openUrl" => {
             let u = s(0);
             let sc = u.split(':').next().unwrap_or("").to_lowercase();

@@ -199,9 +199,9 @@
 
   /* a file opened from a chat: a challenge pack is recognised before the family-file merge sees it */
   var imp0 = window.__native.onImport;
-  window.__native.onImport = function (txt, withFiles, shared) {
+  window.__native.onImport = function (txt, withFiles, shared, token, files) {
     var o = null; try { o = JSON.parse(txt); } catch (e) { }
-    if (o && o.miftahChallenge) { A.__syncIn = false; if (G.valid(o)) G.arrived(o); else A.toast(L(['This challenge needs a newer Miftāḥ', 'هذا التحدي يحتاج نسخة أحدث من مفتاح'])); return; }
-    return imp0 ? imp0(txt, withFiles, shared) : undefined;
+    if (o && o.miftahChallenge) { if (token) A.N.call('finishImport', token, false); A.__syncIn = false; if (G.valid(o)) G.arrived(o); else A.toast(L(['This challenge needs a newer Miftāḥ', 'هذا التحدي يحتاج نسخة أحدث من مفتاح'])); return; }
+    return imp0 ? imp0(txt, withFiles, shared, token, files) : undefined;
   };
 })();

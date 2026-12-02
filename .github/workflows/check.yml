@@ -26,6 +26,8 @@ jobs:
         run: node tools/test.js | tail -3
       - name: behaviour in both languages
         run: node tools/smoke.js | tail -3
+      - name: family merge regressions
+        run: node --test tools/sync-regression.js
       - name: every taught lesson computed
         run: node tools/teach-check.js | tail -3
       - name: Arabic for every interface string

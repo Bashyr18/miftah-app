@@ -468,9 +468,10 @@
 
   /* ================= the phone joins its record with this one ================= */
   Desk.lanMerge = function (txt, phone) {
+    if (!A.Sync.canJoin()) return null;
     try {
       if (A.flushDraft) A.flushDraft();
-      var o = A.Sync.parse(txt); if (!o || !Array.isArray(o.profiles)) return null;
+      var o = A.Sync.readFamily(txt);
       var r = A.Sync.merge(A.S, o, true); A.S = A.shape(r.S);
       if (A.Books) A.Books.register();
       if (window.Voice && Voice.refreshVoices) Voice.refreshVoices();
@@ -540,7 +541,7 @@
         var nb = $('#lk-new', v); if (nb) nb.onclick = function () { showCode(v); };
         $$('[data-forget]', v).forEach(function (b) { b.onclick = function () { B.forgetPhone(b.dataset.forget); A.rerender(); }; });
         $('#lk-save', v).onclick = function () { A.N.call('exportFamily', 'Miftah-family-' + A.day() + '.zip', A.Sync.stateOut()); };
-        $('#lk-open', v).onclick = function () { A.__syncIn = true; A.N.call('importFile'); };
+        $('#lk-open', v).onclick = function () { A.N.call('importFile', 'merge'); };
       },
       unmount: function () { clearInterval(codeT); try { B.pairEnd(); } catch (e) { } }
     };

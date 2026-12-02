@@ -1,11 +1,11 @@
 {
   "name": "miftah",
-  "version": "2.8.0",
+  "version": "2.8.1",
   "private": true,
   "description": "Miftāḥ, an Islamic homeschool for children aged 2 to 18. Offline Android and Windows apps built from a web core.",
   "license": "MIT",
   "scripts": {
-    "test": "node tools/test.js && node tools/smoke.js && node tools/teach-check.js && node tools/strings.js && node tools/bridge-check.js",
+    "test": "node tools/test.js && node tools/smoke.js && node --test tools/sync-regression.js && node tools/teach-check.js && node tools/strings.js && node tools/bridge-check.js",
     "bundle": "python tools/bundle.py web build/assets/www",
     "build": "bash build.sh"
   },

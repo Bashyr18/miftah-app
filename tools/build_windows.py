@@ -1,7 +1,7 @@
 """Builds dist/Miftah.exe, the Windows app, and dist/Miftah-Setup.exe, its installer, from the Rust programs in windows/.
 
     python -I tools/build_windows.py            bundles web/ then compiles
-    python -I tools/build_windows.py --no-bundle uses build/assets/www as it is (after ./build.sh)
+    python -I tools/build_windows.py --no-bundle uses the existing Android web bundle when available
 
 Needs: Windows 10 or 11, Rust (rustup, the stable MSVC toolchain, which brings the Visual Studio Build Tools' linker and the
 Windows SDK's resource compiler), Python 3.8+ and Pillow for the icon. Crates come from crates.io (windows/Cargo.lock pins them).
@@ -23,8 +23,12 @@ def version():
 
 
 def main():
+    global WWW
     if os.name != 'nt':
         sys.exit('The Windows app is built on Windows (WebView2 and the Windows interfaces it uses exist only there).')
+    android_www = os.path.join(ROOT, 'build', 'android', 'assets', 'www')
+    if '--no-bundle' in sys.argv and os.path.isfile(os.path.join(android_www, 'index.html')):
+        WWW = android_www
     if '--no-bundle' not in sys.argv:
         r = subprocess.run([sys.executable, '-I', os.path.join(ROOT, 'tools', 'bundle.py'), os.path.join(ROOT, 'web'), WWW])
         if r.returncode:
@@ -48,7 +52,8 @@ def main():
     im.save(ico, sizes=[(16, 16), (20, 20), (24, 24), (32, 32), (40, 40), (48, 48), (64, 64), (128, 128), (256, 256)])
 
     cargo = shutil.which('cargo') or os.path.join(os.path.expanduser('~'), '.cargo', 'bin', 'cargo.exe')
-    os.makedirs(os.path.join(ROOT, 'dist'), exist_ok=True)
+    dist = os.environ.get('MIFTAH_DIST') or os.path.join(ROOT, 'dist')
+    os.makedirs(dist, exist_ok=True)
     target = os.path.join(WIN, 'target', 'release')
 
     def build(package, env):
@@ -57,13 +62,13 @@ def main():
         if r.returncode:
             sys.exit(r.returncode)
 
-    exe = os.path.join(ROOT, 'dist', 'Miftah.exe')
+    exe = os.path.join(dist, 'Miftah.exe')
     build('miftah', {'MIFTAH_APP_ZIP': app})
     shutil.copyfile(os.path.join(target, 'Miftah.exe'), exe)
     print('dist/Miftah.exe', name, '(%s)' % full, round(os.path.getsize(exe) / 1048576, 1), 'MB')
 
     # Miftah-Setup.exe: the installer people download, carrying the app it installs
-    setup = os.path.join(ROOT, 'dist', 'Miftah-Setup.exe')
+    setup = os.path.join(dist, 'Miftah-Setup.exe')
     build('miftah-setup', {'MIFTAH_PAYLOAD': exe})
     shutil.copyfile(os.path.join(target, 'Miftah-Setup.exe'), setup)
     print('dist/Miftah-Setup.exe', name, round(os.path.getsize(setup) / 1048576, 1), 'MB')

@@ -2,6 +2,14 @@
 
 The version is set in `version.txt`.
 
+## 2.8.1 (code 15), December 2026
+
+- Family sync keeps deleted entries deleted and asks a grown-up before combining two learner profiles. A worksheet’s grade and annotations travel together, and pending sheets stay available for marking.
+- Recitation recordings keep a separate file for each completed take. Settings previews a backup and saves a restore point before replacing the family record.
+- The weekly teaching page brings pending sheets, recitations and shared work into one parent view. Early reading and Years 1–4 maths have new guided practice.
+- Phones can search the full Qurʾān index and jump to an āyah. Printed maths questions retain their instructions.
+- The Play bundle targets Android 16 and uses Play-managed updates. The GitHub APK keeps its own signed updater.
+
 ## 2.8.0 (code 14), November 2026
 
 - **Desktop & tablet workspace overhaul**: rebuilt all 44 Lab simulations into a balanced responsive Workbench with direct manipulation on Fraction bars, keyboard controls across pointer-driven sims, and a filterable Lab gallery with completion progress.

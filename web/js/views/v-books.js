@@ -436,7 +436,7 @@
       '<li><code>? … = right | wrong | wrong</code> ' + esc(L(['a quiz question, right answer first', 'سؤال اختبار، الصحيح أولًا'])) + '</li></ul></div>';
   }
   function saveLesson(bk, ls, data) {
-    Object.assign(ls, data);
+    Object.assign(ls, data, { modifiedAt: A.now().getTime() });
     bk.at = Date.now(); B.register(); A.saveNow();
   }
   function inlineLesson(panel, bk, lesson, title, drafts, saved) {
@@ -521,7 +521,7 @@
         var raw = $('.bk-ta', sh).value;
         if (raw.length > MAX_COURSE_BYTES) { A.toast(L(['That text is too large (max 2 MB)', 'هذا النص كبير جدًا (الحد ٢ ميغابايت)'])); return; }
         var got = B.parseCourse(raw).lessons, n = 0;
-        got.forEach(function (g) { if (!hasContent(g)) return; var at = bk.lessons.filter(function (x) { return x.n === g.n; })[0]; if (!at) { at = { n: g.n }; bk.lessons.push(at); } at.title = g.title; at.words = g.words; at.grammar = g.grammar; at.sents = g.sents; at.qs = g.qs; n++; });
+        got.forEach(function (g) { if (!hasContent(g)) return; var at = bk.lessons.filter(function (x) { return x.n === g.n; })[0]; if (!at) { at = { n: g.n }; bk.lessons.push(at); } at.title = g.title; at.words = g.words; at.grammar = g.grammar; at.sents = g.sents; at.qs = g.qs; at.modifiedAt = A.now().getTime(); n++; });
         bk.lessons.sort(function (a, b) { return a.n - b.n; }); bk.at = Date.now();
         B.register(); A.saveNow(); A.closeSheet(); A.toast(L(['Lessons brought in: ', 'دروس أُدخلت: ']) + A.num(n)); A.rerender();
       };

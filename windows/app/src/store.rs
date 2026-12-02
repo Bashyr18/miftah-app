@@ -17,7 +17,7 @@ pub struct Dirs { pub root: PathBuf, pub media: PathBuf, pub voice: PathBuf, pub
 static DIRS: OnceLock<Dirs> = OnceLock::new();
 static APP: OnceLock<PathBuf> = OnceLock::new();
 static STATE: Mutex<()> = Mutex::new(());
-struct SaveQ { pending: Option<String>, writing: bool }
+struct SaveQ { pending: Option<(String, u64)>, writing: bool }
 static SAVE_Q: OnceLock<(Mutex<SaveQ>, Condvar)> = OnceLock::new();
 static DESK: Mutex<Option<Map<String, Value>>> = Mutex::new(None);
 static MEDIA_SEQ: AtomicU64 = AtomicU64::new(0);
@@ -55,9 +55,9 @@ pub fn write_atomic(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
 }
 
 /* ---------- the record ---------- */
-fn write_state_now(json: &str) {
+fn write_state_now(json: &str) -> bool {
     let _g = STATE.lock().unwrap();
-    if write_atomic(&dirs().state, json.as_bytes()).is_err() { return; }
+    if write_atomic(&dirs().state, json.as_bytes()).is_err() { return false; }
     let today = dirs().backups.join(format!("{}.json", today()));
     if !today.exists() {
         let _ = write_atomic(&today, json.as_bytes());
@@ -66,6 +66,7 @@ fn write_state_now(json: &str) {
         let n = all.len();
         for f in all.into_iter().take(n.saturating_sub(30)) { let _ = fs::remove_file(f); }
     }
+    true
 }
 fn save_queue() -> &'static (Mutex<SaveQ>, Condvar) {
     SAVE_Q.get_or_init(|| {
@@ -79,7 +80,7 @@ fn save_queue() -> &'static (Mutex<SaveQ>, Condvar) {
                     g.writing = true;
                     g.pending.take().unwrap()
                 };
-                write_state_now(&next);
+                saved(next.1, write_state_now(&next.0));
                 let mut g = m.lock().unwrap();
                 g.writing = false;
                 cv.notify_all();
@@ -93,11 +94,18 @@ pub fn load_state() -> Option<String> {
     let _g = STATE.lock().unwrap();
     fs::read_to_string(&dirs().state).ok().map(|s| s.trim_start_matches('\u{feff}').to_string())
 }
-pub fn save_state(json: String) {
-    if json.len() < 2 || json.len() > 60_000_000 { return; }
+fn saved(seq: u64, ok: bool) {
+    if seq == 0 { return; }
+    miftah_common::post(move || if let Some(app) = crate::app() {
+        app.post(&format!("window.__native.onStateSaved&&__native.onStateSaved({seq},{ok})"));
+    });
+}
+
+pub fn save_state(json: String, seq: u64) {
+    if json.len() < 2 || json.len() > 60_000_000 { saved(seq, false); return; }
     let (m, cv) = save_queue();
     let mut g = m.lock().unwrap();
-    g.pending = Some(json);
+    g.pending = Some((json, seq));
     cv.notify_all();
 }
 pub fn flush_state() {
@@ -225,20 +233,28 @@ pub fn names(dir: &Path) -> Vec<String> {
 
 /* the family file: the record, with photos, videos, simulations and recordings. The same zip the phone makes. */
 pub fn pack_family(path: &Path, json: &str) -> bool {
+    let mut temp_name = path.as_os_str().to_owned();
+    temp_name.push(format!(".miftah-{}-{}.tmp", std::process::id(), MEDIA_SEQ.fetch_add(1, Ordering::Relaxed)));
+    let temp = PathBuf::from(temp_name);
     let go = || -> zip::result::ZipResult<()> {
-        let mut z = zip::ZipWriter::new(fs::File::create(path)?);
+        let mut z = zip::ZipWriter::new(fs::File::options().create_new(true).write(true).open(&temp)?);
         z.start_file("family.json", zip::write::SimpleFileOptions::default().compression_method(zip::CompressionMethod::Deflated))?;
         z.write_all(json.as_bytes())?;
         let stored = zip::write::SimpleFileOptions::default().compression_method(zip::CompressionMethod::Stored).large_file(true);
         for (dir, pre) in [(&dirs().media, "media/"), (&dirs().voice, "voice/")] {
             for n in names(dir) {
-                if let Ok(mut src) = fs::File::open(dir.join(&n)) { z.start_file(format!("{}{}", pre, n), stored)?; std::io::copy(&mut src, &mut z)?; }
+                let mut src = fs::File::open(dir.join(&n))?;
+                z.start_file(format!("{}{}", pre, n), stored)?;
+                std::io::copy(&mut src, &mut z)?;
             }
         }
-        z.finish()?;
+        z.finish()?.sync_all()?;
+        fs::rename(&temp, path)?;
         Ok(())
     };
-    go().is_ok()
+    let ok = go().is_ok();
+    if !ok { let _ = fs::remove_file(temp); }
+    ok
 }
 /* a challenge for a group: one small zip */
 pub fn pack_one(path: &Path, entry: &str, json: &str) -> bool {
@@ -274,44 +290,85 @@ fn extract_zip_entry_capped<R: Read>(reader: R, expected_len: u64, dst: &Path, b
     }
 }
 
-/* reads a family file, a plain record or a challenge; files land only in their own folder and never replace what is here.
-   Answers (the record's text, whether the file was a zip). */
-pub fn read_import(path: &Path) -> Option<(String, bool)> {
+pub struct FamilyImport { pub json: String, pub token: u64, pub files: usize }
+struct StagedFamily { token: u64, path: PathBuf, files: Vec<(PathBuf, PathBuf)> }
+static STAGED: Mutex<Option<StagedFamily>> = Mutex::new(None);
+static IMPORT_SEQ: AtomicU64 = AtomicU64::new(0);
+
+impl Drop for StagedFamily {
+    fn drop(&mut self) { let _ = fs::remove_dir_all(&self.path); }
+}
+pub fn finish_import(token: u64, accept: bool) -> bool {
+    let mut pending = STAGED.lock().unwrap();
+    if !pending.as_ref().is_some_and(|stage| stage.token == token) { return false; }
+    let stage = pending.take().unwrap();
+    if !accept { return true; }
+    let mut installed = Vec::new();
+    for (source, dest) in &stage.files {
+        if dest.exists() { continue; }
+        if fs::rename(source, dest).is_err() {
+            for path in installed { let _ = fs::remove_file(path); }
+            return false;
+        }
+        installed.push(dest);
+    }
+    true
+}
+
+pub fn read_import(path: &Path, restore_only: bool) -> Option<FamilyImport> {
     let mut head = [0u8; 2];
     let n = fs::File::open(path).ok()?.read(&mut head).ok()?;
-    if n == 2 && &head == b"PK" {
-        let mut z = zip::ZipArchive::new(fs::File::open(path).ok()?).ok()?;
-        let mut json = None;
-        let mut total = 0u64;
-        for i in 0..z.len().min(MAX_ZIP_ENTRIES) {
-            let Ok(e) = z.by_index(i) else { continue };
-            let full = e.name().to_string();
-            if full == "family.json" || full == "challenge.json" {
-                let mut s = String::new();
-                if e.size() <= MAX_ZIP_JSON && e.take(MAX_ZIP_JSON + 1).read_to_string(&mut s).is_ok() && (s.len() as u64) <= MAX_ZIP_JSON { json = Some(s); }
-                continue;
-            }
-            let (dir, rest, media) = if let Some(r) = full.strip_prefix("media/") { (&dirs().media, r, true) }
-                else if let Some(r) = full.strip_prefix("voice/") { (&dirs().voice, r, false) }
-                else { continue };
-            let Some(n) = safe(rest) else { continue };
-            if media { if kind_of(Path::new(&n)).is_none() { continue; } }
-            else if !n.to_ascii_lowercase().ends_with(".m4a") { continue; }
-            let dst = dir.join(&n);
-            let expected = e.size();
-            if !dst.exists() && total < MAX_ZIP_TOTAL {
-                let budget = MAX_ZIP_TOTAL.saturating_sub(total);
-                if let Some(copied) = extract_zip_entry_capped(e, expected, &dst, budget) {
-                    total = total.saturating_add(copied);
-                }
-            }
-        }
-        json.map(|j| (j, true))
-    } else {
+    if n != 2 || &head != b"PK" {
         if fs::metadata(path).ok()?.len() > MAX_ZIP_JSON { return None; }
-        let s = fs::read_to_string(path).ok()?;
-        Some((s.trim_start_matches('\u{feff}').to_string(), false))
+        let json = fs::read_to_string(path).ok()?.trim_start_matches('\u{feff}').to_owned();
+        return Some(FamilyImport { json, token: 0, files: 0 });
     }
+    if restore_only { return None; }
+    let mut zip = zip::ZipArchive::new(fs::File::open(path).ok()?).ok()?;
+    if zip.len() > MAX_ZIP_ENTRIES { return None; }
+    let mut json = String::new();
+    let mut is_family = false;
+    {
+        let name = if zip.file_names().any(|n| n == "family.json") { is_family = true; "family.json" } else { "challenge.json" };
+        let entry = zip.by_name(name).ok()?;
+        if entry.size() > MAX_ZIP_JSON { return None; }
+        entry.take(MAX_ZIP_JSON + 1).read_to_string(&mut json).ok()?;
+        if json.len() as u64 > MAX_ZIP_JSON { return None; }
+    }
+    let value: Value = serde_json::from_str(json.trim_start_matches('\u{feff}')).ok()?;
+    if !is_family { return Some(FamilyImport { json, token: 0, files: 0 }); }
+    value.get("profiles")?.as_array()?;
+
+    let token = now_ms().saturating_mul(1000) + IMPORT_SEQ.fetch_add(1, Ordering::Relaxed) % 1000;
+    let stage_path = dirs().root.join(format!("family-stage-{token}"));
+    fs::create_dir(&stage_path).ok()?;
+    let mut stage = StagedFamily { token, path: stage_path, files: Vec::new() };
+    let mut total = 0u64;
+    let mut destinations = std::collections::HashSet::new();
+    for i in 0..zip.len() {
+        let entry = zip.by_index(i).ok()?;
+        let full = entry.name();
+        let (dir, rest, media) = if let Some(r) = full.strip_prefix("media/") { (&dirs().media, r, true) }
+            else if let Some(r) = full.strip_prefix("voice/") { (&dirs().voice, r, false) }
+            else { continue };
+        if entry.is_dir() { continue; }
+        // An attachment this computer cannot use is left out, as before; the rest of the family still joins.
+        let Some(name) = safe(rest) else { continue };
+        if media && kind_of(Path::new(&name)).is_none() || !media && !name.to_ascii_lowercase().ends_with(".m4a") { continue; }
+        let dest = dir.join(name);
+        if !destinations.insert(dest.to_string_lossy().to_ascii_lowercase()) { return None; }
+        let expected = entry.size();
+        let budget = MAX_ZIP_TOTAL.saturating_sub(total);
+        if expected > budget { return None; }
+        total += expected;
+        if dest.exists() { continue; }
+        let tmp = stage.path.join(i.to_string());
+        extract_zip_entry_capped(entry, expected, &tmp, budget)?;
+        stage.files.push((tmp, dest));
+    }
+    let files = stage.files.len();
+    *STAGED.lock().unwrap() = Some(stage);
+    Some(FamilyImport { json, token, files })
 }
 
 /* ---------- recitations that do not ship with the app: fetched once from their source, then kept ---------- */

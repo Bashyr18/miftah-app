@@ -74,6 +74,37 @@
   }
   C.add(STORY1.id, compSkill(STORY1));
 
+  C.unit('english', 'e-reading2', ['Read and find the clue', 'اقرأ وابحث عن الدليل'], 1).y = 2;
+  [
+    {
+      id: 'e.read.order',
+      t: ['First, next, last', 'أولًا، ثم، أخيرًا'],
+      text: 'Mariam put a seed in a pot. Next she covered it with soil. She put the pot on the sill and gave the soil a little water. A week later, a green shoot came up.',
+      q: [
+        [['What did Mariam do first?', 'ماذا فعلت مريم أولًا؟'], [['Put a seed in a pot', 'وضعت بذرة في أصيص', 1], ['Watered the soil', 'سقت التربة'], ['Set the pot on the sill', 'وضعت الأصيص على حافة النافذة']]],
+        [['What was the next step after planting the seed?', 'ما الخطوة التالية بعد وضع البذرة؟'], [['She covered it with soil', 'غطّتها بالتربة', 1], ['She moved the pot', 'نقلت الأصيص'], ['She saw a green shoot', 'رأت نبتة خضراء']]],
+        [['Which sentence shows that the seed began to grow?', 'أي جملة تدلّ على أن البذرة بدأت تنمو؟'], [['A green shoot came up', 'ظهرت نبتة خضراء', 1], ['She put the pot on the sill', 'وضعت الأصيص على حافة النافذة'], ['She covered it with soil', 'غطّتها بالتربة']]]
+      ]
+    },
+    {
+      id: 'e.read.reason',
+      t: ['Find the words that explain why', 'اعثر على الكلمات التي تبيّن السبب'],
+      text: 'It was raining when Hamza went to fetch his book. The bag had a hole in it. He wrapped the book in a dry cloth and carried it under his coat. The bag got wet, but the book stayed dry.',
+      q: [
+        [['What was wrong with the bag?', 'ما مشكلة الحقيبة؟'], [['It had a hole', 'كان فيها ثقب', 1], ['It was very heavy', 'كانت ثقيلة جدًا'], ['It was too small', 'كانت صغيرة جدًا']]],
+        [['Why did Hamza carry the book under his coat?', 'لماذا حمل حمزة الكتاب تحت معطفه؟'], [['To keep it dry', 'ليبقى جافًا', 1], ['To make it lighter', 'ليصبح أخفّ'], ['To hide its colour', 'ليخفي لونه']]],
+        [['Which words tell you his plan worked?', 'أي كلمات تدلّ على نجاح خطته؟'], [['The book stayed dry', 'بقي الكتاب جافًا', 1], ['It was raining', 'كان المطر يهطل'], ['The bag had a hole', 'كان في الحقيبة ثقب']]]
+      ]
+    }
+  ].forEach(function (story) {
+    var lesson = compSkill(story);
+    lesson.art = 'book';
+    lesson.meet[0].p = ['Read the passage with someone. Point to each line as you go.', 'اقرأ النص مع أحدهم وأشر إلى كل سطر أثناء القراءة.'];
+    lesson.meet[0].autoSay = false;
+    lesson.meet.push({ k: 'say', p: ['Find a clue in the text. Point to the words that support your answer.', 'ابحث عن دليل في النص. أشر إلى الكلمات التي تؤيّد إجابتك.'], art: 'book' });
+    C.add(story.id, lesson);
+  });
+
   /* ---------- Seekers ---------- */
   C.unit('english', 'e-gram', ['How English works', 'كيف تعمل الإنجليزية'], 2);
   var ROLES = [['Noun: a person, place or thing', 'اسم: شخص أو مكان أو شيء'], ['Verb: doing or being', 'فعل: عمل أو كون'], ['Adjective: describes a noun', 'صفة: تصف الاسم']];

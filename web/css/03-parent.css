@@ -41,6 +41,7 @@ body[data-view=parent] .pk{min-height:44px;padding:8px 12px;border-radius:var(--
 /* ---------- the family page ---------- */
 .dwrap{max-width:1040px;margin:0 auto;padding:var(--sp4) var(--g) calc(var(--sat) + 96px)}
 .fgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,320px),1fr));gap:var(--sp3)}
+.fgrid>.card+.card{margin-top:0}
 .fc{display:block;border-radius:var(--r3);background:var(--s1);border:1px solid var(--line);color:var(--t1)}
 .fc:active{background:var(--s2)}
 .fc-h{display:flex;align-items:center;gap:var(--sp3)}

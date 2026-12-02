@@ -5,12 +5,95 @@
   var A = window.A, M = window.M, $ = A.$, L = A.L, esc = A.esc;
   var Sync = A.Sync = {};
   Sync.parse = function (txt) {
-    return JSON.parse(txt, function (k, v) { return k === '__proto__' || k === 'constructor' || k === 'prototype' ? undefined : v; });
+    return JSON.parse(typeof txt === "string" ? txt.replace(/^\uFEFF/, "") : txt, function (k, v) { return k === '__proto__' || k === 'constructor' || k === 'prototype' ? undefined : v; });
   };
-  function sameChild(a, b) { return a.id === b.id || (String(a.name).trim().toLowerCase() === String(b.name).trim().toLowerCase() && a.by === b.by); }
+  Sync.id = function () {
+    return Array.from(crypto.getRandomValues(new Uint8Array(12)), function (n) { return n.toString(16).padStart(2, '0'); }).join('');
+  };
+  Sync.workId = function (work) { return work.id || 'title:' + work.title; };
+  function revision(a, b, field) {
+    var at = +a[field] || 0, bt = +b[field] || 0;
+    return at !== bt ? (at > bt ? a : b) : (JSON.stringify(a) >= JSON.stringify(b) ? a : b);
+  }
+  function mergeWork(a, b) {
+    // A tied legacy timestamp is possible on the first transfer. Keep privacy if either copy is private.
+    var w = revision(a, b, 't'), other = w === a ? b : a;
+    var versions = unionBy(w.versions, other.versions, function (v) { return JSON.stringify([v.t, v.text]); });
+    if (other.text && other.text !== w.text && !versions.some(function (v) { return v.t === (other.t || 0) && v.text === other.text; })) {
+      versions.push({ t: other.t || 0, text: other.text });
+    }
+    var result = Object.assign({}, w);
+    if (versions.length) result.versions = versions.sort(function (x, y) { return x.t - y.t || (x.text < y.text ? -1 : x.text > y.text ? 1 : 0); }).slice(-6);
+    if ((a.t || 0) === (b.t || 0) && (!a.shared || !b.shared)) result.shared = false;
+    return result;
+  }
+  function size(ink) { return JSON.stringify(ink || {}).length; }
+  function richer(a, b) {
+    return size(a) !== size(b) ? (size(a) > size(b) ? a : b) : (JSON.stringify(a || {}) >= JSON.stringify(b || {}) ? a : b);
+  }
+  function mergeSheet(a, b) {
+    var marked = a.marked && b.marked ? revision(a, b, 'marked') : a.marked ? a : b.marked ? b : null;
+    var w = marked || revision(a, b, 't');
+    var o = Object.assign({}, w, { n: Math.max(a.n || 1, b.n || 1), t: Math.max(a.t || 0, b.t || 0) });
+    if (!marked) { o.done = a.done || b.done; o.skip = o.done ? undefined : a.skip || b.skip; }
+    if (a.madeAt || b.madeAt) o.madeAt = Math.min(a.madeAt || Infinity, b.madeAt || Infinity);
+    if (!(a.scr || b.scr)) return o;
+    o.scr = Math.max(a.scr || 0, b.scr || 0);
+    var again = Math.max(a.againT || 0, b.againT || 0);
+    var as = (a.sub || 0) > again ? a.sub : 0, bs = (b.sub || 0) > again ? b.sub : 0;
+    var sameMark = a.marked && a.marked === b.marked && a.right === b.right && a.markId === b.markId;
+    if (marked) {
+      // Allow a replica of the same mark to supply missing ink, with the original submission intact.
+      if (sameMark) { o.ink = richer(a.ink, b.ink); o.mk = richer(a.mk, b.mk); }
+      else if (!o.ink && (!a.marked || !b.marked) && (a.sub || 0) === (b.sub || 0)) o.ink = richer(a.ink, b.ink);
+      return o;
+    }
+    o.ink = as !== bs ? (as > bs ? a : b).ink : (a.againT || 0) !== (b.againT || 0) ? ((a.againT || 0) > (b.againT || 0) ? a : b).ink : richer(a.ink, b.ink);
+    o.mk = richer(a.mk, b.mk);
+    o.again = Math.max(a.again || 0, b.again || 0) || undefined;
+    o.againT = again || undefined;
+    o.sub = Math.max(as, bs) || undefined;
+    if (!o.sub) delete o.done;
+    return o;
+  }
   function unionBy(a, b, keyOf, pick) { var m = Object.create(null), order = []; (a || []).concat(b || []).forEach(function (x) { var k = String(keyOf(x)); if (m[k] === undefined) { m[k] = x; order.push(k); } else if (pick) m[k] = pick(m[k], x); }); return order.map(function (k) { return m[k]; }); }
   function maxMap(a, b) { var o = Object.assign({}, a || {}); Object.keys(b || {}).forEach(function (k) { o[k] = Math.max(+o[k] || 0, +b[k] || 0); }); return o; }
   function fill(a, b) { return Object.assign({}, b || {}, a || {}); }
+  function activityDay(data, field, day) {
+    var entry = (data.activity && data.activity[field] || {})[day] || {};
+    var devices = entry.devices || {};
+    var represented = (+entry.base || 0) + Object.values(devices).reduce(function (total, n) { return total + (+n || 0); }, 0);
+    // Upgraded peers preserve increments by installation. Old records only have a cumulative total.
+    return { base: (+entry.base || 0) + Math.max(0, (+((data[field] || {})[day]) || 0) - represented), devices: devices };
+  }
+  function activityTotal(entry) {
+    return entry.base + Object.values(entry.devices).reduce(function (total, n) { return total + n; }, 0);
+  }
+  Sync.track = function (d, field, amount) {
+    var day = A.day();
+    var id = A.S.activityDevice || (A.S.activityDevice = Sync.id());
+    var entry = activityDay(d, field, day);
+    entry.devices[id] = (+entry.devices[id] || 0) + amount;
+    d.activity = d.activity || {};
+    (d.activity[field] || (d.activity[field] = {}))[day] = entry;
+    d[field][day] = activityTotal(entry);
+  };
+  function mergeActivity(a, b, result) {
+    var active = {};
+    ['time', 'screen'].forEach(function (field) {
+      var av = (a.activity || {})[field], bv = (b.activity || {})[field];
+      var days = Object.keys(fill(av, bv));
+      if (!days.length) return;
+      active[field] = {};
+      days.forEach(function (day) {
+        var x = activityDay(a, field, day), y = activityDay(b, field, day);
+        var entry = { base: Math.max(x.base, y.base), devices: maxMap(x.devices, y.devices) };
+        active[field][day] = entry;
+        result[field][day] = activityTotal(entry);
+      });
+    });
+    if (Object.keys(active).length) result.activity = active;
+  }
   function mergeUnits(a, b) {
     var o = Object.assign({}, b || {}, a || {});
     Object.keys(b || {}).forEach(function (k) {
@@ -42,42 +125,56 @@
     var na = bi > ai ? (b.a || 1) : ai > bi ? (a.a || 1) : Math.max(a.a || 1, b.a || 1);
     return Object.assign({}, a, { u: u, i: ni, a: na, log: unionBy(a.log, b.log, JSON.stringify), finished: unionBy(a.finished, b.finished, String) });
   }
-  function mergeKeys(led, ka, kb) {
+  function mergeKeys(led, ka, kb, discarded) {
     var out = Object.create(null), bySkill = Object.create(null);
     led.forEach(function (e) { if (e && e.s) (bySkill[e.s] = bySkill[e.s] || []).push(e); });
     Object.keys(fill(ka, kb)).concat(Object.keys(bySkill)).forEach(function (s) {
       if (out[s]) return; var x = (ka || {})[s], y = (kb || {})[s];
-      if (!x || !y) { var only = x || y; if (only) { out[s] = JSON.parse(JSON.stringify(only)); return; } }
+      if (!discarded[s] && (!x || !y)) { var only = x || y; if (only) { out[s] = JSON.parse(JSON.stringify(only)); return; } }
       var k = M.blank(); (bySkill[s] || []).forEach(function (e) { M.apply(k, e); });
-      [x, y].forEach(function (o) { if (!o) return; ['forged', 'proven', 'deep', 'first'].forEach(function (f) { if (o[f]) k[f] = k[f] ? Math.min(k[f], o[f]) : o[f]; }); ['lastOk', 'h'].forEach(function (f) { k[f] = Math.max(k[f] || 0, o[f] || 0); }); });
+      [x, y].forEach(function (o) { if (!o) return; ['forged', 'proven', 'deep', 'first'].forEach(function (f) { if (o[f]) k[f] = k[f] ? Math.min(k[f], o[f]) : o[f]; }); if (!discarded[s]) ['lastOk', 'h'].forEach(function (f) { k[f] = Math.max(k[f] || 0, o[f] || 0); }); });
       out[s] = k;
     });
     return Object.assign({}, out);
   }
   function mergeChild(a, b, localId, remoteId) {
     a = a || {}; b = b || {};
-    var led = unionBy(a.led, b.led, function (e) { return e.i + '|' + e.s + '|' + e.k; }).sort(function (x, y) { return x.t - y.t; });
+    var sheets = unionBy(a.sheets, b.sheets, function (x) { return x.id; }, mergeSheet)
+      .sort(function (x, y) { return x.t - y.t || (x.id < y.id ? -1 : x.id > y.id ? 1 : 0); });
+    var chosen = Object.create(null), discarded = Object.create(null);
+    sheets.forEach(function (sheet) { if (sheet.markId) chosen[sheet.id] = sheet.markId; });
+    var led = unionBy(a.led, b.led, function (e) { return e.i + '|' + e.s + '|' + e.k + '|' + (e.markId || ''); })
+      .filter(function (e) {
+        if (!e.markId || !chosen[e.sheet] || chosen[e.sheet] === e.markId) return true;
+        discarded[e.s] = true;
+        return false;
+      }).sort(function (x, y) { return x.t - y.t || (x.i < y.i ? -1 : x.i > y.i ? 1 : 0); });
     if (led.length > 20000) led = led.slice(led.length - 20000);
+    var deletedWork = maxMap(a.deletedWork, b.deletedWork);
     var o = Object.assign({}, b, a, {
-      led: led, keys: mergeKeys(led, a.keys, b.keys), hifz: mergeHifz(a.hifz, b.hifz), path: a.path || null, resume: a.resume || null,
+      led: led, keys: mergeKeys(led, a.keys, b.keys, discarded), hifz: mergeHifz(a.hifz, b.hifz), path: a.path || null, resume: a.resume || null,
       time: maxMap(a.time, b.time), screen: maxMap(a.screen, b.screen), extra: maxMap(a.extra, b.extra), recs: maxMap(a.recs, b.recs),
       lab: maxMap(a.lab, b.lab), read: maxMap(a.read, b.read), rounds: maxMap(a.rounds, b.rounds), watched: maxMap(a.watched, b.watched),
       placed: fill(a.placed, b.placed), notyet: fill(a.notyet, b.notyet), units: mergeUnits(a.units, b.units), obs: unionBy(a.obs, b.obs, JSON.stringify),
       pending: unionBy(a.pending, b.pending, JSON.stringify), pin: unionBy(a.pin, b.pin, String),
       hist: unionBy(a.hist, b.hist, JSON.stringify),
-      /* printed sheets: every sheet from either phone, and a mark or a tick made on either one counts (the first marking wins: its evidence is already logged) */
-      sheets: unionBy(a.sheets, b.sheets, function (x) { return x.id; }, function (p, q) { var w = p.marked ? p : q.marked ? q : Object.assign({}, p, { done: p.done || q.done, skip: p.done || q.done ? undefined : p.skip || q.skip }); /* on-screen writing: a finish only counts if it came after the last "another go" */ var size = function (x) { return JSON.stringify(x.ink || {}).length; }, againT = Math.max(p.againT || 0, q.againT || 0), pSub = (p.sub || 0) > againT ? p.sub : 0, qSub = (q.sub || 0) > againT ? q.sub : 0, ink = pSub !== qSub ? (pSub > qSub ? p : q).ink : (p.againT || 0) !== (q.againT || 0) ? ((p.againT || 0) > (q.againT || 0) ? p : q).ink : (size(p) >= size(q) ? p : q).ink; var o = Object.assign({}, w, { n: Math.max(p.n || 1, q.n || 1), t: Math.max(p.t || 0, q.t || 0) }); if (p.lang || q.lang) o.lang = p.lang || q.lang; if (p.madeAt || q.madeAt) o.madeAt = Math.min(p.madeAt || Infinity, q.madeAt || Infinity); if (p.scr || q.scr) { o.scr = Math.max(p.scr || 0, q.scr || 0); o.ink = ink; o.mk = (size({ ink: p.mk }) >= size({ ink: q.mk }) ? p.mk : q.mk) || undefined; o.again = Math.max(p.again || 0, q.again || 0) || undefined; o.againT = againT || undefined; var sub = Math.max(pSub, qSub); o.sub = sub || undefined; if (!o.sub && !o.marked) { delete o.done; } } return o; }).sort(function (x, y) { return x.t - y.t; }).slice(-120),
+      sheets: Print.limitSheets(sheets),
       exams: unionBy(a.exams, b.exams, function (x) { return x.r + x.y + x.t; }), papers: unionBy(a.papers, b.papers, function (x) { return x.r + x.t; }),
       certs: unionBy(a.certs, b.certs, function (x) { return x.r + x.y; }, function (p, q) { return q.p > p.p ? q : p; }),
       cards: unionBy(a.cards, b.cards, function (x) { return String(x.f || '').trim().toLowerCase() + '\u0000' + String(x.b || '').trim().toLowerCase() + '\u0000' + String(x.deck || '').trim().toLowerCase(); }, function (p, q) { return (q.next || 0) > (p.next || 0) ? q : p; }),
       books: unionBy(a.books, b.books, function (x) { return x.title; }, function (p, q) { return (q.at || 0) > (p.at || 0) ? q : p; }),
-      work: unionBy(a.work, b.work, function (x) { return x.title; }, function (p, q) { var w = newer(p, q), other = w === p ? q : p; if (other.text && other.text !== w.text) w = Object.assign({}, w, { versions: (w.versions || []).concat([{ t: other.t || 0, text: other.text }]).slice(-6) }); return w; })
+      work: unionBy(a.work, b.work, Sync.workId, mergeWork).filter(function (w) { return !deletedWork[Sync.workId(w)]; }),
+      deletedWork: Object.keys(deletedWork).length ? deletedWork : undefined
     });
     ['hist', 'sheets', 'exams', 'papers', 'certs', 'cards', 'books', 'work', 'obs', 'pending', 'pin'].forEach(function (k) { if (!a[k] && !b[k]) delete o[k]; });
     if (!a.pin && !b.pin) o.pin = undefined;
-    var sources = {};
+    mergeActivity(a, b, o);
+    var sources = {}, takes = {};
     Object.keys(o.recs).forEach(function (verse) {
       if (!/^\d{1,3}:\d{1,3}$/.test(verse)) return;
+      var at = a.recs && +a.recs[verse] === +o.recs[verse] && Voice.recordingTake(a, verse);
+      var bt = b.recs && +b.recs[verse] === +o.recs[verse] && Voice.recordingTake(b, verse);
+      if (at || bt) { takes[verse] = at && bt ? revision(at, bt, 't') : at || bt; return; }
       var ids = [];
       if (a.recs && +a.recs[verse] === +o.recs[verse]) ids = Voice.recSources(a, verse, localId);
       if (b.recs && +b.recs[verse] === +o.recs[verse]) ids = ids.concat(Voice.recSources(b, verse, remoteId));
@@ -85,6 +182,8 @@
       // The file keeps the source profile ID, even if the two learner records were joined under a different ID.
       if (ids.length > 1 || (ids.length === 1 && ids[0] !== localId)) sources[verse] = { t: +o.recs[verse], ids: ids };
     });
+    if (Object.keys(takes).length) o.recTakes = takes;
+    else delete o.recTakes;
     if (Object.keys(sources).length) o.recSources = sources;
     else delete o.recSources;
     return o;
@@ -92,20 +191,48 @@
   /* pure: two states in, the joined state and what changed out */
   Sync.merge = function (mine, theirs, withFiles) {
     var S = JSON.parse(JSON.stringify(mine)), report = [], data = theirs.data || {};
-    (theirs.profiles || []).forEach(function (tp) {
-      var lp = S.profiles.find(function (p) { return p.id === tp.id; }) ||
-        S.profiles.find(function (p) { return sameChild(p, tp); });
+    var deleted = maxMap(S.deletedProfiles, theirs.deletedProfiles);
+    var links = Object.assign(Object.create(null), theirs.profileLinks || {}, S.profileLinks || {});
+    function canonical(id) {
+      var seen = new Set();
+      while (typeof links[id] === 'string' && links[id] !== id) {
+        if (seen.has(id)) return Array.from(seen).sort()[0];
+        seen.add(id); id = links[id];
+      }
+      return id;
+    }
+    if (Object.keys(links).length) S.profileLinks = links;
+    if (Object.keys(deleted).length) S.deletedProfiles = deleted;
+    S.profiles = S.profiles.filter(function (p) {
+      var keep = !deleted[p.id] && !deleted[canonical(p.id)];
+      if (!keep) delete S.data[p.id];
+      return keep;
+    });
+    function mergeProfile(tp, source, summarize) {
+      var id = canonical(tp.id);
+      if (!id || deleted[tp.id] || deleted[id]) return;
+      var lp = S.profiles.find(function (p) { return p.id === id; });
       var fresh = !lp;
-      if (fresh) { lp = JSON.parse(JSON.stringify(tp)); S.profiles.push(lp); }
+      if (fresh) { lp = JSON.parse(JSON.stringify(tp)); lp.id = id; S.profiles.push(lp); }
       else lp.exams = unionBy(lp.exams, tp.exams, function (e) { return e.title + e.date; });
       /* the courses a child follows, by subject (the first version kept only an Arabic book, as arBook) */
       var tc = Object.assign({}, tp.arBook ? { arabic: tp.arBook } : {}, tp.courses || {});
       if (Object.keys(tc).length) { lp.courses = lp.courses || {}; if (lp.arBook && !lp.courses.arabic) lp.courses.arabic = lp.arBook; delete lp.arBook; Object.keys(tc).forEach(function (r) { if (!lp.courses[r]) lp.courses[r] = tc[r]; }); }
-      var a = S.data[lp.id], b = data[tp.id], before = a ? Object.keys(a.keys || {}).filter(function (k) { return a.keys[k].forged; }).length : 0, beforeA = a && a.hifz && a.hifz.u ? Object.keys(a.hifz.u).length : 0, ledA = a && a.led ? a.led.length : 0;
+      var a = S.data[lp.id], b = source[tp.id], before = a ? Object.keys(a.keys || {}).filter(function (k) { return a.keys[k].forged; }).length : 0, beforeA = a && a.hifz && a.hifz.u ? Object.keys(a.hifz.u).length : 0, ledA = a && a.led ? a.led.length : 0;
       if (b) S.data[lp.id] = mergeChild(a, b, lp.id, tp.id);
       var d = S.data[lp.id] || {}, after = Object.keys(d.keys || {}).filter(function (k) { return d.keys[k].forged; }).length;
-      report.push({ id: lp.id, name: lp.name, fresh: fresh, lessons: after - before, ayat: (d.hifz && d.hifz.u ? Object.keys(d.hifz.u).length : 0) - beforeA, events: (d.led || []).length - ledA });
+      if (summarize) report.push({ id: lp.id, name: lp.name, fresh: fresh, lessons: after - before, ayat: (d.hifz && d.hifz.u ? Object.keys(d.hifz.u).length : 0) - beforeA, events: (d.led || []).length - ledA });
+    }
+    S.profiles.slice().forEach(function (p) {
+      var id = canonical(p.id);
+      if (id === p.id) return;
+      mergeProfile(p, S.data, false);
+      S.profiles = S.profiles.filter(function (other) { return other !== p; });
+      delete S.data[p.id];
     });
+    S.cur = canonical(S.cur);
+    if (!S.profiles.some(function (p) { return p.id === S.cur; })) S.cur = S.profiles.length ? S.profiles[0].id : null;
+    (theirs.profiles || []).forEach(function (p) { mergeProfile(p, data, true); });
     /* links always travel; files travel only inside a family file that carries them */
     S.media = unionBy(S.media, (theirs.media || []).filter(function (m) { return withFiles || m.kind === 'youtube'; }), function (m) { return m.kind + m.ref; });
     /* the grown-up's own profile travels too, unless this device already has one */
@@ -118,7 +245,7 @@
         if (!lb) { S.books.push(JSON.parse(JSON.stringify(tb))); return; }
         (tb.lessons || []).forEach(function (tl) {
           var ll = (lb.lessons || []).filter(function (x) { return x.n === tl.n; })[0], size = function (x) { return x ? (x.words || []).length + (x.sents || []).length + (x.grammar || []).length + (x.qs || []).length : 0; };
-          if (!ll) lb.lessons.push(JSON.parse(JSON.stringify(tl))); else if (size(tl) > size(ll)) { ll.title = tl.title; ll.words = tl.words; ll.grammar = tl.grammar; ll.sents = tl.sents; ll.qs = tl.qs || []; }
+          if (!ll) lb.lessons.push(JSON.parse(JSON.stringify(tl))); else if ((tl.modifiedAt || ll.modifiedAt) ? revision(tl, ll, "modifiedAt") === tl : size(tl) > size(ll)) Object.assign(ll, JSON.parse(JSON.stringify(tl)));
         });
         lb.lessons.sort(function (x, y) { return x.n - y.n; });
         if (!lb.room && tb.room) lb.room = tb.room; if (lb.y == null && tb.y != null) lb.y = tb.y;
@@ -130,9 +257,29 @@
   /* ---------- the phone and the family's computer, on the home Wi-Fi (Android with Miftāḥ for Windows) ---------- */
   var B = function () { return window.AndroidBridge && window.AndroidBridge.lanInfo ? window.AndroidBridge : null; };
   Sync.lan = function () { var b = B(); if (!b) return null; try { return JSON.parse(b.lanInfo()); } catch (e) { return null; } };
-  Sync.recordOut = function () { if (A.flushDraft) A.flushDraft(); var c = Object.assign({}, A.S); delete c.pin; delete c.gate; delete c.upd; return c; };
+  Sync.readFamily = function (txt) {
+    var state = Sync.parse(txt);
+    if (!state || !Array.isArray(state.profiles) || state.profiles.some(function (p) {
+      return !p || typeof p.id !== 'string' || !/^[a-z0-9_-]{1,96}$/i.test(p.id) || typeof p.name !== 'string' || !p.name.trim();
+    }) || new Set(state.profiles.map(function (p) { return p.id; })).size !== state.profiles.length ||
+        (state.data != null && (typeof state.data !== 'object' || Array.isArray(state.data)))) {
+      throw new Error('Invalid family record');
+    }
+    return state;
+  };
+  var restoreKey = 'miftah.before-restore';
+  Sync.saveRestorePoint = function () {
+    var text = JSON.stringify(Sync.recordOut());
+    if (A.N.has()) return A.N.call('saveRestorePoint', text) === true;
+    try { localStorage.setItem(restoreKey, text); return localStorage.getItem(restoreKey) === text; } catch (e) { return false; }
+  };
+  Sync.loadRestorePoint = function () {
+    if (A.N.has()) return A.N.call('loadRestorePoint');
+    try { return localStorage.getItem(restoreKey); } catch (e) { return null; }
+  };
+  Sync.recordOut = function () { if (A.flushDraft) A.flushDraft(); var c = Object.assign({}, A.S); delete c.pin; delete c.gate; delete c.upd; delete c.activityDevice; c.recordFormat = 2; return c; };
   Sync.stateOut = function () { return JSON.stringify(Object.assign(Sync.recordOut(), { familyFile: 1 })); };
-  Sync.lanNow = function (quiet) { var b = B(), i = Sync.lan(); if (!b || !i || !i.paired || Sync.busy) return false; Sync.busy = true; b.lanSync(Sync.stateOut(), !!quiet); return true; };
+  Sync.lanNow = function (quiet) { var b = B(), i = Sync.lan(); if (!b || !i || !i.paired || Sync.busy || pendingLan || !Sync.canJoin()) return false; Sync.busy = true; b.lanSync(Sync.stateOut(), !!quiet); return true; };
   var WHY = {
     away: ['Your computer was not found. Is Miftāḥ open on it, on the same Wi-Fi?', 'لم يُعثر على حاسوبك. هل مفتاح مفتوح عليه، على الشبكة نفسها؟'],
     forgotten: ['The computer no longer knows this phone. Pair them again.', 'لم يعد الحاسوب يعرف هذا الهاتف. اقرنهما من جديد.'],
@@ -141,17 +288,40 @@
     home: ['Only computers on your home network can be paired.', 'لا يُقرن إلا حاسوب على شبكة بيتك.'],
     fail: ['That did not work. Try again in a moment.', 'لم ينجح ذلك. حاول بعد لحظة.']
   };
-  window.__native.onLanSynced = function (ok, merged, name, got, sent, quiet) {
-    Sync.busy = false;
-    if (!ok) { if (!quiet || name === 'forgotten') A.toast(L(WHY[name] || WHY.fail)); return; }
+  var pendingLan = null, ignoreLan = false;
+  Sync.resetPending = function () { pendingLan = null; ignoreLan = Sync.busy; };
+  Sync.canJoin = function (navigating) {
+    return /^(?:|home|who|welcome|rooms|parent|parent\/settings|desk\/link|desk\/pc)$/.test(A.route()) &&
+      !$('[role="dialog"][aria-modal="true"]:not([inert])') && (navigating || !(document.activeElement && document.activeElement.matches('input, textarea, select, [contenteditable="true"]')));
+  };
+  function applyLan(payload, render) {
     try {
       if (A.flushDraft) A.flushDraft();
-      var o = Sync.parse(merged), r = Sync.merge(A.S, o, true); A.S = A.shape(r.S);
+      var o = Sync.readFamily(payload.merged), r = Sync.merge(A.S, o, true); A.S = A.shape(r.S);
       if (A.Books) A.Books.register();
-      if (window.Voice && Voice.refreshVoices) Voice.refreshVoices(); A.saveNow(); A.rerender();
+      if (window.Voice && Voice.refreshVoices) Voice.refreshVoices();
+      A.saveNow();
+      if (render) A.rerender();
       var gotL = r.report.reduce(function (n, x) { return n + Math.max(0, x.lessons) + Math.max(0, x.ayat); }, 0);
-      A.toast(L(['Joined with', 'تم الدمج مع']) + ' ' + name + (gotL ? ' · +' + A.num(gotL) : '') + (got ? ' · ' + A.num(got) + ' ' + L(['files', 'ملفات']) : ''));
-    } catch (e) { if (!quiet) A.toast(L(WHY.fail)); }
+      if (!payload.quiet || gotL || payload.got) A.toast(L(['Joined with', 'تم الدمج مع']) + ' ' + payload.name +
+        (gotL ? ' · +' + A.num(gotL) : '') + (payload.got ? ' · ' + A.num(payload.got) + ' ' + L(['files', 'ملفات']) : ''));
+    } catch (e) { if (!payload.quiet) A.toast(L(WHY.fail)); }
+  }
+  Sync.applyPending = function (navigating) {
+    if (!Sync.canJoin(navigating)) return;
+    if (navigating) setTimeout(quiet, 500);
+    if (!pendingLan) return;
+    var payload = pendingLan;
+    pendingLan = null;
+    applyLan(payload, false);
+  };
+  window.__native.onLanSynced = function (ok, merged, name, got, sent, quiet) {
+    Sync.busy = false;
+    if (ignoreLan) { ignoreLan = false; return; }
+    if (!ok) { if (!quiet || name === 'forgotten') A.toast(L(WHY[name] || WHY.fail)); return; }
+    var payload = { merged: merged, name: name, got: got, quiet: quiet };
+    if (Sync.canJoin()) applyLan(payload, true);
+    else pendingLan = payload;
   };
   window.__native.onLanPaired = function (ok, name, err) {
     var st = $('#sy-st'); if (st) st.textContent = '';
@@ -183,11 +353,16 @@
       box.innerHTML = '<p class="sy-p">' + esc(L(['The address and code are on the computer, in Phone and computer.', 'العنوان والرمز على الحاسوب في «الهاتف والحاسوب».'])) + '</p><input class="tin" id="sy-ip" inputmode="decimal" placeholder="192.168.1.20" dir="ltr"><button class="btn ghost wide" id="sy-ipgo" style="margin-top:8px">' + esc(L(['Continue', 'متابعة'])) + '</button><small class="sy-st" id="sy-st"></small><div id="sy-found"></div>';
       $('#sy-ipgo', box).onclick = function () { var ip = $('#sy-ip', box).value.trim(); if (!/^\d{1,3}(\.\d{1,3}){3}$/.test(ip)) { Fx.shake($('#sy-ip', box)); return; } $('#sy-st', box).textContent = L(['Asking that computer…', 'يسأل ذلك الحاسوب…']); B().lanProbe(ip); };
     };
-    var n = $('#sy-now', sh); if (n) n.onclick = function () { A.closeSheet(); A.toast(L(['Joining…', 'جارٍ الدمج…'])); Sync.lanNow(false); };
+    var n = $('#sy-now', sh); if (n) n.onclick = function () { A.closeSheet(); if (Sync.lanNow(false)) A.toast(L(['Joining…', 'جارٍ الدمج…'])); };
     var g = $('#sy-forget', sh); if (g) g.onclick = function () { B().lanForget(); A.closeSheet(); A.toast(L(['Forgotten', 'نُسي'])); };
   }
   /* at home, a paired phone joins quietly when Miftāḥ opens or comes back, at most every ten minutes */
-  function quiet() { var i = Sync.lan(); if (i && i.paired && Date.now() - (i.last || 0) > 10 * 60000 && A.S.profiles && A.S.profiles.length) Sync.lanNow(true); }
+  var lastQuietAttempt = 0;
+  function quiet() {
+    var i = Sync.lan(), now = Date.now();
+    if (i && i.paired && now - Math.max(i.last || 0, lastQuietAttempt) > 10 * 60000 && A.S && A.S.profiles.length &&
+        Sync.lanNow(true)) lastQuietAttempt = now;
+  }
   setTimeout(quiet, 4000);
   document.addEventListener('visibilitychange', function () { if (!document.hidden) setTimeout(quiet, 1500); });
 
@@ -197,12 +372,12 @@
     A.sheet(L(['Your other device', 'جهازك الآخر']), '<div class="sy">' + (B() ? '<h4 class="sy-h">' + esc(L(['My computer', 'حاسوبي'])) + '</h4>' + lanBlock() + '<h4 class="sy-h">' + esc(L(['Or with a file', 'أو بملف'])) + '</h4>' : '') + '<button class="btn pri wide" id="sy-out">' + esc(L(['Send to my other device', 'أرسل إلى جهازي الآخر'])) + '</button><ol class="sy-how"><li>' + esc(L(['Choose Quick Share, Bluetooth or WhatsApp', 'اختر المشاركة السريعة أو البلوتوث أو واتساب'])) + '</li><li>' + esc(L(['On the other device, open the file with Miftāḥ', 'في الجهاز الآخر افتح الملف بتطبيق مفتاح'])) + '</li></ol><button class="btn ghost wide" id="sy-in">' + esc(L(['Open a file I have', 'افتح ملفًا لدي'])) + '</button>' + (when ? '<small class="sy-last">' + esc(L(['Last joined', 'آخر دمج'])) + ' · ' + esc(when) + '</small>' : '') + '</div>', function (sh) {
       bindLan(sh);
       $('#sy-out', sh).onclick = function () {
-        var json = Sync.stateOut(); A.S.lastSync = A.now().getTime(); A.saveNow(); A.closeSheet();
+        var json = Sync.stateOut(); A.closeSheet();
         if (A.N.has()) A.N.call('shareFamily', json); else { var u = URL.createObjectURL(new Blob([json], { type: 'application/json' })), a = document.createElement('a'); a.href = u; a.download = 'miftah-family.json'; a.click(); setTimeout(function () { URL.revokeObjectURL(u); }, 10000); }
       };
       $('#sy-in', sh).onclick = function () {
         A.closeSheet(); A.__syncIn = true;
-        if (A.N.has()) { A.N.call('importFile'); return; }
+        if (A.N.has()) { A.__syncIn = false; A.N.call('importFile', 'merge'); return; }
         var f = document.createElement('input'); f.type = 'file'; f.accept = 'application/json';
         f.oncancel = function () { A.__syncIn = false; };
         f.onchange = function () { if (!f.files || !f.files[0]) { A.__syncIn = false; return; } var r = new FileReader(); r.onload = function () { window.__native.onImport(r.result); }; r.readAsText(f.files[0]); }; f.click();
@@ -210,19 +385,40 @@
     });
   };
   var import0 = window.__native.onImport;
-  window.__native.onImport = function (txt, withFiles, shared) {
-    if (!A.__syncIn && !shared) return import0(txt);
+  window.__native.onImport = function (txt, withFiles, shared, token, files) {
+    if (!A.__syncIn && !shared && !token) return import0(txt);
     A.__syncIn = false;
-    var doMerge = function () {
-      try {
-        if (A.flushDraft) A.flushDraft();
-        var o = Sync.parse(txt); if (!o || !Array.isArray(o.profiles)) throw 0;
-        var r = Sync.merge(A.S, o, withFiles); A.S = A.shape(r.S); if (A.Books) A.Books.register(); if (withFiles && window.Voice && Voice.refreshVoices) Voice.refreshVoices(); A.saveNow(); A.rerender();
-        var rows = r.report.map(function (x) { return '<div class="row2"><span class="grow"><b>' + esc(x.name) + '</b></span>' + (x.fresh ? '<span class="cnt hot">+</span>' : '') + '<span class="cnt">+' + A.num(Math.max(0, x.lessons)) + ' ' + esc(L(['lessons', 'دروس'])) + '</span>' + (x.ayat > 0 ? '<span class="cnt">+' + A.num(x.ayat) + ' ' + esc(L(['āyāt', 'آيات'])) + '</span>' : '') + '</div>'; }).join('');
-        A.go('parent');
-        A.sheet(L(['Joined', 'تم الدمج']), '<div class="card" style="box-shadow:none">' + (rows || '') + '</div>');
-      } catch (e) { A.toast(L(['That file could not be read', 'تعذرت قراءة الملف'])); }
-    };
-    if (shared && A.grownOpen && !A.grownOpen() && A.askGrown) A.askGrown(doMerge); else doMerge();
+    var discard = function () { if (token) A.N.call('finishImport', token, false); };
+    function preview() {
+      var o;
+      try { o = Sync.readFamily(txt); } catch (e) { discard(); A.toast(L(['That file could not be read', 'تعذرت قراءة الملف'])); return; }
+      var names = o.profiles.map(function (p) { return p.name; }).join(' · ');
+      var attachments = withFiles ?
+        L([A.num(files || 0) + ' new attachment(s) ready to copy', A.num(files || 0) + ' من المرفقات الجديدة جاهزة للنسخ']) :
+        L(['This file contains learning records only.', 'يحتوي هذا الملف على سجلات التعلّم فقط.']);
+      A.sheet(L(['Join family records?', 'هل تدمج سجلات الأسرة؟']), '<p>' + esc(names) + '</p><p>' + esc(attachments) +
+        '</p><button class="btn pri wide" id="family-join-confirm">' + esc(L(['Join records', 'ادمج السجلات'])) + '</button>', function (sheet) {
+        $('#family-join-confirm', sheet).onclick = function () {
+          if (!A.grownOpen()) { A.closeSheet(); return; }
+          try {
+            if (A.flushDraft) A.flushDraft();
+            var result = Sync.merge(A.S, o, withFiles);
+            if (token && A.N.call('finishImport', token, true) !== true) throw new Error('Attachment copy failed');
+            token = 0;
+            A.S = A.shape(result.S);
+            if (A.Books) A.Books.register();
+            if (withFiles && window.Voice && Voice.refreshVoices) Voice.refreshVoices();
+            A.closeSheet();
+            A.saveNow(function (ok) {
+              if (!ok) { A.toast(A.T('Not saved')); return; }
+              A.toast(L(['Family records joined.', 'دُمجت سجلات الأسرة.']));
+            });
+            A.go('parent', {replace:true});
+          } catch (e) { A.closeSheet(); A.toast(L(['That file could not be joined', 'تعذّر دمج الملف'])); }
+        };
+      }, { onClose: discard });
+    }
+    if (!A.grownOpen()) A.askGrown(preview);
+    else preview();
   };
 })();

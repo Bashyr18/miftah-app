@@ -11,7 +11,7 @@
   var U = window.Upd = { state: 'idle', info: null, cur: null, p: 0 };
   var WEEK = 7 * 864e5;
   function S() { if (!A.S.upd || typeof A.S.upd !== 'object') A.S.upd = { auto: false, last: 0 }; return A.S.upd; }
-  U.can = function () { return A.N.has(); };
+  U.can = function () { return A.N.has() && !window.MIFTAH_PLAY; };
   U.platform = function () { return window.DeskBridge ? 'windows' : 'android'; };
   function name() { return (U.cur && U.cur.name) || A.N.call('version') || ''; }
   function ic(d, s) { return '<svg class="ic" viewBox="0 0 24 24" width="' + (s || 18) + '" height="' + (s || 18) + '" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + d + '</svg>'; }

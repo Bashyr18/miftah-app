@@ -26,42 +26,55 @@
   var native = function () { return window.__native || {}; };
 
   /* recording: the browser's own recorder, AAC in an MP4 box like the phone's, handed to the app when it stops */
-  var rec = null, chunks = [], recKey = null, mic = null, recSeq = 0;
+  var capture = null;
   function recType() { var t = ['audio/mp4;codecs=mp4a.40.2', 'audio/mp4', 'audio/webm;codecs=opus', 'audio/webm']; for (var i = 0; i < t.length; i++) if (window.MediaRecorder && MediaRecorder.isTypeSupported(t[i])) return t[i]; return ''; }
+  function recordingSaved(key, ok) { if (native().onRecordingSaved) native().onRecordingSaved(key, ok); }
   function recStart(key) {
-    if (rec && rec.state !== 'inactive') return false;
-    var seq = ++recSeq; recKey = key; chunks = [];
-    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-      if (native().onMic) native().onMic(false, false);
-      if (window.A && A.micHelp) A.micHelp();
-      return false;
-    }
-    navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } }).then(function (s) {
-      if (seq !== recSeq) { s.getTracks().forEach(function (t) { t.stop(); }); return; }
-      mic = s; var type = recType();
-      rec = new MediaRecorder(s, type ? { mimeType: type, audioBitsPerSecond: 96000 } : undefined);
-      rec.ondataavailable = function (e) { if (e.data && e.data.size) chunks.push(e.data); };
-      rec.onstop = function () {
-        var b = new Blob(chunks, { type: (rec && rec.mimeType) || type || 'audio/mp4' }), k = recKey; chunks = [];
-        if (mic) mic.getTracks().forEach(function (t) { t.stop(); }); mic = null;
-        var r = new FileReader();
-        r.onload = function () { var ok = call('voiceSave', [k, String(r.result).split(',')[1] || '']); if (ok && window.Voice && Voice.refreshVoices) Voice.refreshVoices(); };
-        r.readAsDataURL(b);
-      };
-      rec.start(250);
+    if (capture || !navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) return false;
+    var current = capture = { key: key, recorder: null, save: false }, chunks = [];
+    navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } }).then(function (stream) {
+      function stopTracks() { stream.getTracks().forEach(function (track) { track.stop(); }); }
+      if (capture !== current) { stopTracks(); return; }
+      var type = recType();
+      try {
+        var recorder = current.recorder = new MediaRecorder(stream, type ? { mimeType: type, audioBitsPerSecond: 96000 } : undefined);
+        current.stopTracks = stopTracks;
+        recorder.ondataavailable = function (e) { if (e.data && e.data.size) chunks.push(e.data); };
+        recorder.onstop = function () {
+          stopTracks();
+          if (!current.save) return;
+          var blob = new Blob(chunks, { type: recorder.mimeType || type || 'audio/mp4' });
+          if (!blob.size) { recordingSaved(key, false); return; }
+          var reader = new FileReader();
+          reader.onerror = function () { recordingSaved(key, false); };
+          reader.onload = function () { recordingSaved(key, call('voiceSave', [key, String(reader.result).split(',')[1] || '']) === true); };
+          reader.readAsDataURL(blob);
+        };
+        recorder.start(250);
+      } catch (e) { stopTracks(); throw e; }
     }).catch(function () {
-      if (seq !== recSeq) return;
-      document.querySelectorAll('.rec[data-rec], #hf-rec.rec').forEach(function (el) { el.classList.remove('rec'); });
+      if (capture !== current) return;
+      capture = null;
+      if (native().onCaptureInterrupted) native().onCaptureInterrupted();
       if (native().onMic) native().onMic(false, false);
-      if (window.A && A.micHelp) A.micHelp();
     });
     return true;
   }
-  function recStop() { recSeq++; if (rec && rec.state !== 'inactive') rec.stop(); else if (mic) { mic.getTracks().forEach(function (t) { t.stop(); }); mic = null; } rec = null; }
+  function recStop(key) {
+    var current = capture;
+    if (!current || (key && key !== current.key)) return false;
+    capture = null;
+    if (!current.recorder || current.recorder.state === 'inactive') {
+      if (current.stopTracks) current.stopTracks();
+      return false;
+    }
+    current.save = !!key;
+    try { current.recorder.stop(); } catch (e) { current.save = false; current.stopTracks(); return false; }
+  }
 
-  var names = ['ready', 'saveState', 'loadState', 'version', 'haptic', 'lastTheme', 'rememberTheme', 'setSystemBars', 'speak', 'speakStop', 'speakLangs', 'openVoiceSettings', 'micAllowed', 'openAppSettings',
+  var names = ['ready', 'saveState', 'loadState', 'saveRestorePoint', 'loadRestorePoint', 'version', 'haptic', 'lastTheme', 'rememberTheme', 'setSystemBars', 'speak', 'speakStop', 'speakLangs', 'openVoiceSettings', 'micAllowed', 'openAppSettings',
     'voiceList', 'audioKeep', 'audioStats', 'audioClear', 'sync', 'requestNotifications', 'pinWidget', 'exportFile', 'shareFamily', 'shareImage', 'shareChallenge',
-    'exportFamily', 'mediaPickType', 'mediaPick', 'mediaDelete', 'importFile', 'openUrl', 'updateCheck', 'updateInstall'];
+    'exportFamily', 'mediaPickType', 'mediaPick', 'mediaDelete', 'importFile', 'finishImport', 'openUrl', 'updateCheck', 'updateInstall'];
   /* what only a computer can do (web/js/core/desk.js) */
   var desk = ['voiceSave', 'speakWav', 'deskInfo', 'deskSet', 'deskZoom', 'pairCode', 'pairEnd', 'forgetPhone', 'rename', 'titleBar', 'openFolder', 'backup', 'backupNow',
     'install', 'quit', 'unlocked', 'savePdf', 'reveal', 'openPdf'];

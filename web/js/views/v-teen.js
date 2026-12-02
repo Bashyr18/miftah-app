@@ -123,9 +123,9 @@
   var CHECK = [['I answered the actual question', 'أجبت عن السؤال نفسه'], ['Each paragraph has one main point', 'لكل فقرة فكرة رئيسة'], ['I gave evidence and examples', 'قدمت أدلة وأمثلة'], ['I was fair to the other side', 'أنصفت الرأي الآخر'], ['I read it aloud and fixed what sounded wrong', 'قرأته بصوت عالٍ وأصلحت ما بدا خطأ']];
   function words(t) { return (t || '').trim().split(/\s+/).filter(Boolean).length; }
   function saveDraft(w, b, p0) { if (!w || !b || !p0 || (w.text === b.value && w.plan === p0.value)) return; if (w.text !== b.value && w.text && Math.abs(words(w.text) - words(b.value)) > 40) { w.versions = (w.versions || []).concat([{ t: A.now().getTime(), text: w.text }]).slice(-6); } w.text = b.value; w.plan = p0.value; w.t = A.now().getTime(); A.save(); }
-  A.acts['t-w-new'] = function () { var t = val('t-w-t'); if (!t) return; var d = A.D(); d.work = (d.work || []).concat([{ title: t, text: '', plan: '', t: A.now().getTime() }]); A.saveNow(); A.go('write/' + (d.work.length - 1)); };
+  A.acts['t-w-new'] = function () { var t = val('t-w-t'); if (!t) return; var d = A.D(); d.work = (d.work || []).concat([{ id: A.Sync.id(), title: t, text: '', plan: '', t: A.now().getTime() }]); A.saveNow(); A.go('write/' + (d.work.length - 1)); };
   A.acts['t-w-check'] = function (t) { var w = A.D().work[+t.dataset.w], i = +t.dataset.i; w.check = w.check || []; w.check[i] = !w.check[i]; t.classList.toggle('on', w.check[i]); t.setAttribute('aria-checked', w.check[i] ? 'true' : 'false'); A.save(); };
-  A.acts['t-w-share'] = function (t) { var i = +t.dataset.w, w = A.D().work[i]; saveDraft(w, $('#t-w-b'), $('#t-w-p')); w.shared = !w.shared; A.saveNow(); A.rerender(); };
+  A.acts['t-w-share'] = function (t) { var i = +t.dataset.w, w = A.D().work[i]; saveDraft(w, $('#t-w-b'), $('#t-w-p')); w.shared = !w.shared; w.t = A.now().getTime(); A.saveNow(); A.rerender(); };
   /* ---------- a timed paper: mixed, no hints; what goes wrong returns to the plan ---------- */
 
   /* ---------- new instruments ---------- */
@@ -168,7 +168,7 @@
       var n = Object.keys(done).filter(function (k) { return done[k]; }).length;
       if (n * 2 >= s.check.length) {
         finished = true; endBtn.disabled = true; ta.disabled = true;
-        var d = A.D(); d.work = (d.work || []).concat([{ title: L(s.p), text: ta.value, plan: '', t: A.now().getTime(), self: n + '/' + s.check.length }]);
+        var d = A.D(); d.work = (d.work || []).concat([{ id: A.Sync.id(), title: L(s.p), text: ta.value, plan: '', t: A.now().getTime(), self: n + '/' + s.check.length }]);
         c.ok();
       } else {
         chBox.hidden = true; go.hidden = false;
@@ -201,7 +201,7 @@
         if (!A.grownOpen()) { A.rerender(); return; }
         var key = t.dataset.mark, i = key.lastIndexOf(':'), work = (A.D(key.slice(0, i)).work || [])[+key.slice(i + 1)];
         if (!work || !work.shared) return;
-        work.mark = t.value; A.saveNow();
+        work.mark = t.value; work.t = A.now().getTime(); A.saveNow();
         if (notify) A.toast(L(['Saved', 'حُفظ']));
       }
       A.$$('[data-mark]', v).forEach(function (t) { t.onchange = function () { saveOne(t, false); }; });

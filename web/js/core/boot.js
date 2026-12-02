@@ -17,7 +17,7 @@
   /* minutes of real use: only while a lesson, a stop, study or the Qurʾān is on screen and the app is in front */
   setInterval(function () {
     if (document.hidden || !A.P() || !/^(lesson|stop|hifz|nursery|watch|place|exam|paper|challenge|sheet|lab|flash|write|surah)/.test(A.route())) return;
-    var d = A.D(), k = A.day(); d.screen[k] = (d.screen[k] || 0) + 15000; A.save();
+    A.Sync.track(A.D(), 'screen', 15000); A.save();
   }, 15000);
   /* the band under the clock appears only once something has scrolled beneath it */
   addEventListener('scroll', function () { document.body.classList.toggle('scrolled', (window.scrollY || 0) > 6); }, { passive: true });
