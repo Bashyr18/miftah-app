@@ -2,6 +2,14 @@
 
 The version is set in `version.txt`.
 
+## 2.9.0 (code 16), December 2026
+
+- **Little Steps Nursery expanded (28 to 80 cards):** 16 bilingual parent-led cards per domain (`listen`, `manners`, `count`, `move`, `explore`) using verified bundled duʿāʾ recordings and Juzʾ ʿAmma sūrahs, with a wider 28-card recency window.
+- **Graded English & Arabic reading passages (+36 skills):** 20 English graded readers for Years 5 to 14 and 16 Arabic graded readers progressing from fully vocalised stories (Year 3) to unvowelled formal essays and journalism (Years 10 to 14), with guided self-checked writing prompts for teens.
+- **Years 11 to 14 dynamic STEM (+44 skills):** 16 Year 11 Higher Maths skills, 10 Year 14 Calculus/Matrices/Probability skills, and 18 Years 13 to 14 Physics, Chemistry, and Biology skills with worked examples, misconception notes, and randomised numeric generators.
+- **Years 11 to 14 Humanities, Living Islam, Arabic, English & Tech (+76 skills):** expanded upper-school Arabic (`ṣarf`, `iʿrāb`, `balāghah`), English rhetoric and academic writing, Living Islam (`al-qawāʿid al-fiqhiyyah`, `uṣūl al-ḥadīth` and `tafsīr`, `muʿāmalāt`, `maqāṣid`, digital ethics), Our World (macroeconomics, Ibn Khaldūn, modern history, international law, data literacy), and dynamic Computing & Engineering problem generators.
+- **Curriculum total:** 1,966 lessons across 10 subject rooms (Years 1 to 14), plus the dedicated Qurʾān memorisation path and 80 Little Steps nursery cards.
+
 ## 2.8.1 (code 15), December 2026
 
 - Family sync keeps deleted entries deleted and asks a grown-up before combining two learner profiles. A worksheet’s grade and annotations travel together, and pending sheets stay available for marking.
