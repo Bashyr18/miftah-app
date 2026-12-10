@@ -1,9 +1,9 @@
 {
- "updated": "2026-12-09T16:50:19Z",
+ "updated": "2026-12-10T18:18:10Z",
  "total": {
   "android": 32,
-  "windows": 45,
-  "all": 77
+  "windows": 46,
+  "all": 78
  },
  "releases": [
   {
@@ -11,7 +11,7 @@
    "name": "Miftāḥ 2.9.0",
    "published": "2026-12-04",
    "android": 0,
-   "windows": 0
+   "windows": 1
   },
   {
    "tag": "v2.8.1",
@@ -233,6 +233,11 @@
    "date": "2026-12-09",
    "android": 32,
    "windows": 45
+  },
+  {
+   "date": "2026-12-10",
+   "android": 32,
+   "windows": 46
   }
  ]
 }
