@@ -9,7 +9,8 @@ body[data-view=parent] .ph{display:flex;align-items:center;gap:var(--sp3);min-he
 body[data-view=parent] .ph .backp{width:42px;height:42px;padding:0;justify-content:center;border-radius:var(--r2);flex:none;background:var(--s1)}
 body[data-view=parent] .ph .backp span{display:none}
 body[data-view=parent] .ph h1{font-size:18px;line-height:1.2;margin:0;max-width:none;flex:1 1 0;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-body[data-view=parent] .ph p{margin:0;max-width:none;font-size:13px;flex:none}
+body[data-view=parent] .ph p{min-width:0;flex:1 1 auto;font-size:13px;overflow-wrap:anywhere}
+.page-intro{margin:var(--sp4) auto var(--sp3);max-width:1040px;padding-inline:var(--g);font-size:15px;line-height:1.55;color:var(--t2);overflow-wrap:anywhere}
 body[data-view=parent] .ph .girih,body[data-view=parent] .ph .ph-portal{display:none}
 .abar{display:flex;align-items:center;gap:var(--sp3);min-height:calc(var(--sat) + 60px);padding:calc(var(--sat) + 8px) var(--g) 8px;position:sticky;top:0;z-index:12;background:var(--bg);border-bottom:1px solid var(--line)}
 .abar-t{flex:1 1 0;min-width:0}

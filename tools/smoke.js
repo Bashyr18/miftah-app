@@ -136,6 +136,98 @@ T = boot({ profiles: [kid(6)], cur: 'c1' }, '2026-11-05T09:00:00');
   ok(M.state(s) === 'deep', 'after two weeks it is deep');
 }
 
+/* Curriculum identity, transfer, access and assisted evidence. */
+{
+  const t = boot({ profiles: [kid(9),kid(16,'c2')], cur:'c1' }, '2026-11-05T09:00:00');
+  const {A,w} = t, {C,M,Player,Workshop,Aids} = w;
+  const units = C.order.flatMap(room => C.rooms[room].units);
+  const skills = units.flatMap(u => u.skills);
+  ok(units.every(u => C.units[u.id]===u), 'every course unit has an unambiguous lookup');
+  ok(skills.every(s=>C.skill(s.id)===s && C.units[s.unit].skills.includes(s)), 'each named lesson opens its own content');
+  ok(C.skill('e5.r1').title[0].includes('balancing') && C.skill('e6.r2').title[0].includes('Salt'), 'the live reader IDs keep their stories');
+  const open = new Set(), visited = new Set();
+  function visit(s) {
+    if (!s || open.has(s)) return false;
+    if (visited.has(s)) return true;
+    open.add(s);
+    if (!s.needs.every(id=>visit(C.skill(id)))) return false;
+    open.delete(s); visited.add(s); return true;
+  }
+  ok(skills.every(visit), 'all prerequisite chains terminate at existing skills');
+  const boards = new Set(skills.map(s=>Workshop.find(s.id)).filter(Boolean));
+  ok(boards.size>=33, 'hands-on teaching covers the mapped topics');
+  for (const board of boards) {
+    const seen=new Set([board.start]);
+    for(const x of seen){
+      if(seen.size>64) break;
+      board.choices.forEach((_,i)=>seen.add(board.move(x,i)));
+    }
+    ok(seen.size<=64 && Array.from(seen).some(x=>board.solved(x)) && Array.from(seen).every(x=>board.draw(x) && board.read(x).every(Boolean)),board.title[0]+' has a reachable target and bilingual feedback');
+  }
+  const decimalQuestions = Player.compose(C.skill('m4.dbl'),A.rng(15)).filter(s=>s.ph==='solo' && !s.lab);
+  ok(decimalQuestions.length>=3,'different decimal options survive a repeated question stem');
+  for(const id of ['fm13.prob','d13.power']){
+    const sample=Player.compose(C.skill(id),A.rng(71)).filter(s=>s.ph==='solo' && !s.lab);
+    ok(sample.length>=3 && sample.every(s=>s.o.filter(o=>o.ok).length===1),id+' has varied applications and a single correct answer');
+  }
+  for (const id of ['w2.dir','k10.recur','l8.time']) {
+    const s=C.skill(id), steps=Player.compose(s,A.rng(15));
+    ok(new Set(steps.filter(x=>x.ph==='solo').map(x=>x.p[0])).size>=3,id+' has distinct questions');
+    ok(!steps.some(x=>x.ph==='try' && String(x.html).includes('wk-a')),id+' does not hand out an upcoming answer');
+  }
+  A.S.profiles.push(kid(6,'c3')); A.S.cur='c3';
+  t.go('lesson/ar3.r1');
+  const first=A.$('.passage').textContent;
+  ok(first && first!==C.skill('ar3.r1').meet[0].speak && Aids.run.ctx.reading()===first,'younger readers start with one vocalised sentence and matching narration');
+  A.$('.reader-mode').click();
+  ok(A.$('.passage').textContent===C.skill('ar3.r1').meet[0].speak,'Arabic reading preserves the original marks');
+  A.S.cur='c1';
+  t.go('lesson/e5.doctor');
+  const passage = A.$('.passage').textContent;
+  A.$('.reader-mode').click(); A.$('.reader-next').click();
+  ok(A.$('.passage').textContent.includes('eighteen') && A.$('.passage').textContent!==passage, 'reader isolates a sentence');
+  A.$('.reader-mode').click();
+  ok(A.$('.passage').textContent===passage,'full text restored unchanged');
+  t.go('home');
+  const host=w.document.createElement('div'); w.document.body.appendChild(host);
+  A.D().placed['m.array']=1;
+  const warm=Player.compose(C.skill('m4.area'),A.rng(1))[0];
+  ok(warm.ph==='recall' && warm.skill==='m.array','area retrieves arrays');
+  Player.start(host,{steps:[warm],skill:'m4.area',mode:'lesson'});
+  Aids.run.ctx.ok(null,{delay:10000});
+  ok(A.D().led.at(-1).s==='m.array' && !M.key('m4.area'),'recall credit goes to its source');
+  Player.stop();
+  const q={k:'pad',p:['Add','اجمع'],eq:'2 + 3',a:5,ph:'solo'};
+  const opts={steps:[q],skill:'m5.sim',mode:'lesson',track:{skill:'m5.sim',seed:6}};
+  Player.start(host,opts); A.acts['aid-back']();
+  ok(A.D().resume.hinted && A.$('.ws-open'), 'look back saves assistance before leaving and links the model');
+  A.closeSheet(); Player.stop();
+  Player.start(host,{...opts,at:A.D().resume});
+  Aids.run.ctx.ok(null,{delay:10000});
+  ok(A.D().led.at(-1).a && !M.key('m5.sim').okInd && !Aids.run.soloOk, 'help survives resume and earns no independent credit');
+  Player.stop();
+  for(const extra of [{exam:true},{steps:[{...q,ph:'stretch',noHelp:true}]}]){
+    Player.start(host,{steps:[q],skill:'m5.sim',mode:'lesson',...extra});
+    A.acts['aid-back'](); A.acts['pl-help']();
+    ok(!host.querySelector('[data-a="aid-back"],.ws,.pl-hint') && !A.$('.sheet[aria-modal]') && !Aids.run.hinted, 'no teaching aids in exams or unaided stretch');
+    Player.stop();
+  }
+  host.remove();
+  Workshop.guide('c2','k10.recur');
+  ok(!A.$('.teacher-guide'),'teacher preparation requires the adult gate');
+  t.go('parent');
+  const sum=A.$('#gp-q').textContent.split('+').map(x=>parseInt(x));
+  A.$$('.numopt').find(b=>+b.dataset.v===sum[0]+sum[1]).click();
+  const pid=A.S.cur, count=A.D('c2').led.length;
+  Workshop.guide('c2','k10.recur');
+  A.$('.teacher-guide .ws-open').click();
+  for(let j=0;j<6;j++) A.$('.ws [data-move="1"]').click();
+  ok(A.$('.ws-response.solved') && A.D('c2').led.length===count && A.S.cur===pid, 'teacher rehearsal does not switch profiles or earn credit');
+  A.closeSheet(); A.closeSheet();
+  ok(!t.errors.length,'teaching surfaces run without exceptions '+t.errors[0]);
+  w.close();
+}
+
 /* lesson flow through the real player, with the real rules */
 T = boot({ profiles: [kid(6)], cur: 'c1' }, '2026-11-05T09:00:00');
 {
@@ -450,7 +542,10 @@ T = boot({ profiles: [kid(6)], cur: 'c1' }, '2026-11-05T09:00:00');
   const steps = Player.compose(C.skill('m.count5'), A.rng(1));
   ok(steps[0].k === 'watch' && steps[0].media === now.id, 'it comes where the parent put it');
   const shelf = Media.add({ kind: 'youtube', ref: id, title: 'Shelf', when: 'shelf', ages: [2], attach: { type: 'room', id: 'math' } });
+  ok(new Set([later.id, now.id, shelf.id]).size === 3, 'media added in the same millisecond keeps distinct identities');
   ok(!Media.shelf('math').length, 'not for this child’s stage: not shown');
+  ok(A.V.watch([shelf.id]).redirect === 'home' && !A.D().watched?.[shelf.id], 'direct media link respects stage without credit');
+  ok(!Media.visible({id:'old'}) && !Media.visible({ages:[1],attach:{type:'room',id:'removed'}}), 'damaged media stays off the shelf');
   shelf.ages = [1]; ok(Media.shelf('math').length === 1, 'for their stage: on the shelf');
   T.go('room/math'); ok(A.$('.shelf-i'), 'the room shows it');
   T.go('watch/' + shelf.id); ok(A.$('iframe') && /youtube-nocookie/.test(A.$('iframe').src), 'it plays privately');
@@ -593,6 +688,11 @@ const unlock = (TT) => { TT.go('parent'); const qq = TT.A.$('.gate p').textConte
   unlock(T5);
   const m = Media.add({ kind: 'html', ref: 'x.html', title: 'Mine', ages: [1, 2, 3, 4], attach: { type: 'room', id: 'math' } });
   T5.go('parent/media'); ok(A.$('.mi[data-id="' + m.id + '"]'), 'a simulation sits in the library');
+  m.ages = [];
+  Media.preview(m);
+  ok(A.$('.simstage iframe'), 'a grown-up can preview a restricted simulation');
+  ok(A.V.lab(['h-' + m.id]).redirect === 'lab', 'restricted sim unavailable by direct link');
+  m.ages = [1, 2, 3, 4];
   T5.go('lab/h-' + m.id); ok(A.$('.simstage iframe') && A.$('.simstage iframe').getAttribute('sandbox') === 'allow-scripts', 'it plays full screen, sandboxed');
   T5.go('watch/' + m.id); ok(w.location.hash.includes('lab/h-'), 'from a subject shelf it opens the same player');
   unlock(T5); T5.go('parent/media'); A.acts['m-edit'](A.$('.mi[data-id="' + m.id + '"]')); ok(A.$('a#e-p[href="#/lab/h-' + m.id + '"]') && A.$('#e-t'), 'its sheet plays and renames it'); A.$('#e-d').onclick.call(A.$('#e-d')); ok(Media.get(m.id), 'delete asks twice'); A.$('#e-d').onclick.call(A.$('#e-d')); ok(!Media.get(m.id), 'and then it is gone');

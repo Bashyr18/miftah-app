@@ -260,6 +260,46 @@
     for (var dd = 0; dd < 12; dd++) { g.fillStyle = css(lit(dd % 2 ? '#a9602a' : '#7c4218', s, 1)); g.beginPath(); g.ellipse(tx + (dd % 4 - 1.5) * 7 + (dd % 2 ? 2 : -2), ty + 10 + (dd % 3) * 7, 3.4, 4.8, 0, 0, 7); g.fill(); }
   }
 
+  /* A brass dial around the entrance. Build the engraving once per scene.
+     Two damped axes move only during interaction, with no idle render loop. */
+  Sky.compass = function () {
+    var marks = '', petals = '';
+    for (var i = 0; i < 96; i++) {
+      var a = i * 3.75;
+      marks += '<path transform="rotate(' + a + ')" d="M0 -186v' + (i % 6 ? 4 : 11) + '"/>';
+      if (!(i % 12)) petals += '<g transform="rotate(' + a + ')"><path d="M-63 -152L0 -198L63 -152L0 -127Z"/><path fill="currentColor" d="M0 -175L4 -164L12 -160L4 -157L0 -145L-4 -157L-12 -160L-4 -164Z"/></g>';
+    }
+    return '<svg class="compass" viewBox="-204 -204 408 408" fill="none" stroke="currentColor" aria-hidden="true"><circle r="190"/><circle r="168"/><circle r="165"/><g opacity=".7">' + marks + '</g><g stroke-width=".7">' + petals + '</g></svg>';
+  };
+  function constrained() {
+    return (navigator.deviceMemory && navigator.deviceMemory <= 2) || navigator.hardwareConcurrency <= 2 ||
+      (navigator.connection && navigator.connection.saveData);
+  }
+  Sky.bindCompass = function (host) {
+    if (!host || constrained() || A.reduced() || !window.requestAnimationFrame) return;
+    var dial = host.querySelector('.compass'), x = 0, y = 0, vx = 0, vy = 0, tx = 0, ty = 0, frame = 0, last = 0;
+    function tick(now) {
+      frame = 0;
+      if (!host.isConnected || document.hidden || A.reduced()) { dial.style.transform = ''; return; }
+      var dt = Math.min(1.5, (now - last) / 16.67 || 1); last = now;
+      var drag = Math.pow(.74, dt);
+      vx = (vx + (tx - x) * .067 * dt) * drag;
+      vy = (vy + (ty - y) * .067 * dt) * drag;
+      x += vx * dt; y += vy * dt;
+      dial.style.transform = 'perspective(560px) rotateY(' + x + 'deg) rotateX(' + -y + 'deg) rotate(' + x * .65 + 'deg)';
+      if (Math.abs(tx-x) + Math.abs(ty-y) + Math.abs(vx) + Math.abs(vy) > .025) frame = requestAnimationFrame(tick);
+      else if (!tx && !ty) dial.style.transform = '';
+    }
+    function aim(e) {
+      var r = host.getBoundingClientRect();
+      tx = e ? ((e.clientX-r.left)/r.width-.5)*14 : 0;
+      ty = e ? ((e.clientY-r.top)/r.height-.5)*14 : 0;
+      if (!frame) frame = requestAnimationFrame(tick);
+    }
+    host.onpointermove = host.onpointerdown = aim;
+    host.onpointerleave = host.onpointercancel = host.onpointerup = function () { aim(null); };
+  };
+
   /* ---------- mounting ---------- */
   function canvas(cls, host) { var c = document.createElement('canvas'); c.className = cls; host.appendChild(c); return c; }
   var sprites = null;
@@ -291,6 +331,12 @@
     opts = opts || {};
     var hour = function () { return opts.hour != null ? opts.hour : Sky.hour(); };
     var W = host.clientWidth || 360, H = host.clientHeight || 280, dpr = Math.min(devicePixelRatio || 1, 2);
+    var low = constrained(), inView = true;
+    function resolution() {
+      var cap = low ? 1 : W < 600 ? 1.5 : 2;
+      return Math.min(devicePixelRatio || 1, cap, Math.sqrt((low ? 800000 : 2600000) / (W * H)));
+    }
+    dpr = resolution();
     var back = document.createElement('div'); back.className = 'sky-back'; host.appendChild(back);
     var sky = canvas('sky-c', back);
     var g = sky.getContext('2d');
@@ -301,10 +347,10 @@
     for (var i = 0; i < 150; i++) stars.push({ nx: q(), ny: q(), r: q() < .08 ? 1.5 : .45 + q() * .7, p: q() * 6.28, sp: .5 + q() * 1.5, c: q() < .25 ? '#ffe7c4' : q() < .4 ? '#c9dcff' : '#ffffff' });
     if (!sprites) sprites = [cloudSprite(3), cloudSprite(7), cloudSprite(13)];
     var tinted = sprites.map(function (c) { return tintCloud(c, s); });
-    var q2 = A.rng(5), clouds = []; for (var k = 0; k < 6; k++) clouds.push({ i: k % 3, x: q2() * W * 1.4 - W * .2, y: H * (.03 + q2() * .34), sc: (.45 + q2() * .75) * Math.max(1, W / 600), sp: 2 + q2() * 4 });
+    var q2 = A.rng(5), clouds = []; for (var k = 0; k < (low ? 2 : W < 600 ? 4 : 6); k++) clouds.push({ i: k % 3, x: q2() * W * 1.4 - W * .2, y: H * (.03 + q2() * .34), sc: (.45 + q2() * .75) * Math.max(1, W / 600), sp: 2 + q2() * 4 });
     var anims = [], birdT = 0, starEls = [];
     function drift(el, from, to, secs, atSecs) {
-      if (A.reduced() || !el.animate) { el.style.transform = 'translate3d(' + (from + (to - from) * .4) + 'px,0,0)'; return null; }
+      if (low || A.reduced() || !el.animate) { el.style.transform = 'translate3d(' + (from + (to - from) * .4) + 'px,0,0)'; return null; }
       var an = el.animate([{ transform: 'translate3d(' + from + 'px,0,0)' }, { transform: 'translate3d(' + to + 'px,0,0)' }], { duration: secs * 1000, iterations: Infinity });
       an.currentTime = (atSecs || 0) * 1000; anims.push(an); return an;
     }
@@ -321,7 +367,7 @@
       return dx * dx + dy * dy < lim * lim;
     }
     function paint() {
-      dpr = Math.min(devicePixelRatio || 1, 2);
+      dpr = resolution();
       horizon = H * .78;
       moonR = Math.max(18, Math.min(44, Math.min(W, H) * .08));
       sky.width = Math.max(1, Math.round(W * dpr));
@@ -382,7 +428,7 @@
       anims.push(an);
       an.onfinish = function () { el.remove(); anims.splice(anims.indexOf(an), 1); if (!stopped) birdT = setTimeout(flock, 16000 + Math.random() * 26000); };
     }
-    birdT = setTimeout(flock, 3000);
+    if (!low && !A.reduced() && A.motion() === 'full' && s.night < .2) birdT = setTimeout(flock, 3000);
     /* the foreground: render if supplied, drawn if not */
     var layers = [], fgWrap = null;
     function fitFg() {
@@ -420,7 +466,7 @@
     }
     var pending = false;
     function onScroll() {
-      if (pending) return; pending = true;
+      if (pending || !inView || document.hidden || A.reduced()) return; pending = true;
       raf = requestAnimationFrame(function () {
         pending = false; if (stopped) return;
         var y = window.scrollY || 0; if (y > H * 1.3) return;
@@ -440,12 +486,25 @@
     var ro = window.ResizeObserver ? new ResizeObserver(queueResize) : null;
     if (ro) ro.observe(host);
     window.addEventListener('resize', queueResize, { passive: true });
+    function visibility() {
+      if (stopped) return;
+      var on = inView && !document.hidden && !low && !A.reduced();
+      host.classList.toggle('sky-off', !on);
+      anims.forEach(function (x) { if (on) x.play(); else x.pause(); });
+    }
+    document.addEventListener('visibilitychange', visibility);
+    var pref = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)');
+    if (pref && pref.addEventListener) pref.addEventListener('change', visibility);
+    visibility();
     var io = window.IntersectionObserver ? new IntersectionObserver(function (es) {
-      var on = es[es.length - 1].isIntersecting; host.classList.toggle('sky-off', !on); anims.forEach(function (x) { if (on) x.play(); else x.pause(); });
+      inView = es[es.length - 1].isIntersecting; visibility();
     }) : null;
     if (io) io.observe(host);
     paint();
     if (!A.reduced()) window.addEventListener('scroll', onScroll, { passive: true });
-    return function () { stopped = true; cancelAnimationFrame(raf); clearTimeout(birdT); clearTimeout(rzT); window.removeEventListener('scroll', onScroll); window.removeEventListener('resize', queueResize); if (ro) ro.disconnect(); if (io) io.disconnect(); anims.forEach(function (x) { x.cancel(); }); };
+    return function () {
+      document.removeEventListener('visibilitychange', visibility);
+      if (pref && pref.removeEventListener) pref.removeEventListener('change', visibility);
+      stopped = true; cancelAnimationFrame(raf); clearTimeout(birdT); clearTimeout(rzT); window.removeEventListener('scroll', onScroll); window.removeEventListener('resize', queueResize); if (ro) ro.disconnect(); if (io) io.disconnect(); anims.forEach(function (x) { x.cancel(); }); };
   };
 })();

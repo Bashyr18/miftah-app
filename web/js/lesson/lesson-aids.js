@@ -11,9 +11,11 @@
   }
   /* the teaching behind this question: from this run, or from the lesson the question belongs to */
   Aids.pages = function (run) {
-    var here = run.o.steps.filter(function (s) { return (s.k === 'say' || s.k === 'work') && s.p; });
+    var id = (run.step && run.step.skill) || run.o.skill;
+    // In mixed practice and prerequisite recall the current page may belong to another topic.
+    var here = run.o.steps.filter(function (s) { return !s.rehearsal && (s.skill || run.o.skill) === id && (s.k === 'say' || s.k === 'work') && s.p; });
     if (here.length) return here;
-    var sk = C.skill(run.o.skill || (run.step && run.step.skill));
+    var sk = C.skill(id);
     return sk ? pagesOf(sk.meet) : [];
   };
   function clean(p) { return L(p).replace(/^Worked:\s*/, '').replace(/^مثال محلول:\s*/, ''); }
@@ -23,11 +25,15 @@
     calc: '<svg class="ic" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="3" width="14" height="18" rx="2.500"/><path d="M8 7h8M8 12h.01M12 12h.01M16 12h.01M8 16h.01M12 16h.01M16 16h.01"/></svg>'
   };
   function lookBack(run) {
+    if (run.o.exam || run.step.noHelp) return;
     var s = run.step, pages = Aids.pages(run);
     /* looking back is allowed, and honest: this question will not count as unaided */
-    if (s && (s.ph === 'solo' || s.ph === 'make')) run.hinted = true;
+    Player.assist(run);
     var hint = s && !Aids.generic(s.hint) ? '<div class="lb-hint">' + esc(L(s.hint)) + '</div>' : '';
-    A.sheet(L(['Look back', 'راجع الدرس']), '<div class="lb">' + hint + (pages.map(function (p) { return (p.k === 'work' ? '<p class="lb-q">' : '<p>') + esc(clean(p.p)) + '</p>' + (p.k === 'work' && p.show ? '<div class="pad-eq wl-eq" dir="ltr">' + Teach.math(p.show) + '</div>' : '') + (p.k === 'work' ? Teach.lines(p.s) : (p.dia || '')); }).join('') || '<p>' + esc(L(['There is no page to look back at for this one.', 'لا توجد صفحة لهذا السؤال.'])) + '</p>') + '</div>');
+    A.sheet(L(['Look back', 'راجع الدرس']), '<div class="lb">' + Workshop.link(s.skill || run.o.skill) + hint + (pages.map(function (p) { if (typeof p.speak === 'string' && typeof p.html === 'string' && p.html.indexOf('class="passage"') >= 0) {
+      return '<div class="passage" ' + (p.lang === 'ar' ? 'lang="ar" dir="rtl"' : 'lang="en" dir="ltr"') + '>' + esc(p.speak) + '</div>';
+    }
+    return (p.k === 'work' ? '<p class="lb-q">' : '<p>') + esc(clean(p.p)) + '</p>' + (p.k === 'work' && p.show ? '<div class="pad-eq wl-eq" dir="ltr">' + Teach.math(p.show) + '</div>' : '') + (p.k === 'work' ? Teach.lines(p.s) : (p.dia || '')); }).join('') || '<p>' + esc(L(['There is no page to look back at for this one.', 'لا توجد صفحة لهذا السؤال.'])) + '</p>') + '</div>');
   }
   /* Coordinates are relative to the paper, so both views can replay each stroke at their own size. */
   function paperHtml(inline) {
@@ -147,7 +153,7 @@
   A.acts['aid-calc'] = function () { calc(); };
 
   function usesNumbers(run) {
-    var s = run.step, sk = C.skill(run.o.skill || (s && s.skill)); if (!sk) return false;
+    var s = run.step, sk = C.skill((s && s.skill) || run.o.skill); if (!sk) return false;
     return /^(math|science|engineering)$/.test(sk.room) && (sk.y || 0) >= 7;
   }
   /* the row of aids under a question, from eight years old */
@@ -156,7 +162,7 @@
     var s = run.step, st = run.st;
     if (st < 2 || !s || s.k === 'say' || s.k === 'work' || s.k === 'sim' || s.k === 'mission' || s.k === 'body' || s.k === 'watch' || s.k === 'write') return;
     var tb = function (a, ic, t) { return '<button class="aid" data-a="' + a + '" aria-label="' + esc(L(t)) + '">' + ICON[ic] + '<span>' + esc(L(t)) + '</span></button>'; };
-    var h = (run.o.exam ? '' : tb('aid-back', 'book', ['Look back', 'راجع'])) + (s.k === 'pad' || s.k === 'expr' ? tb('aid-work', 'pen', ['Working', 'الحل']) : '') + (usesNumbers(run) && !s.noCalc && (s.k === 'pad' || s.k === 'expr') ? tb('aid-calc', 'calc', ['Calculator', 'الحاسبة']) : '');
+    var h = (run.o.exam || s.noHelp ? '' : tb('aid-back', 'book', ['Look back', 'راجع'])) + (s.k === 'pad' || s.k === 'expr' ? tb('aid-work', 'pen', ['Working', 'الحل']) : '') + (usesNumbers(run) && !s.noCalc && (s.k === 'pad' || s.k === 'expr') ? tb('aid-calc', 'calc', ['Calculator', 'الحاسبة']) : '');
     if (h) foot.insertAdjacentHTML('afterbegin', '<div class="aids">' + h + '</div>');
   };
   /* when the answer has been shown: why, from the lesson itself */
@@ -208,6 +214,10 @@
   var say0 = I.say;
   I.say = function (c) {
     var s = c.step, t = s.p && L(s.p);
+    if (typeof s.speak === 'string' && typeof s.html === 'string' && s.html.indexOf('class="passage"') >= 0 && c.stage >= 1) {
+      Workshop.read(c);
+      return;
+    }
     if (c.stage < 2 || !t || s.html || s.arts || s.bigAr || s.t || s.mount || s.from || s.noPrompt) return say0(c);
     var host = c.el.closest('.pl'), pr = host && $('.pl-p', host);
     var worked = WORKED.test(t), lines = sentences(t.replace(WORKED, ''));

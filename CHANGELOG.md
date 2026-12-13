@@ -2,6 +2,13 @@
 
 The version is set in `version.txt`.
 
+## 2.10.0 (code 17), December 2026
+
+- **Interactive teaching workshops & teacher guides:** embedded hands-on mini-labs directly inside teaching steps (fraction folding, balance equations, circuits, call stacks, calculus slopes, binary bits, particle states, time zones, phonics blending, Arabic letter dots, compass turns, and source tracing) alongside parent-only teaching rehearsal guides and sentence-by-sentence guided reading.
+- **Teaching resources & offline lesson library:** added a parent-gated Teaching Resources catalogue across all 11 subjects (including Madinah Arabic and Open Courseware references) and offline slide replay reels across all 1,980 unlocked lessons.
+- **7-day Practice Log & telemetry overhaul:** redesigned Teen Record, Child Keys, and the Parent Child Dashboard with a unified 7-day dot-matrix practice observatory, ticked radial dials, fading-memory prompts, balanced wide-screen grids, and smooth GPU-composited chart animations.
+- **Welcome Ḥadīth, 3D courtyard door & visual polish:** added an illuminated calligraphy plaque featuring Ṣaḥīḥ Muslim 2699 on the Welcome screen, upgraded the double-leaf 3D door opening with volumetric courtyard light, unified Day and Dark forest-teal + antique-brass surfaces, repaired 228 worked examples and 4 colliding reading passage IDs (1,980 total lessons), fixed mobile portrait sky headers and desktop Qurʾān reader playback alignment, and refreshed the illustrated guide with new screenshots and a Buy me a coffee support link.
+
 ## 2.9.0 (code 16), December 2026
 
 - **Little Steps Nursery expanded (28 to 80 cards):** 16 bilingual parent-led cards per domain (`listen`, `manners`, `count`, `move`, `explore`) using verified bundled duʿāʾ recordings and Juzʾ ʿAmma sūrahs, with a wider 28-card recency window.

@@ -14,6 +14,7 @@ On Android and Windows. Fully offline. No account. Free and open source.
 [![Download for Windows](https://img.shields.io/badge/Windows-download%20EXE-0078d4?logo=windows&logoColor=white)](https://github.com/Bashyr18/miftah-app/releases/latest/download/Miftah-Setup.exe)
 [![The illustrated guide](https://img.shields.io/badge/the%20guide-read%20online-c79c52)](https://bashyr18.github.io/miftah-app/guide/)
 [![LinkedIn](https://img.shields.io/badge/LinkedIn-Bashir%20Badmus-0a66c2?logo=linkedin&logoColor=white)](https://www.linkedin.com/in/bashirbadmus/)
+[![Buy me a coffee](https://img.shields.io/badge/buy%20me%20a%20coffee-support-ff90e8?logo=gumroad&logoColor=black)](https://b3templates.gumroad.com/coffee)
 
 [**Download**](#download) · [**A look inside**](#a-look-inside) · [**The guide**](#the-illustrated-guide) · [**How to use it**](#how-to-use-it) · [**Build it yourself**](#build-it-yourself) · [**The maker**](#the-maker)
 
@@ -305,6 +306,12 @@ The roadmap is the checklist at the end of [docs/REVIEW-2026-11.md](docs/REVIEW-
 ## The maker
 
 Made by **Bashir Badmus**. Questions, ideas and corrections are welcome on [LinkedIn](https://www.linkedin.com/in/bashirbadmus/) or as a [GitHub issue](https://github.com/Bashyr18/miftah-app/issues).
+
+## Buy me a coffee
+
+Miftāḥ is free and will stay free. If it has been of benefit to your family, you can support the work here:
+
+[![Buy me a coffee](https://img.shields.io/badge/Buy%20me%20a%20coffee-on%20Gumroad-ff90e8?style=for-the-badge&logo=gumroad&logoColor=black)](https://b3templates.gumroad.com/coffee)
 
 ## Licence
 

@@ -53,9 +53,9 @@
     /* a subject with nothing at their age (Thinking ends at eleven) is not listed */
     var rows = C.order.filter(function (id) { return id !== 'quran' && roomStats(C.rooms[id], pid).all > 0; }).map(function (id) {
       var R = C.rooms[id], s = roomStats(R, pid), nx = C.next(id);
-      return '<a class="ti" href="#/room/' + id + '"><span class="grow"><b>' + esc(L(R.name)) + '</b><small>' + esc(nx ? L(nx.title) : L(['All done for now', 'اكتمل الآن'])) + '</small><div class="tbar"><i style="width:' + (s.all ? Math.round(s.met / s.all * 100) : 0) + '%"></i></div></span><span class="num">' + N(s.met) + '/' + N(s.all) + '</span></a>';
+      return '<a class="ti h-' + R.hue + '" href="#/room/' + id + '">' + A.subjectMark(id) + '<span class="grow"><b>' + esc(L(R.name)) + '</b><small>' + esc(nx ? L(nx.title) : L(['All done for now', 'اكتمل الآن'])) + '</small><div class="tbar"><i style="width:' + (s.all ? Math.round(s.met / s.all * 100) : 0) + '%"></i></div></span><span class="num">' + N(s.met) + '/' + N(s.all) + '</span></a>';
     }).join('');
-    return { html: head(L(['Subjects', 'المواد']), L(['Work in any order. Your plan keeps them balanced.', 'اعمل بأي ترتيب، وخطتك توازن بينها.'])) + '<div class="tw"><div class="tl" style="margin-bottom:10px"><a class="ti" href="#/room/quran"><span class="grow"><b>' + esc(L(C.rooms.quran.name)) + '</b><small>' + esc(L(['Memorising and revising', 'الحفظ والمراجعة'])) + '</small></span></a></div><div class="tl">' + rows + '</div></div>' + nav('rooms') };
+    return { html: head(L(['Subjects', 'المواد']), L(['Choose any subject, or follow your daily plan to stay balanced.', 'اختر أي مادة، أو اتبع خطتك اليومية للحفاظ على التوازن.'])) + '<div class="tw subject-index"><div class="tl"><a class="ti h-emerald" href="#/room/quran">' + A.subjectMark('quran') + '<span class="grow"><b>' + esc(L(C.rooms.quran.name)) + '</b><small>' + esc(L(['Memorising and revising', 'الحفظ والمراجعة'])) + '</small></span></a></div><div class="tl">' + rows + '</div></div>' + nav('rooms') };
   };
   /* a syllabus, a year at a time */
   var baseRoom = A.V.room;
@@ -102,7 +102,7 @@
   A.V.write = function (args) {
     if (!A.P()) return { redirect: 'home' };
     var d = A.D(), work = d.work || [], id = args && args[0];
-    if (id == null) return { html: head(L(['Essays', 'المقالات']), L(['Written work stays yours. A parent sees it only if you share it.', 'أعمالك المكتوبة لك، ولا يراها الوالدان إلا إذا شاركتها.']), ['study', ['Study', 'الدراسة']]) + '<div class="tw"><input class="tin" id="t-w-t" placeholder="' + esc(L(['Title or question', 'العنوان أو السؤال'])) + '"><button class="btn pri wide" style="margin-top:8px" data-a="t-w-new">' + esc(L(['Start writing', 'ابدأ الكتابة'])) + '</button><div class="tsec">' + esc(L(['My work', 'أعمالي'])) + '</div><div class="tl">' + (work.map(function (w, i) { return '<a class="ti" href="#/write/' + i + '"><span class="grow"><b>' + esc(w.title) + '</b><small>' + N(words(w.text)) + ' ' + esc(L(['words', 'كلمة'])) + (w.shared ? ' · ' + esc(L(['shared', 'مشارَك'])) : '') + '</small></span></a>'; }).reverse().join('') || '<div class="ti"><span class="grow"><small>' + esc(L(['Nothing yet.', 'لا شيء بعد.'])) + '</small></span></div>') + '</div></div>' };
+    if (id == null) return { html: head(L(['Essays', 'المقالات']), L(['Written work stays yours. A parent sees it only if you share it.', 'أعمالك المكتوبة لك، ولا يراها الوالدان إلا إذا شاركتها.']), ['study', ['Study', 'الدراسة']]) + '<div class="tw"><input class="tin" id="t-w-t" aria-label="' + esc(L(['Title or question', 'العنوان أو السؤال'])) + '" placeholder="' + esc(L(['Title or question', 'العنوان أو السؤال'])) + '"><button class="btn pri wide" style="margin-top:8px" data-a="t-w-new">' + esc(L(['Start writing', 'ابدأ الكتابة'])) + '</button><div class="tsec">' + esc(L(['My work', 'أعمالي'])) + '</div><div class="tl">' + (work.map(function (w, i) { return '<a class="ti" href="#/write/' + i + '"><span class="grow"><b>' + esc(w.title) + '</b><small>' + N(words(w.text)) + ' ' + esc(L(['words', 'كلمة'])) + (w.shared ? ' · ' + esc(L(['shared', 'مشارَك'])) : '') + '</small></span></a>'; }).reverse().join('') || '<div class="ti"><span class="grow"><small>' + esc(L(['Nothing yet.', 'لا شيء بعد.'])) + '</small></span></div>') + '</div></div>' };
     var idx = +id, w = work[idx]; if (!w) return { redirect: 'write' };
     var title = w.title, ch = (w.check || []), saveTimer = null, bEl = null, pEl = null;
     function curEssay() { var arr = (A.D().work || []); return (arr[idx] && arr[idx].title === title) ? arr[idx] : arr.filter(function (x) { return x.title === title; })[0] || w; }
@@ -123,7 +123,17 @@
   var CHECK = [['I answered the actual question', 'أجبت عن السؤال نفسه'], ['Each paragraph has one main point', 'لكل فقرة فكرة رئيسة'], ['I gave evidence and examples', 'قدمت أدلة وأمثلة'], ['I was fair to the other side', 'أنصفت الرأي الآخر'], ['I read it aloud and fixed what sounded wrong', 'قرأته بصوت عالٍ وأصلحت ما بدا خطأ']];
   function words(t) { return (t || '').trim().split(/\s+/).filter(Boolean).length; }
   function saveDraft(w, b, p0) { if (!w || !b || !p0 || (w.text === b.value && w.plan === p0.value)) return; if (w.text !== b.value && w.text && Math.abs(words(w.text) - words(b.value)) > 40) { w.versions = (w.versions || []).concat([{ t: A.now().getTime(), text: w.text }]).slice(-6); } w.text = b.value; w.plan = p0.value; w.t = A.now().getTime(); A.save(); }
-  A.acts['t-w-new'] = function () { var t = val('t-w-t'); if (!t) return; var d = A.D(); d.work = (d.work || []).concat([{ id: A.Sync.id(), title: t, text: '', plan: '', t: A.now().getTime() }]); A.saveNow(); A.go('write/' + (d.work.length - 1)); };
+  A.acts['t-w-new'] = function () {
+    var t = val('t-w-t');
+    if (!t) {
+      var title = $('#t-w-t'); title.setAttribute('aria-invalid', 'true');
+      title.oninput = function () { title.removeAttribute('aria-invalid'); };
+      title.focus(); A.toast(L(['Enter a title or question first.', 'اكتب عنوانًا أو سؤالًا أولًا.'])); return;
+    }
+    var d = A.D();
+    d.work = (d.work || []).concat([{ id: A.Sync.id(), title: t, text: '', plan: '', t: A.now().getTime() }]);
+    A.saveNow(); A.go('write/' + (d.work.length - 1));
+  };
   A.acts['t-w-check'] = function (t) { var w = A.D().work[+t.dataset.w], i = +t.dataset.i; w.check = w.check || []; w.check[i] = !w.check[i]; t.classList.toggle('on', w.check[i]); t.setAttribute('aria-checked', w.check[i] ? 'true' : 'false'); A.save(); };
   A.acts['t-w-share'] = function (t) { var i = +t.dataset.w, w = A.D().work[i]; saveDraft(w, $('#t-w-b'), $('#t-w-p')); w.shared = !w.shared; w.t = A.now().getTime(); A.saveNow(); A.rerender(); };
   /* ---------- a timed paper: mixed, no hints; what goes wrong returns to the plan ---------- */

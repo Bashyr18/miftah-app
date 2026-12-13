@@ -38,8 +38,6 @@ html.f-medium:not(.is-desk) .card > .lst:has(> :nth-child(6)),html.f-expanded:no
   /* my keys: the numbers across the top, the lamps beside the keys */
   html:not(.is-desk) body[data-view=keys] .wrap{max-width:1180px;margin-inline:auto;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.25fr);gap:20px;align-items:start}
   html:not(.is-desk) body[data-view=keys] .wrap > .kstats,html:not(.is-desk) body[data-view=keys] .wrap > .empty,html:not(.is-desk) body[data-view=keys] .wrap > .sec-h,html:not(.is-desk) body[data-view=keys] .wrap > .cert-card{grid-column:1/-1}
-  html:not(.is-desk) body[data-view=keys] .wrap > .unit{grid-column:2}
-  html:not(.is-desk) body[data-view=keys] .wrap > :has(.lamp-rows){grid-column:1;grid-row:2 / span 20;position:sticky;top:16px}
   /* grown-up pages: wider, the dashboard's two columns become three where it has them */
   html:not(.is-desk) .dwrap{max-width:1180px}
   html:not(.is-desk) body[data-view=parent] .wrap{max-width:1180px;margin-inline:auto}

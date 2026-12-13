@@ -9,14 +9,19 @@
   A.V.nursery = function (args) {
     var i = +args[0], st = Plan.today().stops[i], n = st && C.nursery[st.id];
     if (!n) return { redirect: 'home' };
-    var cleanup = null;
+    var cleanup = null, timer;
+    function stopActivity() {
+      clearTimeout(timer);
+      if (cleanup) { cleanup(); cleanup = null; }
+      Voice.stop();
+    }
     function adult(v) {
       v.innerHTML = '<div class="ph h-' + n.hue + '"><a class="backp" href="#/home">' + A.icon('back', 18) + '<span>' + esc(T('Today')) + '</span></a><h1>' + esc(L(n.title)) + '</h1><p>' + esc(L(C.experience(n.x))) + '</p></div><div class="wrap"><div class="nur-card h-' + n.hue + '">' + SEC('Before you start', n.adult.prep) + SEC('Say', n.adult.say) + SEC('Show them', n.adult.model) + SEC('Stay safe', n.adult.safety) + SEC('Notice', n.adult.notice) + '</div><button class="btn pri big wide" id="nur-go" style="margin-top:16px">' + esc(T('Start together')) + '</button></div>';
       $('#nur-go', v).onclick = function () { child(v); };
     }
     function child(v) {
       var ch = n.child, html = '';
-      v.innerHTML = '<div class="nur-child h-' + n.hue + '"><div id="nur-c" style="display:grid;place-items:center;gap:14px;width:100%"></div><button class="btn sec" id="nur-back" style="position:absolute;bottom:calc(var(--sab) + 20px);opacity:.75">' + A.icon('grown', 20) + '<span>' + esc(T('Grown-up: finish')) + '</span></button></div>';
+      v.innerHTML = '<div class="nur-child h-' + n.hue + '"><div id="nur-c" style="display:grid;place-items:center;gap:14px;width:100%"></div><button class="btn sec" id="nur-back">' + A.icon('grown', 20) + '<span>' + esc(T('Grown-up: finish')) + '</span></button></div>';
       var c = $('#nur-c', v), speak = function () { if (ch.speakAr) Voice.say(ch.speakAr, { lang: 'ar' }); else if (ch.cue) Voice.say(L(ch.cue), { lang: A.ar() ? 'ar' : 'en' }); };
       if (ch.kind === 'recite') {
         c.innerHTML = '<button class="nur-big" id="nur-t" aria-label="' + esc(T('Listen')) + '">' + A.art('book', 260, 'float') + '</button>';
@@ -29,30 +34,30 @@
         startRecite();
         cleanup = function () { on = false; runId++; Voice.stop(); };
       } else if (ch.kind === 'dua') {
-        c.innerHTML = '<button class="nur-big" id="nur-t">' + A.art(ch.art, 260, 'float') + '</button>';
-        var play = function () { Voice.dua(ch.id); }; $('#nur-t', c).onclick = play; setTimeout(play, 400);
+        c.innerHTML = '<button class="nur-big" id="nur-t" aria-label="' + esc(T('Listen')) + '">' + A.art(ch.art, 260, 'float') + '</button>';
+        var play = function () { Voice.dua(ch.id); }; $('#nur-t', c).onclick = play; timer = setTimeout(play, 400);
       } else if (ch.kind === 'count') {
         var cnt = 0; var r = A.rng(5);
-        c.innerHTML = '<div class="plate" style="width:min(92vw,420px)"><div class="plate-dish"></div>' + Array.apply(null, Array(ch.n)).map(function (_, j) { var q = ch.n <= 3 ? [[25, 50], [50, 50], [75, 50]][j] : [[28, 30], [72, 30], [50, 52], [28, 72], [72, 72]][j]; return '<button class="pl-obj" style="left:' + q[0] + '%;top:' + q[1] + '%;width:94px;height:94px">' + A.art(ch.art, 84) + '<b></b></button>'; }).join('') + '</div>';
-        $$('.pl-obj', c).forEach(function (b) { b.onclick = function () { if (b.classList.contains('on')) return; cnt++; b.classList.add('on'); $('b', b).textContent = A.num(cnt); Fx.pop(b); Fx.tap(); Voice.say(A.ar() ? A.num(cnt) : String(cnt), { lang: A.ar() ? 'ar' : 'en' }); if (cnt === ch.n) Fx.bloomAt(c, null, true); }; });
+        c.innerHTML = '<div class="plate"><div class="plate-dish"></div>' + Array.apply(null, Array(ch.n)).map(function (_, j) { var q = ch.n <= 3 ? [[25, 50], [50, 50], [75, 50]][j] : [[28, 30], [72, 30], [50, 52], [28, 72], [72, 72]][j]; return '<button class="pl-obj" aria-label="' + esc(L(['Count object ','عدّ العنصر '])) + A.num(j + 1) + '" aria-pressed="false" style="left:' + q[0] + '%;top:' + q[1] + '%">' + A.art(ch.art, 84) + '<b></b></button>'; }).join('') + '</div>';
+        $$('.pl-obj', c).forEach(function (b) { b.onclick = function () { if (b.classList.contains('on')) return; cnt++; b.classList.add('on'); b.setAttribute('aria-pressed', 'true'); $('b', b).textContent = A.num(cnt); Fx.pop(b); Fx.tap(); Voice.say(A.ar() ? A.num(cnt) : String(cnt), { lang: A.ar() ? 'ar' : 'en' }); if (cnt === ch.n) Fx.bloomAt(c, null, true); }; });
       } else if (ch.kind === 'choose') {
-        c.innerHTML = '<div style="display:flex;gap:18px;align-items:flex-end;justify-content:center"><button id="nb" class="float">' + A.art(ch.a, 210) + '</button><button id="ns">' + A.art(ch.a, 96) + '</button></div>';
-        setTimeout(speak, 300);
+        c.innerHTML = '<div class="nur-pair"><button id="nb" class="float" aria-label="' + esc(L(['Big','كبير'])) + '">' + A.art(ch.a, 210) + '</button><button id="ns" aria-label="' + esc(L(['Small','صغير'])) + '">' + A.art(ch.a, 96) + '</button></div>';
+        timer = setTimeout(speak, 350);
         $('#nb', c).onclick = function () { Fx.bloomAt($('#nb', c), null, true); Fx.ok(); Voice.say(A.ar() ? 'كبير' : 'Big!', { lang: A.ar() ? 'ar' : 'en' }); };
         $('#ns', c).onclick = function () { Fx.pop($('#ns', c)); Fx.tap(); Voice.say(A.ar() ? 'صغير' : 'Small', { lang: A.ar() ? 'ar' : 'en' }); };
       } else if (ch.kind === 'trace') {
-        c.innerHTML = '<canvas id="nurc" style="width:92vw;height:62vh;max-width:680px;background:var(--s1);border-radius:30px;touch-action:none"></canvas>';
+        c.innerHTML = '<canvas id="nurc" style="width:100%;height:min(62vh,100dvh - 120px);max-width:680px;background:var(--s1);border-radius:30px;touch-action:none"></canvas>';
         var cv = $('#nurc', c), g = cv.getContext('2d'), dpr = Math.min(devicePixelRatio || 1, 2); cv.width = cv.clientWidth * dpr; cv.height = cv.clientHeight * dpr; g.scale(dpr, dpr); g.lineCap = g.lineJoin = 'round'; g.lineWidth = 18; var dn = false, hue = 0;
-        cv.onpointerdown = function (e) { dn = true; cv.setPointerCapture(e.pointerId); g.beginPath(); var r0 = cv.getBoundingClientRect(); g.moveTo(e.clientX - r0.left, e.clientY - r0.top); };
-        cv.onpointermove = function (e) { if (!dn) return; var r0 = cv.getBoundingClientRect(); hue = (hue + 2) % 360; g.strokeStyle = 'hsl(' + (35 + Math.sin(hue / 30) * 30) + ',85%,60%)'; g.lineTo(e.clientX - r0.left, e.clientY - r0.top); g.stroke(); g.beginPath(); g.moveTo(e.clientX - r0.left, e.clientY - r0.top); };
+        cv.onpointerdown = function (e) { dn = true; cv.setPointerCapture(e.pointerId); g.beginPath(); var r0 = cv.getBoundingClientRect(); g.moveTo((e.clientX-r0.left)*cv.width/dpr/r0.width, (e.clientY-r0.top)*cv.height/dpr/r0.height); };
+        cv.onpointermove = function (e) { if (!dn) return; var r0 = cv.getBoundingClientRect(); hue = (hue + 2) % 360; g.strokeStyle = 'hsl(' + (35 + Math.sin(hue / 30) * 30) + ',85%,60%)'; g.lineTo((e.clientX-r0.left)*cv.width/dpr/r0.width, (e.clientY-r0.top)*cv.height/dpr/r0.height); g.stroke(); g.beginPath(); g.moveTo((e.clientX-r0.left)*cv.width/dpr/r0.width, (e.clientY-r0.top)*cv.height/dpr/r0.height); };
         cv.onpointerup = cv.onpointercancel = function () { dn = false; };
-        setTimeout(speak, 300);
+        timer = setTimeout(speak, 350);
       } else {
-        c.innerHTML = '<button class="nur-big" id="nur-t">' + A.art(ch.art, 260, 'float') + '</button>';
+        c.innerHTML = '<button class="nur-big" id="nur-t" aria-label="' + esc(T('Listen')) + '">' + A.art(ch.art, 260, 'float') + '</button>';
         $('#nur-t', c).onclick = function () { speak(); Fx.bloomAt($('#nur-t', c), null, true); Fx.tap(); };
-        setTimeout(speak, 400);
+        timer = setTimeout(speak, 350);
       }
-      $('#nur-back', v).onclick = function () { if (cleanup) cleanup(); Voice.stop(); observe(v); };
+      $('#nur-back', v).onclick = function () { stopActivity(); observe(v); };
     }
     function observe(v) {
       v.innerHTML = '<div class="wrap" style="padding-top:calc(var(--sat) + 40px)"><div class="ph-t" style="display:grid;gap:8px;justify-items:center;text-align:center"><h1 style="font-size:26px">' + esc(T('What did you see?')) + '</h1><p style="color:var(--t2)">' + esc(L(n.title)) + '</p></div><div class="obs" style="margin-top:20px">' + C.OBS.map(function (o, k) { return '<button data-o="' + k + '">' + esc(L(o)) + '</button>'; }).join('') + '</div><p class="ref" style="margin-top:16px">' + esc(T('This is for your notes. It is not a mark.')) + '</p></div>';
@@ -63,7 +68,7 @@
         };
       });
     }
-    return { bare: true, hue: n.hue, html: '<div id="nur"></div>', mount: function (el) { adult($('#nur', el)); }, unmount: function () { if (cleanup) cleanup(); Voice.stop(); } };
+    return { bare: true, hue: n.hue, html: '<div id="nur"></div>', mount: function (el) { adult($('#nur', el)); }, unmount: stopActivity };
   };
 
   /* ===== the gate: quick for a grown-up, slow for a toddler ===== */
@@ -242,7 +247,7 @@
     if (args[0]) return child(args[0], args[1] || 'today');
     return A.family();
   };
-  function head(title, sub, back, label, right) { return '<div class="ph h-gold"><a class="backp" href="#/' + back + '">' + A.icon('back', 18) + '<span>' + esc(label) + '</span></a><h1>' + esc(title) + '</h1>' + (sub ? '<p>' + esc(sub) + '</p>' : '') + (right || '') + '</div>'; }
+  function head(title, sub, back, label, right) { return '<div class="ph h-gold"><a class="backp" href="#/' + back + '" aria-label="' + esc(label) + '">' + A.icon('back', 18) + '</a><h1>' + esc(title) + '</h1>' + (right || '') + '</div>' + (sub ? '<p class="page-intro">' + esc(sub) + '</p>' : ''); }
   function hrs(ms) { var m = Math.round(ms / 60000); if (m < 60) return A.num(m) + ' ' + T('min'); return A.num(Math.floor(m / 60)) + ' ' + T('h') + ' ' + A.num(m % 60) + ' ' + T('min'); }
   function week(pid) { var d = A.D(pid), out = [], now = A.now(); for (var i = 6; i >= 0; i--) { var x = new Date(now.getFullYear(), now.getMonth(), now.getDate() - i), k = A.day(x); out.push({ k: k, ms: dayMs(d, k), l: x.toLocaleDateString(A.ar() ? 'ar-u-nu-arab' : 'en', { weekday: 'narrow' }) }); } return out; }
 
@@ -321,12 +326,12 @@
   }
   /* ===== the plan: what the engine expects, and why ===== */
   function tPlan(p) {
-    if (A.stage(p) === 0) return { html: '<div class="card"><p style="color:var(--t2);line-height:1.5">' + esc(T('Little Steps has no plan to follow: two short things a day, led by you, mostly real play.')) + '</p></div>' };
+    if (A.stage(p) === 0) return { html: '<div class="card"><p style="color:var(--t2);line-height:1.5">' + esc(T('Little Steps has no plan to follow: two short things a day, led by you, mostly real play.')) + '</p></div><div class="card teacher-guide"><h3>' + esc(L(['Show, pause, swap','اعرض وانتظر وتبادل الأدوار'])) + '</h3><p>' + esc(L(['Touch one object and say one word. Wait for a look, a gesture or a sound. Follow their lead, then let them show you.','المس شيئًا وقل كلمة واحدة. انتظر نظرة أو إشارة أو صوتًا. اتبع اهتمام الطفل ثم دعه يريك.'])) + '</p><p>' + esc(L(['Next time, try a different object. Notice what they do before you give a cue. Stop when they turn away.','في المرة القادمة جرّب شيئًا آخر. لاحظ ما يفعله الطفل قبل التلميح وتوقّف حين ينصرف.'])) + '</p></div>' };
     var days = Flow.preview(p.id, 7), pr = Flow.prep(p.id), lang = A.ar() ? 'ar-u-nu-arab' : 'en', pace = Flow.pace(p.id);
-    var rows = days.map(function (d) { return '<div class="li"><span class="pl-day">' + esc(d.date.toLocaleDateString(lang, { weekday: 'short' })) + '</span><span class="grow">' + (d.kind === 'rest' ? '<small>' + esc(T('Rest: the Qurʾān and something real')) + '</small>' : d.kind === 'light' ? '<small>' + esc(L(['Review and make: no new lessons', 'مراجعة وصنع، بلا دروس جديدة'])) + '</small>' : d.lessons.length ? d.lessons.map(function (s) { return '<b class="h-' + C.rooms[s.room].hue + '"><i class="rdot"></i>' + esc(L(s.title)) + '</b>'; }).join('') : '<small>' + esc(L(['Every open lesson is done', 'أنجز كل الدروس المتاحة'])) + '</small>') + '</span></div>'; }).join('');
+    var rows = days.map(function (d) { return '<div class="li"><span class="pl-day">' + esc(d.date.toLocaleDateString(lang, { weekday: 'short' })) + '</span><span class="grow">' + (d.kind === 'rest' ? '<small>' + esc(T('Rest: the Qurʾān and something real')) + '</small>' : d.kind === 'light' ? '<small>' + esc(L(['Review and make: no new lessons', 'مراجعة وصنع، بلا دروس جديدة'])) + '</small>' : d.lessons.length ? d.lessons.map(function (s) { return '<button class="plan-guide h-' + C.rooms[s.room].hue + '" data-a="ws-guide" data-p="' + esc(p.id) + '" data-s="' + esc(s.id) + '"><i class="rdot"></i><span>' + esc(L(s.title)) + '</span>' + A.icon('book',18) + '</button>'; }).join('') : '<small>' + esc(L(['Every open lesson is done', 'أنجز كل الدروس المتاحة'])) + '</small>') + '</span></div>'; }).join('');
     var fore = C.order.filter(function (r) { return r !== 'quran' && !(p.off || {})[r] && Flow.forecast(r, p.id).total > 0; }).map(function (r) { var f = Flow.forecast(r, p.id), R = C.rooms[r], pct = f.total ? Math.round((f.total - f.left) / f.total * 100) : 0; return '<div class="fore h-' + R.hue + '"><div class="fore-h"><b>' + esc(L(R.name)) + '</b><small>' + (f.left === 0 ? esc(T('Done at this stage')) : f.weeks ? esc(T('About')) + ' ' + A.num(f.weeks) + ' ' + esc(T('weeks left')) : '') + '</small></div><span class="portal-p" style="width:100%;max-width:none"><i style="width:' + pct + '%"></i></span><small class="fore-n">' + A.num(f.total - f.left) + ' / ' + A.num(f.total) + '</small></div>'; }).join('');
     var need = pr.need.length ? '<div class="card"><h3>' + esc(T('To have ready for tomorrow')) + '</h3><div class="lst">' + pr.need.map(function (x) { return '<div class="li">' + A.art(x.m.art, 34) + '<span class="grow"><b>' + esc(L(x.m.materials)) + '</b><small>' + esc(L(x.m.t)) + '</small></span></div>'; }).join('') + '</div></div>' : '';
-    return { html: '<div class="card card-wide"><h3>' + esc(T('How the plan is made')) + '</h3><p style="color:var(--t2);line-height:1.5;font-size:14.500px">' + esc(T('Each morning the path is rebuilt from what they remember. Fading keys come first, then the Qurʾān, then new doors from whichever room is furthest behind. Trouble slows it down, and strength speeds it up.')) + '</p><p class="ref why">' + esc(L(['New lessons a day', 'الدروس الجديدة يوميًا'])) + ': ' + A.num(pace.news) + (pace.why.length ? '. ' + pace.why.map(function (w) { return esc(L(w)); }).join(' ') : '') + '</p></div>' + need + '<div class="card"><h3>' + esc(T('The week ahead')) + '</h3><div class="lst">' + rows + '</div><p class="ref" style="margin-top:8px;text-align:start">' + esc(T('A forecast. It changes as they learn. To teach something sooner, open it from Rooms and choose Teach this next.')) + '</p></div><div class="card"><h3>' + esc(T('How far along')) + '</h3>' + fore + '</div>' };
+    return { html: '<div class="card card-wide"><h3>' + esc(T('How the plan is made')) + '</h3><p style="color:var(--t2);line-height:1.5;font-size:14.500px">' + esc(T('Each morning the path is rebuilt from what they remember. Fading keys come first, then the Qurʾān, then new doors from whichever room is furthest behind. Trouble slows it down, and strength speeds it up.')) + '</p><p class="ref why">' + esc(L(['New lessons a day', 'الدروس الجديدة يوميًا'])) + ': ' + A.num(pace.news) + (pace.why.length ? '. ' + pace.why.map(function (w) { return esc(L(w)); }).join(' ') : '') + '</p></div>' + need + '<div class="card"><h3>' + esc(T('The week ahead')) + '</h3><p class="ref">' + esc(L(['Choose a lesson for a teaching guide.', 'اختر درسًا لعرض دليل التدريس.'])) + '</p><div class="lst">' + rows + '</div><p class="ref" style="margin-top:8px;text-align:start">' + esc(T('A forecast. It changes as they learn. To teach something sooner, open it from Rooms and choose Teach this next.')) + '</p></div><div class="card"><h3>' + esc(T('How far along')) + '</h3>' + fore + '</div>' };
   }
   /* ===== make: paper that knows the child ===== */
   function tMake(p) {
@@ -480,12 +485,15 @@
   }
   A.acts['sk-sheet'] = function (t) { skillSheet(t.dataset.p, t.dataset.s); };
   function skillSheet(pid, sid) {
+    if (!A.grownOpen() || !A.profile(pid) || !C.skill(sid)) return;
     var sk = C.skill(sid), k = M.key(sid, pid), d = A.D(pid);
     var n = k ? k.n : { recognition: 0, recall: 0, production: 0, observed: 0 }, placed = !!d.placed[sid];
     var last = k && k.lastOk ? new Date(k.lastOk).toLocaleDateString(A.ar() ? 'ar-u-nu-arab' : 'en') : T('Not yet');
     var why = [];
-    if (k && k.forged && !k.proven) { if (!k.delayed) why.push(T('Needs recall a day or more later')); if (n.production + n.observed < 1) why.push(T('Needs something produced or seen in real life')); }
-    A.sheet(L(sk.title), '<p style="color:var(--t2);margin-bottom:10px">' + esc(A.stateText(sid, true)) + '</p><div class="lst"><div class="li"><span class="grow"><b>' + esc(T('Recognised')) + '</b></span>' + A.num(n.recognition) + '</div><div class="li"><span class="grow"><b>' + esc(T('Recalled')) + '</b></span>' + A.num(n.recall) + '</div><div class="li"><span class="grow"><b>' + esc(T('Produced')) + '</b></span>' + A.num(n.production) + '</div><div class="li"><span class="grow"><b>' + esc(T('Seen in real life')) + '</b></span>' + A.num(n.observed) + '</div><div class="li"><span class="grow"><b>' + esc(T('Remembered after a delay')) + '</b></span>' + A.num(k ? k.delayed : 0) + '</div><div class="li"><span class="grow"><b>' + esc(T('Last success')) + '</b></span>' + esc(last) + '</div></div>' + (why.length ? '<p class="ref" style="margin:10px 0;text-align:start">' + esc(why.join(' · ')) + '</p>' : '') + timelineHtml(sid, pid) + '<div style="display:grid;gap:8px;margin-top:12px"><button class="btn pri" id="sk-next">' + esc((d.pin || []).indexOf(sid) >= 0 ? T('Coming up next') : T('Teach this next')) + '</button><button class="btn sec" id="sk-teach">' + esc(T('Open this lesson')) + '</button><button class="btn ghost" id="sk-place">' + esc(placed ? T('Remove “already knows this”') : T('Mark: already knows this')) + '</button></div>', function (el) {
+    if (k && k.forged && !k.proven) { if (k.okInd < 3) why.push(L(['Needs three independent successes in total','يحتاج إلى ثلاث إجابات صحيحة دون مساعدة في المجموع']));
+      if (!k.delayed) why.push(T('Needs recall a day or more later'));
+      if (k.delayed < 2 && n.production + n.observed < 1) why.push(L(['Show it in practice or reach two delayed recalls','طبّقها عمليًا أو استرجعها مرتين بعد فاصل زمني'])); }
+    A.sheet(L(sk.title), '<p style="color:var(--t2);margin-bottom:10px">' + esc(A.stateText(sid, true, pid)) + '</p><button class="btn sec wide" data-a="ws-guide" data-s="' + esc(sid) + '" data-p="' + esc(pid) + '">' + A.icon('book',20) + esc(L(['Teaching guide','دليل التدريس'])) + '</button><div class="lst"><div class="li"><span class="grow"><b>' + esc(T('Recognised')) + '</b></span>' + A.num(n.recognition) + '</div><div class="li"><span class="grow"><b>' + esc(T('Recalled')) + '</b></span>' + A.num(n.recall) + '</div><div class="li"><span class="grow"><b>' + esc(T('Produced')) + '</b></span>' + A.num(n.production) + '</div><div class="li"><span class="grow"><b>' + esc(T('Seen in real life')) + '</b></span>' + A.num(n.observed) + '</div><div class="li"><span class="grow"><b>' + esc(T('Remembered after a delay')) + '</b></span>' + A.num(k ? k.delayed : 0) + '</div><div class="li"><span class="grow"><b>' + esc(T('Last success')) + '</b></span>' + esc(last) + '</div></div>' + (why.length ? '<p class="ref" style="margin:10px 0;text-align:start">' + esc(why.join(' · ')) + '</p>' : '') + timelineHtml(sid, pid) + '<div style="display:grid;gap:8px;margin-top:12px"><button class="btn pri" id="sk-next">' + esc((d.pin || []).indexOf(sid) >= 0 ? T('Coming up next') : T('Teach this next')) + '</button><button class="btn sec" id="sk-teach">' + esc(T('Open this lesson')) + '</button><button class="btn ghost" id="sk-place">' + esc(placed ? T('Remove “already knows this”') : T('Mark: already knows this')) + '</button></div>', function (el) {
       $('#sk-next', el).onclick = function () { d.pin = d.pin || []; if (d.pin.indexOf(sid) < 0) d.pin.push(sid); d.path = null; A.saveNow(); A.closeSheet(); A.toast(T('It will come up next')); };
       $('#sk-teach', el).onclick = function () { A.closeSheet(); A.S.cur = pid; A.go('lesson/' + sid); };
       $('#sk-place', el).onclick = function () { if (placed) delete d.placed[sid]; else d.placed[sid] = 1; A.saveNow(); A.closeSheet(); A.rerender(); };
@@ -620,7 +628,7 @@
   /* ===== settings ===== */
   var pendingBackup = false;
   function settings() {
-    var S = A.S, isDesk = !!window.MIFTAH_DESKTOP, seg = function (k, opts) { return '<div class="segs">' + opts.map(function (o) { return '<button class="seg ' + (S[k] === o[0] ? 'on' : '') + '" data-k="' + k + '" data-v="' + o[0] + '">' + esc(o[1]) + '</button>'; }).join('') + '</div>'; };
+    var S = A.S, isDesk = !!window.MIFTAH_DESKTOP, seg = function (k, opts) { return '<div class="segs">' + opts.map(function (o) { return '<button class="seg ' + (S[k] === o[0] ? 'on' : '') + '" aria-pressed="' + (S[k] === o[0]) + '" data-k="' + k + '" data-v="' + o[0] + '">' + esc(o[1]) + '</button>'; }).join('') + '</div>'; };
     var au = A.N.has() && window.Voice && Voice.stats ? Voice.stats() : {};
     var auSize = au.bytes > 1048576 ? A.num(Math.round(au.bytes / 104857.6) / 10) + ' MB' : au.files ? A.num(Math.max(1, Math.round((au.bytes || 0) / 1024))) + ' KB' : '';
     return {
@@ -794,7 +802,7 @@
   function bindSheetKey() {
     if (sheetKey) return;
     sheetKey = function (e) {
-      if (!sheetStack.length) return;
+      if (!sheetStack.length || e.defaultPrevented) return;
       var sh = sheetStack[sheetStack.length - 1][1];
       if (e.key === 'Escape') { e.preventDefault(); A.closeSheet(); return; }
       if (e.key !== 'Tab') return;
@@ -821,9 +829,14 @@
     sh.innerHTML = '<div class="sheet-h"><h2 id="' + tid + '">' + esc(title) + '</h2><button class="sheet-x" type="button" aria-label="' + esc(A.L(['Close', 'إغلاق'])) + '">' + A.icon('close', 20) + '</button></div><div class="sheet-b">' + html + '</div>';
     sh.querySelector('.sheet-x').onclick = function () { A.closeSheet(); };
     document.body.appendChild(bg); document.body.appendChild(sh);
+    if (depth) sheetStack[depth - 1][1].inert = true;
+    else {
+      document.body.classList.add('sheet-open');
+      [$('#app'), $('#rail')].forEach(function (node) { if (node) node.inert = true; });
+    }
     sheetStack.push([bg, sh, prev, opts && opts.onClose]); bg.onclick = function () { A.closeSheet(); };
     bindSheetKey();
-    requestAnimationFrame(function () { bg.classList.add('on'); sh.classList.add('on'); });
+    requestAnimationFrame(function () { if (sh.hasAttribute('aria-modal')) { bg.classList.add('on'); sh.classList.add('on'); } });
     if (mount) mount(sh);
     var bodyEl = sh.querySelector('.sheet-b'), firstInBody = bodyEl && sheetFocusables(bodyEl)[0];
     var target = firstInBody || sh.querySelector('.sheet-x') || sh;
@@ -834,9 +847,15 @@
     var s = sheetStack.pop(), prev = s[2];
     if (!sheetStack.length && sheetKey) { document.removeEventListener('keydown', sheetKey); sheetKey = null; }
     s[0].classList.remove('on'); s[1].classList.remove('on'); s[1].inert = true; s[1].removeAttribute('aria-modal');
+    if (sheetStack.length) sheetStack[sheetStack.length - 1][1].inert = false;
+    else {
+      document.body.classList.remove('sheet-open');
+      [$('#app'), $('#rail')].forEach(function (node) { if (node) node.inert = false; });
+    }
+    var depth = sheetStack.length;
     if (s[3]) s[3]();
     setTimeout(function () { s[0].remove(); s[1].remove(); }, 300);
-    if (prev && prev.isConnected && typeof prev.focus === 'function') { try { prev.focus({ preventScroll: true }); } catch (e) { try { prev.focus(); } catch (e2) { } } }
+    if (sheetStack.length === depth && prev && prev.isConnected && typeof prev.focus === 'function') { try { prev.focus({ preventScroll: true }); } catch (e) { try { prev.focus(); } catch (e2) { } } }
     return true;
   };
 })();

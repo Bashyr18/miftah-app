@@ -24,44 +24,66 @@
   function sceneKey() {
     var el = $('#wc');
     var door = A.hasImg('door-frame') && A.hasImg('door-left') ? '<div class="wel-door" aria-hidden="true"><img class="wd-l" src="' + A.imgUrl('door-left') + '" alt="" draggable="false"><img class="wd-r" src="' + A.imgUrl('door-right') + '" alt="" draggable="false"><img class="wd-f" src="' + A.imgUrl('door-frame') + '" alt="" draggable="false"><i class="wd-glow"></i></div>' : '<div class="wel-plate">' + plateHtml() + '</div>';
-    el.innerHTML = '<div class="wel-split"><div class="wel-vis">' + door + '</div><div class="wel-copy"><div class="arname" lang="ar">مِفْتَاح</div><h1>Miftāḥ</h1><p>' + esc(L(['A homeschool for the whole family, from the Qurʾān to the stars.', 'مدرسة بيتية للعائلة كلها، من القرآن إلى النجوم.'])) + '</p>' +
+    var had = window.HAD && window.HAD['muslim:2699'];
+    var quote = had
+      ? '<blockquote class="wel-hadith">' +
+          '<p class="wel-had-ar" lang="ar" dir="rtl">' + esc(had.ar) + '</p>' +
+          (A.S.lang === 'en' ? '<p class="wel-had-en">“' + esc(had.en) + '”</p>' : '') +
+          '<cite>' + esc(L([had.ref, had.refa])) + '</cite>' +
+        '</blockquote>'
+      : '';
+    el.innerHTML = '<div class="wel-split"><div class="wel-vis">' + A.Sky.compass() + door + '</div><div class="wel-copy"><div class="arname" lang="ar">مِفْتَاح</div><h1>Miftāḥ</h1><p class="wel-sub">' + esc(L(['Offline Islamic homeschooling for ages 2 to 18.', 'تعليم منزلي إسلامي دون إنترنت لعمر ٢ إلى ١٨.'])) + '</p>' + quote +
       '<div class="segs wel-lang"><button class="seg ' + (A.S.lang === 'en' ? 'on' : '') + '" data-lang="en">English</button><button class="seg ' + (A.S.lang === 'ar' ? 'on' : '') + '" data-lang="ar">العربية</button></div>' +
       '<button class="btn pri big wel-go" id="wel-go">' + esc(L(['Begin', 'ابدأ'])) + A.icon('next', 22) + '</button></div></div>';
-    $$('[data-lang]', el).forEach(function (b) { b.onclick = function () { A.S.lang = b.dataset.lang; A.applyTheme(); A.saveNow(); sceneKey(); }; });
+    $$('[data-lang]', el).forEach(function (b) { b.setAttribute('aria-pressed', String(b.dataset.lang === A.S.lang)); b.onclick = function () { A.S.lang = b.dataset.lang; A.applyTheme(); A.saveNow(); sceneKey(); $('.wel-lang .on', el).focus({preventScroll:true}); }; });
+    A.Sky.bindCompass($('.wel-vis', el));
     var done = false, go = $('#wel-go', el), dv = $('.wel-door', el) || $('.wel-plate', el);
     var begin = function () {
       if (done) return; done = true; Fx.tap();
       /* the first door opens, onto the question of who is learning */
       if (window.Door && Door.ready() && !A.reduced()) { if (!Door.play('gold', false, { route: sceneWho, sound: function (k, d) { if (Fx.doorSound) Fx.doorSound(k, d); } })) sceneWho(); }
+      else if (A.reduced()) sceneWho();
       else { Fx.bloomAt(dv, '#f1d59e', true); setTimeout(sceneWho, 500); }
     };
     go.onclick = begin; if (dv) dv.onclick = begin;
   }
-  function sceneWho() { A.V.__form($('#wc'), null, function (np) { A.placeDefault(np); A.saveNow(); Fx.door('gold', 'home'); }); }
+  function sceneWho() {
+    var host = $('#wc'); if (!host) return;
+    A.V.__form(host, null, function (np) { A.placeDefault(np); A.saveNow(); Fx.door('gold', 'home'); });
+    var title = $('.form-h', host); title.tabIndex = -1; title.focus({preventScroll:true}); host.scrollTop = 0;
+  }
 
   /* the child form, shared with the parent area */
   A.V.__form = function (el, prof, done) {
     var thisYear = A.now().getFullYear(), p = prof || { name: '', by: thisYear - 6, bm: 1, g: 'm' };
     var inCard = !!(el && el.closest && el.closest('.card'));
     el.innerHTML = (inCard ? '<h3>' + esc(T('Edit child')) + '</h3>' : '<h2 class="form-h">' + esc(prof ? T('Edit child') : T('Who is learning?')) + '</h2>') +
-      '<div class="field"><label for="f-n">' + esc(T('Name')) + '</label><input class="input" id="f-n" autocomplete="off" maxlength="24" value="' + esc(p.name) + '"></div>' +
+      '<div class="field"><label for="f-n">' + esc(T('Name')) + '</label><input class="input" id="f-n" required dir="auto" aria-describedby="f-err" autocomplete="off" maxlength="24" value="' + esc(p.name) + '"><span class="name-error" id="f-err" role="alert"></span></div>' +
       '<div class="field"><label>' + esc(T('Age')) + '</label><div class="segs" id="f-age" style="display:grid;grid-template-columns:repeat(5,1fr)">' + [2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18].map(function (a) { return '<button class="seg" data-age="' + a + '">' + A.num(a) + '</button>'; }).join('') + '</div></div>' +
       '<div class="field"><label>' + esc(T('For the prayer pictures')) + '</label><div class="segs" id="f-g"><button class="seg" data-g="m">' + esc(T('Boy')) + '</button><button class="seg" data-g="f">' + esc(T('Girl')) + '</button></div></div>' +
       '<div class="stagehint" style="min-height:22px;color:var(--gold2);font-size:14px"></div>' +
       '<button class="btn pri big wide" id="f-go" style="max-width:400px">' + esc(prof ? T('Save') : T('Open the door')) + '</button>';
     var age = thisYear - p.by, g = p.g || 'm';
     function paint() {
-      $$('[data-age]', el).forEach(function (b) { b.classList.toggle('on', +b.dataset.age === age); });
-      $$('[data-g]', el).forEach(function (b) { b.classList.toggle('on', b.dataset.g === g); });
+      $$('[data-age]', el).forEach(function (b) { b.classList.toggle('on', +b.dataset.age === age); b.setAttribute('aria-pressed', String(+b.dataset.age === age)); });
+      $$('[data-g]', el).forEach(function (b) { b.classList.toggle('on', b.dataset.g === g); b.setAttribute('aria-pressed', String(b.dataset.g === g)); });
       var st = age < 5 ? 0 : age < 8 ? 1 : age < 12 ? 2 : age < 15 ? 3 : 4;
       $('.stagehint', el).textContent = L(A.STAGES[st].name) + ' · ' + L([['A grown-up sits beside them, mostly real play', 'يجلس كبير بجانبه، ومعظمه لعب حقيقي'], ['Big buttons, a grown-up nearby', 'أزرار كبيرة وتعليمات منطوقة وكبير قريب'], ['Reads prompts, works through a day plan', 'يقرأ التعليمات ويتبع خطة اليوم'], ['Takes over the plan, with a quieter design', 'يتولى خطته بتصميم أهدأ'], ['Runs their own study, with exams and books', 'يدير دراسته بنفسه مع الاختبارات والكتب']][st]);
     }
     $$('[data-age]', el).forEach(function (b) { b.onclick = function () { age = +b.dataset.age; Fx.tap(); paint(); }; });
     $$('[data-g]', el).forEach(function (b) { b.onclick = function () { g = b.dataset.g; Fx.tap(); paint(); }; });
     paint();
+    var input = $('#f-n', el);
+    input.oninput = function () { input.removeAttribute('aria-invalid'); $('#f-err', el).textContent = ''; };
+    input.onkeydown = function (e) { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); $('#f-go', el).click(); } };
     $('#f-go', el).onclick = function () {
       var nm = $('#f-n', el).value.trim();
-      if (!nm) { Fx.shake($('#f-n', el)); $('#f-n', el).focus(); return; }
+      if (!nm) {
+        input.setAttribute('aria-invalid', 'true');
+        $('#f-err', el).textContent = L(['Enter a name to continue.', 'أدخل اسمًا للمتابعة.']);
+        if (!A.reduced()) Fx.shake(input);
+        input.focus(); return;
+      }
       if (prof) { prof.name = nm; prof.by = thisYear - age; prof.g = g; delete prof.stage; if (done) done(prof); return; }
       var np = { id: 'c' + Date.now().toString(36), name: nm, by: thisYear - age, bm: 1, g: g, hue: HUES[A.S.profiles.length % HUES.length], since: A.day() };
       A.S.profiles.push(np); A.S.cur = np.id;
@@ -113,7 +135,7 @@
     var res = A.resumeOf(), resSk = res ? C.skill(res.skill) : null;
     var doneN = pl.stops.filter(function (s) { return s.done; }).length, left = Plan.left();
     var teeth = pl.stops.map(function (s, i) { return '<i class="' + (s.done ? 'full' : i === nx ? 'now' : '') + '"></i>'; }).join('');
-    var prog = pl.stops.length ? '<div class="dayprog"><div class="dayteeth" role="progressbar" aria-valuemin="0" aria-valuemax="' + pl.stops.length + '" aria-valuenow="' + doneN + '">' + teeth + '</div><small>' + A.num(doneN) + ' / ' + A.num(pl.stops.length) + (left > 0 ? ' · ' + esc(T('About')) + ' ' + minutes(left) + ' ' + esc(T('left')) : '') + '</small></div>' : '';
+    var prog = pl.stops.length ? '<div class="dayprog"><div class="dayteeth" role="progressbar" aria-label="' + esc(T('Today’s path')) + '" aria-valuemin="0" aria-valuemax="' + pl.stops.length + '" aria-valuenow="' + doneN + '">' + teeth + '</div><small>' + A.num(doneN) + ' / ' + A.num(pl.stops.length) + (left > 0 ? ' · ' + esc(T('About')) + ' ' + minutes(left) + ' ' + esc(T('left')) : '') + '</small></div>' : '';
     /* the one thing to do now */
     var hero = '';
     if (resSk) {
@@ -245,15 +267,15 @@
   };
   function shelfHtml(room) {
     var list = Media.shelf(room); if (!list.length) return '';
-    return '<div class="shelf"><h3>' + esc(T('From your family')) + '</h3><div class="shelf-r">' + list.map(function (m) { return '<a class="shelf-i" href="#/watch/' + esc(m.id) + '"><span class="shelf-t">' + (m.kind === 'youtube' ? '<img src="https://i.ytimg.com/vi/' + esc(m.ref) + '/mqdefault.jpg" alt="">' : (m.kind === 'image' ? '<img src="media/' + encodeURIComponent(m.ref) + '" alt="">' : '')) + (m.kind === 'image' ? '' : '<i>' + A.icon('play', 20) + '</i>') + '</span><b>' + esc(m.title) + '</b></a>'; }).join('') + '</div></div>';
+    return '<div class="shelf"><h3>' + esc(T('From your family')) + '</h3><div class="shelf-r">' + list.map(function (m) { return '<a class="shelf-i" href="#/watch/' + esc(m.id) + '"><span class="shelf-t">' + (m.kind === 'youtube' ? A.art(C.rooms[room].art || 'book',48) : (m.kind === 'image' ? '<img src="media/' + encodeURIComponent(m.ref) + '" alt="">' : '')) + (m.kind === 'image' ? '' : '<i>' + A.icon('play', 20) + '</i>') + '</span><b>' + esc(m.title) + '</b></a>'; }).join('') + '</div></div>';
   }
-  function stateText(id, open) {
+  function stateText(id, open, pid) {
     if (!open) return '';
-    var s = M.state(id);
-    if (A.resumeOf() && A.resumeOf().skill === id) return T('Carry on where you stopped');
+    var s = M.state(id, pid), resume = A.resumeOf(pid);
+    if (resume && resume.skill === id) return T('Carry on where you stopped');
     if (s === 'new') return '';
     if (s === 'started') return T('Your key is being made');
-    var l = M.light(id);
+    var l = M.light(id, pid);
     var lab = { forged: 'Forged', proven: 'Proven', deep: 'Deep in your heart' }[s];
     return T(lab) + (l < .72 ? ' · ' + T('Needs polishing') : '');
   }
@@ -273,7 +295,7 @@
       /* one row per subject: a wall of grey lanterns said nothing, a row says how far each subject has come */
       var by = {}; all.forEach(function (x) { var g = by[x.room] = by[x.room] || { n: 0, lit: 0 }; g.n++; if (x.lit) g.lit++; });
       return '<div class="lamp-rows">' + C.order.filter(function (r) { return by[r]; }).map(function (r) { var g = by[r], R = C.rooms[r]; return '<div class="lamp-row h-' + R.hue + '"><span class="lamp' + (g.lit ? ' lit' : '') + '">' + A.art('lantern', 28) + '</span><span class="grow"><b>' + esc(L(R.name)) + '</b><i class="lamp-bar"><i style="width:' + Math.round(g.lit / g.n * 100) + '%"></i></i></span><span class="num">' + A.num(g.lit) + ' / ' + A.num(g.n) + '</span></div>'; }).join('') + '</div>';
-    })() + '<p>' + esc(T('A lantern lights when you can show everything in a unit.')) + '</p></div>';
+    })() + '<p>' + esc(T('Complete every topic in a unit to light its lantern.')) + '</p></div>';
   }
   A.V.keys = function () {
     if (!A.P()) return { redirect: 'home' };
@@ -290,8 +312,8 @@
       }).join('') + '</div></div>';
     }).join('');
     return {
-      html: '<div class="ph h-gold"><svg class="girih" viewBox="0 0 100 100">' + A.girih(null, .55) + '</svg><h1>' + esc(T('My keys')) + '</h1><p>' + esc(T('A key is bright when you remember. It dims with time. Recall it and it shines again.')) + '</p></div><div class="wrap">' +
-        (any ? '<div class="kstats">' + [[c.forged, T('Forged'), ['Learned and shown', 'تعلّمه وأظهره'], 1], [c.proven, T('Proven'), ['Still right after a break', 'ما زال صحيحًا بعد مدة'], 2], [c.deep, T('Deep'), ['Kept for months', 'ثابت منذ شهور'], 3]].map(function (x) { return '<div class="kst"><i class="kst-lv l' + x[3] + '" aria-hidden="true"><em></em><em></em><em></em></i><b>' + A.num(x[0]) + '</b><span>' + esc(x[1]) + '</span><small>' + esc(L(x[2])) + '</small></div>'; }).join('') + '</div>' + lanternsHtml() + groups : '<div class="empty">' + A.art('key', 110, 'float') + '<p>' + esc(T('Your first key is waiting behind today’s first door.')) + '</p><a class="btn pri" href="#/home">' + esc(T('Go to today')) + '</a></div>') + '</div>' + NAVBAR('keys')
+      html: '<div class="ph h-gold"><svg class="girih" viewBox="0 0 100 100">' + A.girih(null, .55) + '</svg><h1>' + esc(T('My keys')) + '</h1><p>' + esc(T('Mastered skills stay bright while fresh and dim when it is time to review.')) + '</p></div><div class="wrap">' +
+        (A.stage() >= 1 ? A.practiceWeek(A.P().id) : '') + (any ? '<div class="kstats">' + [[c.forged, T('Forged'), ['Learned and shown', 'تعلّمه وأظهره'], 1], [c.proven, T('Proven'), ['Still right after a break', 'ما زال صحيحًا بعد مدة'], 2], [c.deep, T('Deep'), ['Kept for months', 'ثابت منذ شهور'], 3]].map(function (x) { return '<div class="kst"><i class="kst-lv l' + x[3] + '" aria-hidden="true"><em></em><em></em><em></em></i><b>' + A.num(x[0]) + '</b><span>' + esc(x[1]) + '</span><small>' + esc(L(x[2])) + '</small></div>'; }).join('') + '</div>' + '<div class="key-columns">' + lanternsHtml() + '<div>' + groups + '</div></div>' : '<div class="empty">' + A.art('key', 110, 'float') + '<p>' + esc(T('Finish today’s first lesson to earn your first key.')) + '</p><a class="btn pri" href="#/home">' + esc(T('Go to today')) + '</a></div>') + '</div>' + NAVBAR('keys')
     };
   };
   A.acts['key-open'] = function (t) { var sk = C.skill(t.dataset.id); if (Plan.over()) { A.go('rest'); return; } Fx.door(C.rooms[sk.room].hue, 'lesson/' + sk.id); };
@@ -311,7 +333,7 @@
     /* from 12, a clear result and on with the work */
     if (A.stage() >= 3) {
       var nxI = Plan.nextStop(), nxS = nxI != null && nxI >= 0 && Plan.today().stops[nxI], nxT = nxS && !nxS.done ? L(A.stopInfo(nxS).title) : '';
-      host.innerHTML = '<div class="tres ' + (passed ? 'ok' : 'no') + '"><div class="tres-top"><span class="tres-art">' + A.art('key', 60) + '</span>' + (res.solo ? '<span class="tres-sc"><b>' + A.num(res.soloOk) + '<i>/' + A.num(res.solo) + '</i></b><small>' + esc(L(['right on your own', 'صحيحة وحدك'])) + '</small></span>' : '') + '</div><small class="tres-k">' + esc(L(passed ? ['Mastered', 'أُتقن'] : ['Not yet', 'ليس بعد'])) + '</small><h2>' + esc(L(sk.title)) + '</h2><p>' + esc(L(passed ? ['It will come back for review just as you begin to forget it.', 'سيعود للمراجعة حين تبدأ بنسيانه.'] : ['This returns soon, with what it builds on.', 'سيعود قريبًا مع ما يبنى عليه.'])) + '</p>' + (function () { var ui = Flow.usedIn ? Flow.usedIn(sk.id) : []; return passed && ui.length ? '<p style="font-size:14px">' + esc(L(['You will use this in: ', 'ستستعمله في: '])) + ui.slice(0, 3).map(function (k) { return esc(L(k.title)) + ' (' + esc(L(C.rooms[k.room].name)) + ')'; }).join(', ') + '</p>' : ''; })() + '<button class="btn pri wide" id="fgo">' + esc(T('Continue')) + A.icon('next', 18) + '</button>' + (nxT ? '<p class="tres-next">' + esc(L(['Next: ', 'التالي: '])) + esc(nxT) + '</p>' : '') + '</div>';
+      host.innerHTML = '<div class="tres ' + (passed ? 'ok' : 'no') + '"><div class="tres-top"><span class="tres-art">' + A.art('key', 60) + '</span>' + (res.solo ? '<span class="tres-sc"><b>' + A.num(res.soloOk) + '<i>/' + A.num(res.solo) + '</i></b><small>' + esc(L(['right on your own', 'صحيحة وحدك'])) + '</small></span>' : '') + '</div><small class="tres-k">' + esc(L(passed ? ['Lesson complete', 'اكتمل الدرس'] : ['Not yet', 'ليس بعد'])) + '</small><h2>' + esc(L(sk.title)) + '</h2><p>' + esc(L(passed ? ['It will come back for review just as you begin to forget it.', 'سيعود للمراجعة حين تبدأ بنسيانه.'] : ['This returns soon, with what it builds on.', 'سيعود قريبًا مع ما يبنى عليه.'])) + '</p>' + (function () { var ui = Flow.usedIn ? Flow.usedIn(sk.id) : []; return passed && ui.length ? '<p style="font-size:14px">' + esc(L(['You will use this in: ', 'ستستعمله في: '])) + ui.slice(0, 3).map(function (k) { return esc(L(k.title)) + ' (' + esc(L(C.rooms[k.room].name)) + ')'; }).join(', ') + '</p>' : ''; })() + '<button class="btn pri wide" id="fgo">' + esc(T('Continue')) + A.icon('next', 18) + '</button>' + (nxT ? '<p class="tres-next">' + esc(L(['Next: ', 'التالي: '])) + esc(nxT) + '</p>' : '') + '</div>';
       $('#fgo', host).onclick = after; return;
     }
     host.innerHTML = '<div class="forge h-' + hue + '"><div class="forge-rays" style="' + (passed ? '' : 'display:none') + '"></div></div>';
@@ -340,20 +362,25 @@
   function runSkill(el, sk, stopI) {
     var res = A.resumeOf(); if (res && res.skill !== sk.id) res = null;
     var seed = res ? res.seed : A.seed(), rng = A.rng(seed), r = C.rooms[sk.room];
-    var steps = Player.compose(sk, rng);
+    // An in-flight v1 lesson has one question here. Do not move its bookmark
+    // into the two new application questions or change its original review draw.
+    var legacy = res && !res.applied && ['k10.recur','w2.dir','l8.time'].indexOf(sk.id) >= 0;
+    var source = legacy ? Object.assign({}, sk, { solo: sk.solo.slice(0,1),
+      review: function (r) { return r.pick(sk.solo.slice(0,1)); } }) : sk;
+    var steps = Player.compose(source, rng, res);
     /* depth for a child moving fast: harder questions at the end, with no help, one of them from the next lesson. They never stop
        a key being forged; they show how far the idea really reaches */
     var fastNow = res ? !!res.fast : (A.stage() >= 1 && Flow.pace().fast !== 'steady');
     if (fastNow && sk.review && !sk.hifz) {
       var extra = [], u0 = C.units[sk.unit], nextSk = u0 ? u0.skills[u0.skills.indexOf(sk) + 1] : null;
-      for (var si = 0; si < 2; si++) { var q0 = sk.review(rng); q0 = Array.isArray(q0) ? q0[0] : q0; if (q0 && q0.k !== 'say' && q0.k !== 'mission') extra.push(Object.assign({}, q0, { ph: 'stretch', hint: null, noHelp: true })); }
+      for (var si = 0; si < 2; si++) { var q0 = source.review(rng); q0 = Array.isArray(q0) ? q0[0] : q0; if (q0 && q0.k !== 'say' && q0.k !== 'mission') extra.push(Object.assign({}, q0, { ph: 'stretch', hint: null, noHelp: true })); }
       if (nextSk && nextSk.review) { var q1 = nextSk.review(rng); q1 = Array.isArray(q1) ? q1[0] : q1; if (q1 && q1.k !== 'say' && q1.k !== 'mission') extra.push(Object.assign({}, q1, { ph: 'stretch', hint: null, noHelp: true, skill: nextSk.id })); }
       var mk = steps.findIndex ? steps.findIndex(function (x) { return x.ph === 'make' || x.ph === 'watch' && steps.indexOf(x) > 0; }) : -1;
       if (extra.length) { if (mk < 0) steps = steps.concat(extra); else steps = steps.slice(0, mk).concat(extra, steps.slice(mk)); }
     }
     Player.start(el, {
       steps: steps, skill: sk.id, hue: r.hue, rng: rng, mode: 'lesson', quiet: !!sk.quiet,
-      track: { skill: sk.id, seed: seed, stop: stopI, fast: fastNow }, at: res,
+      track: { skill: sk.id, recall: steps[0] && steps[0].ph === 'recall' ? steps[0].skill : null, applied: !legacy, seed: seed, stop: stopI, fast: fastNow }, at: res,
       onExit: function () { A.toast(T('Your place is saved')); A.go(stopI != null ? 'home' : 'room/' + sk.room); },
       onDone: function (res2, host) {
         forgeScreen(host, sk, res2, r.hue, function () {

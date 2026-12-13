@@ -42,7 +42,14 @@
   function changed() {
     var v = document.body && document.body.dataset.view;
     if (!v || KEEP[v] || !A.rerender) return;
-    clearTimeout(changed.t); changed.t = setTimeout(function () { A.rerender(); }, 60);
+    var page = document.querySelector('#app > .view');
+    clearTimeout(changed.t);
+    changed.t = setTimeout(function () {
+      /* Rotation and the soft keyboard must not replace an editor or its opener. */
+      if (!page || !page.isConnected || document.querySelector('.sheet[aria-modal]') ||
+          page.querySelector('input, textarea, [contenteditable=true]')) return;
+      A.rerender();
+    }, 60);
   }
 
   /* ---------- the Android app tells the true size of the screen in dp, and where a hinge is ---------- */

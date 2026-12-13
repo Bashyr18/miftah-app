@@ -16,8 +16,6 @@ html.is-desk body.has-rail #rail::before{content:'';position:absolute;inset:0 0 
   background:radial-gradient(120px 80px at 24% 0%,var(--gold-soft),transparent 70%)}
 html.is-desk body.has-rail #app{margin-inline-start:var(--rail);min-height:100vh}
 html.is-desk body.has-rail .view .nav,html.is-desk body.has-rail .view .nav::before{display:none!important}
-html.is-desk body.has-rail .toast{left:calc(50% + var(--rail) / 2)}
-html[dir=rtl].is-desk body.has-rail .toast{left:calc(50% - var(--rail) / 2)}
 /* the bottom bar is gone, so nothing needs room under it */
 html.is-desk body.has-rail .view{padding-bottom:28px}
 
@@ -79,7 +77,6 @@ body.rail-mini #rail .rl-dot{position:absolute;top:8px;inset-inline-end:8px}
   html.is-desk body.has-rail .view .nav{display:grid!important}
   html.is-desk body.has-rail .view .nav::before{display:block!important}
   html.is-desk body.has-rail .topbtns .dn,html.is-desk body.has-rail .th .dn,html.is-desk body.has-rail .abar .dn{display:inline-flex}
-  html.is-desk body.has-rail .toast{left:50%}
   html.is-desk body.has-rail .view{padding-bottom:calc(92px + var(--sab))}
 }
 
@@ -88,7 +85,7 @@ body.rail-mini #rail .rl-dot{position:absolute;top:8px;inset-inline-end:8px}
   html.is-desk .sheet{left:50%;right:auto;bottom:auto;top:50%;width:min(560px,calc(100vw - 48px));max-height:min(80vh,760px);margin:0;border-radius:24px;border:1px solid var(--line2);padding:22px 24px 24px;
     transform:translate(-50%,-47%) scale(.97);opacity:0;pointer-events:none;transition:transform .26s var(--out),opacity .2s;box-shadow:0 40px 90px -30px rgba(0,0,0,.65)}
   html.is-desk .sheet.on{transform:translate(-50%,-50%);opacity:1;pointer-events:auto}
-  html.is-desk body.has-rail .sheet{left:calc(50% + var(--rail) / 2)}
+  html.is-desk body.has-rail .sheet{left:calc(50% + var(--rail) / 2);width:min(560px,calc(100% - var(--rail) - 32px))}
   html[dir=rtl].is-desk body.has-rail .sheet{left:calc(50% - var(--rail) / 2)}
   html.is-desk .sheetbg{-webkit-backdrop-filter:blur(3px);backdrop-filter:blur(3px)}
   html.is-desk .sheet h2{font-size:19px}
@@ -289,8 +286,6 @@ html.is-desk body.has-rail .topbtns .dn,html.is-desk body.has-rail .th .dn,html.
   /* keys & record: balanced 2-column mastery overview on desktop */
   html.is-desk body[data-view=keys] .wrap{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.25fr);gap:20px;align-items:start}
   html.is-desk body[data-view=keys] .wrap > :is(.kstats,.empty,.sec-h,.cert-card){grid-column:1/-1}
-  html.is-desk body[data-view=keys] .wrap > .unit{grid-column:2}
-  html.is-desk body[data-view=keys] .wrap > :has(.lamp-rows){grid-column:1;grid-row:2 / span 24;position:sticky;top:20px}
   /* a teenager's day: the plan on the left, the week beside it */
   html.is-desk body.has-rail .tw.dk2{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(300px,1fr);column-gap:28px;align-items:start}
   html.is-desk body.has-rail .tw.dk2>.tnext{grid-column:1/-1}

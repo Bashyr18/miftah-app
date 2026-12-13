@@ -51,7 +51,7 @@
   var mini = false; try { mini = localStorage.getItem('miftah.rail') === 'mini'; } catch (e) { }
   function avatar(p, size) { return '<span class="rl-av h-' + esc(p.hue || 'gold') + '" style="width:' + size + 'px;height:' + size + 'px;font-size:' + Math.round(size * .42) + 'px">' + esc((p.name || '?').charAt(0).toUpperCase()) + '</span>'; }
   function todayOf(p) {
-    try { var was = A.S.cur; A.S.cur = p.id; var pl = window.Plan.today(); A.S.cur = was; return { n: pl.stops.filter(function (s) { return s.done; }).length, t: pl.stops.length }; } catch (e) { return { n: 0, t: 0 }; }
+    try { var pl = window.Plan.today(p.id); return { n: pl.stops.filter(function (s) { return s.done; }).length, t: pl.stops.length }; } catch (e) { return { n: 0, t: 0 }; }
   }
   function ring(n, t, size) {
     var r = (size - 6) / 2, c = 2 * Math.PI * r, f = t ? n / t : 0;
@@ -95,7 +95,18 @@
     if (!rail.parentNode) document.body.insertBefore(rail, document.body.firstChild);
     document.body.classList.toggle('has-rail', show);
     document.body.classList.toggle('rail-mini', show && mini);
-    if (show) drawRail();
+    if (show) {
+      var focused = rail.contains(document.activeElement) ? document.activeElement : null;
+      drawRail();
+      $$('.rl-i.on', rail).forEach(function (a) { a.setAttribute('aria-current', 'page'); });
+      if (focused) {
+        var match = $$('button, a', rail).find(function (el) {
+          return el.className === focused.className && el.getAttribute('href') === focused.getAttribute('href') &&
+            el.dataset.desk === focused.dataset.desk && el.dataset.id === focused.dataset.id;
+        });
+        if (match) match.focus({ preventScroll: true });
+      }
+    }
   }
   rail.addEventListener('click', function (e) {
     var b = e.target.closest('[data-desk]'); if (!b) return;
@@ -287,6 +298,8 @@
   document.addEventListener('keydown', function (e) {
     var k = e.key, ctrl = e.ctrlKey || e.metaKey;
     if (pal && pal.parentNode) return;   /* the command bar has its own keys */
+    /* The top sheet owns Escape, Tab and the form's shortcuts, even while entering. */
+    if ($('.sheet[aria-modal]')) return;
     if (ctrl && (k === 'k' || k === 'K')) { e.preventDefault(); if (Desk.focusOn) { Desk.askUnlock(); return; } Desk.palette(); return; }
     if (k === 'F11') { e.preventDefault(); if (Desk.focusOn) { Desk.askUnlock(); return; } B.deskSet('full', !document.documentElement.classList.contains('dk-full')); return; }
     if (k === 'F5' || (ctrl && (k === 'r' || k === 'R'))) { if (Desk.focusOn) { e.preventDefault(); return; } }
@@ -300,7 +313,6 @@
     if (ctrl && (k === 'q' || k === 'Q')) { e.preventDefault(); if (Desk.focusOn) { Desk.askUnlock(); return; } B.quit(); return; }
     if (ctrl && /^[1-9]$/.test(k) && !Desk.focusOn) { var kid = (A.S.profiles || [])[+k - 1]; if (kid && !/^(lesson|stop|exam|paper)$/.test(document.body.dataset.view)) { e.preventDefault(); A.S.cur = kid.id; A.saveNow(); A.go('home'); A.rerender(); } return; }
     if (k === 'Escape') {
-      if (A.closeSheet && A.closeSheet()) { e.preventDefault(); return; }
       if (Desk.focusOn && /^(home|who)$/.test(document.body.dataset.view)) { e.preventDefault(); Desk.askUnlock(); return; }
       if (document.documentElement.classList.contains('dk-full') && !Desk.focusOn) { B.deskSet('full', false); return; }
       if (document.body.dataset.view !== 'home') { e.preventDefault(); var r = window.__native.onBack && window.__native.onBack(); return; }
@@ -689,5 +701,5 @@
   if (A.Sync) A.Sync.open = function () { A.closeSheet && A.closeSheet(); A.go('desk/link'); };
   /* ================= start ================= */
   document.addEventListener('DOMContentLoaded', function () { setTimeout(function () { Desk.refresh(); after(); }, 0); });
-  addEventListener('resize', function () { clearTimeout(placeRail._t); placeRail._t = setTimeout(function () { placeRail(); wide(); }, 120); });
+  addEventListener('resize', function () { clearTimeout(placeRail._t); placeRail._t = setTimeout(wide, 120); });
 })();

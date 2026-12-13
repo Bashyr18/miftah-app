@@ -16,33 +16,57 @@
 
   var run = null;
   /* expand a skill into its ordered steps */
-  Player.compose = function (sk, rng) {
+  Player.compose = function (sk, rng, resume) {
     var steps = [];
-    function add(ph, list) {
+    function add(ph, list, source) {
       if (!list) return;
       var arr = typeof list === 'function' ? list(rng) : list;
-      (Array.isArray(arr) ? arr : [arr]).forEach(function (s) { if (s) steps.push(Object.assign({}, s, { ph: ph })); });
+      (Array.isArray(arr) ? arr : [arr]).forEach(function (s) { if (s) steps.push(Object.assign({}, s, { ph: ph }, source ? { skill: source } : {})); });
     }
     /* retrieval first: one quick recall from what this builds on */
     var pre = (sk.needs || []).map(C.skill).filter(function (x) { return x && x.review && M.met(x.id); });
-    if (pre.length && !sk.noRecall) add('recall', pre[pre.length - 1].review(rng));
+    var concept = Workshop.foundation(sk);
+    if (resume && resume.recall !== undefined) {
+      var saved = C.skill(resume.recall);
+      pre = saved && saved.review ? [saved] : [];
+    } else if (!resume && concept) {
+      pre = concept.review && M.met(concept.id) ? [concept] : [];
+    }
+    if (pre.length && !sk.noRecall) add('recall', pre[pre.length - 1].review(rng), pre[pre.length - 1].id);
     /* a parent's own videos for this lesson come in where they chose */
     if (window.Media) add('watch', Media.steps(sk, 'before'));
     add('meet', sk.meet); add('name', sk.name); add('try', sk.guided);
     /* then the body: young children always, older ones in about half their lessons */
     var bd = window.Flow && !sk.quiet ? Flow.bodyFor(sk) : null;
     if (bd && (A.stage() <= 1 || sk.id.length % 2 === 0)) add('do', { k: 'body', p: ['Now with your body', 'والآن بجسمك'], art: bd.art, t: bd.t, adult: bd.adult, silent: false, speak: bd.t });
+    // A constant instruction can hide changing question text, artwork or
+    // correct choices. Distractors and shuffled order are not new questions.
+    // Keep the original draw sequence on old saves.
+    var previous = resume && !resume.applied;
+    function signature(x, review) {
+      var a = Array.isArray(x) ? x[0] : x;
+      if (!a) return '';
+      var key = [a.p, a.eq, a.a];
+      if (!review) key.push(a.html);
+      if (!previous && a.k === 'choice') {
+        var choices = (a.o || []).filter(function (item) { return item && item.ok; }).map(function (item) {
+          return JSON.stringify([item.t, item.art, item.html]);
+        }).sort();
+        key.push(a.q, a.qArt, a.qHtml, choices);
+      }
+      return JSON.stringify(key);
+    }
     var n = sk.soloN || 3;
     if (sk.solo) {
       if (typeof sk.solo === 'function') {
-        var seenQ = {}, sig = function (x) { var a0 = Array.isArray(x) ? x[0] : x; return a0 ? JSON.stringify([a0.p, a0.eq, a0.a, a0.html]) : ''; };
-        for (var i = 0; i < n; i++) { var got = null; for (var tr = 0; tr < 8; tr++) { var q0 = sk.solo(rng, i), g0 = sig(q0); if (!seenQ[g0]) { seenQ[g0] = 1; got = q0; break; } } if (got) add('solo', got); }
+        var seenQ = {};
+        for (var i = 0; i < n; i++) { var got = null; for (var tr = 0; tr < 8; tr++) { var q0 = sk.solo(rng, i), g0 = signature(q0); if (!seenQ[g0]) { seenQ[g0] = 1; got = q0; break; } } if (got) add('solo', got); }
       }
       else add('solo', sk.solo);
     }
     /* from eight, one lucky guess is not mastery: draw on the lesson's review for at least three different questions */
     if (A.stage() >= 2 && sk.review) {
-      var sigOf = function (x) { return JSON.stringify([x.p, x.eq, x.a]); }, soloSeen = {}, soloN = 0;
+      var sigOf = function (x) { return signature(x, true); }, soloSeen = {}, soloN = 0;
       steps.forEach(function (x) { if (x.ph === 'solo') { soloSeen[sigOf(x)] = 1; soloN++; } });
       for (var more = 0; more < 10 && soloN < 3; more++) { var q1 = sk.review(rng), q2 = Array.isArray(q1) ? q1[0] : q1; if (q2 && q2.k !== 'say' && !soloSeen[sigOf(q2)]) { soloSeen[sigOf(q2)] = 1; soloN++; steps.push(Object.assign({}, q2, { ph: 'solo' })); } }
     }
@@ -50,7 +74,7 @@
        questions and hints, one solved in front of the child before they try, and one answer to check (spotting a mistake
        is understanding, not recall). Not in the Qurʾān or Living Islam. */
     if (!sk.teach && DEEP[sk.room] && sk.review && A.stage() >= 1) {
-      var wk = worked(sk, rng); if (wk) { var at = steps.findIndex(function (x) { return x.ph === 'try' || x.ph === 'do' || x.ph === 'solo'; }); if (at < 0) steps.push(wk); else steps.splice(at, 0, wk); }
+      var wk = worked(sk, rng, steps); if (wk) { var at = steps.findIndex(function (x) { return x.ph === 'try' || x.ph === 'do' || x.ph === 'solo'; }); if (at < 0) steps.push(wk); else steps.splice(at, 0, wk); }
       var jd = judge(sk, rng); if (jd) steps.push(Object.assign(jd, { ph: 'solo' }));
     }
     add('make', sk.make);
@@ -67,8 +91,16 @@
     return [q.q ? L(q.q) : '', L(q.p)].filter(Boolean).join(' · ');
   }
   /* "I do": the question answered, with the reason, before the child tries */
-  function worked(sk, rng) {
+  function worked(sk, rng, steps) {
     var q = one(sk, rng); if (!q || q.html || q.qHtml || q.qArt) return null; var ok = rightOf(q); if (!ok) return null;
+    // A generated example can be the exact upcoming test. Keep its slot
+    // and RNG use stable for saved lessons, but ask for reasoning instead.
+    if (steps.some(function (s) { return s.ph === 'solo' && s.k === q.k && askOf(s) === askOf(q); })) {
+      var topic = Workshop.find(sk.id);
+      return { k:'say', ph:'try', lab:['Think aloud','فكّر بصوت مسموع'],
+        p: topic ? topic.next : A.stage() < 2 ? ['Show a grown-up how you would do it.','أرِ الكبير كيف تفعل ذلك.'] : ['Explain the idea without looking back. Give an example of your own, then say how you could check it.', 'اشرح الفكرة دون أن تنظر إلى الدرس. أعط مثالًا من عندك واذكر كيف تتحقّق منه.'],
+        rehearsal: true };
+    }
     var why = q.hint ? L(q.hint) : '';
     return { k: 'say', ph: 'try', lab: ['Watch it done', 'شاهد الحل'], p: ['Watch: here is one done for you.', 'شاهد: هذا واحد محلول لك.'],
       html: '<div class="wk">' + (q.k === 'pad' && /[0-9]/.test(q.eq || '') ? '<p class="wk-a">' + A.icon('check', 20) + '<b>' + esc(A.num(askOf(q, q.a))) + '</b></p>' : '<p class="wk-q">' + esc(A.num(askOf(q))) + '</p><p class="wk-a">' + A.icon('check', 20) + '<b>' + esc(A.num(L(ok.t))) + '</b></p>') + (why ? '<p class="wk-w">' + esc(why) + '</p>' : '') + '</div>' };
@@ -129,15 +161,23 @@
   A.acts['gu-show'] = function (t) { A.toast(t.dataset.w); };
   A.acts['pl-say'] = function () { if (run && run.step) sayStep(run.step); };
   A.acts['pl-exit'] = function () { if (!run) return; Voice.stop(); var o = run.o; Player.stop(); if (o.onExit) o.onExit(); };
-  A.acts['pl-help'] = function () { if (run) hint(); };
+  A.acts['pl-help'] = function () { if (run && !run.o.exam && !run.step.noHelp) hint(); };
   A.acts['pl-next'] = function () { if (run) advance(); };
 
   function sayStep(s) {
+    var reading = run && run.ctx && run.ctx.reading;
+    if (reading) { Voice.say(reading(), { lang: s.lang }); return; }
     var txt = s.speak ? L(s.speak) : L(s.p);
     if (s.speakAr) { Voice.say(s.speakAr, { lang: 'ar', key: s.vk }); return; }
     if (txt) Voice.say(txt, { lang: A.ar() ? 'ar' : (s.lang || 'en'), key: s.vk });
   }
 
+  // The same help contract applies to a spoken hint and to reopening the teaching.
+  Player.assist = function (r) {
+    if (!r || r !== run || r.o.exam || r.step.noHelp || r.answered) return;
+    r.hinted = true;
+    savePlace(r);
+  };
   function savePlace(r) {
     if (!r.o.track) return;
     var i = r.i + (r.answered ? 1 : 0);
@@ -167,6 +207,9 @@
       context = question;
     } else if (!context && example && r.step.k === 'say') {
       context = document.createElement('div'); context.className = 'pl-worked-lead';
+      // Authored HTML can wrap the example in .sc-html. insertBefore
+      // requires an immediate child of this exact container.
+      while (example.parentNode !== inner) example = example.parentNode;
       inner.insertBefore(context, example);
     } else if (!context) {
       return;
@@ -193,6 +236,8 @@
     var pos = same.indexOf(s);
     $('.pl-bar', r.host).innerHTML = r.st >= 3 ? '<div class="pbar" role="progressbar" aria-valuenow="' + r.i + '" aria-valuemax="' + r.o.steps.length + '"><i style="width:' + Math.round(r.i / r.o.steps.length * 100) + '%"></i></div>' : keyBar(r.phases, ph, (pos) / Math.max(1, same.length), r.o.hue);
     var phEl = $('.pl-ph', r.host);
+    var progress = $('.pbar', r.host);
+    if (progress) progress.setAttribute('aria-label', L(['Lesson progress', 'تقدّم الدرس']));
     phEl.innerHTML = '<span>' + esc(L(r.o.label || s.lab || (r.st >= 3 && PH3[ph]) || PH[ph] || ['', ''])) + '</span>' + (r.st >= 3 && (r.o.mode === 'review' || ph === 'solo' || (ph === 'meet' && same.length > 1)) ? '<em>' + A.num(pos + 1) + ' / ' + A.num(same.length) + '</em>' : '');
     var body = $('.pl-body', r.host), foot = $('.pl-foot', r.host);
     body.innerHTML = '';
@@ -211,7 +256,7 @@
       ok: function (x, opts) { onOk(x, opts); }, bad: function (e, el, why) { onBad(e, el, why); },
       done: function () { showNext(); }, say: function (t, o) { return Voice.say(L(t), o || {}); },
       next: function () { advance(); }, setCleanup: function (f) { r.cleanup = f; }, showNext: showNext,
-      foot: foot, skillId: r.o.skill || s.skill, logErr: function (e) { var rr = run; if (rr && (rr.o.skill || s.skill)) M.log(rr.o.skill || s.skill, { k: 'exposure', ok: false, a: true, e: e }); }
+      foot: foot, skillId: s.skill || r.o.skill, logErr: function (e) { var rr = run; if (rr && (s.skill || rr.o.skill)) M.log(s.skill || rr.o.skill, { k: 'exposure', ok: false, a: true, e: e }); }
     };
     r.ctx = ctx;
     var fn = I[s.k];
@@ -224,14 +269,14 @@
     if (s.gu) { var gub = document.createElement('button'); gub.className = 'gu'; gub.dataset.a = 'gu-show'; gub.dataset.w = s.gu; gub.textContent = L(['Grown-up: tap to see the word to say', 'للكبير: انقر لترى الكلمة']); /* under the answers, inside the step: placed in the lesson body it stood beside them as a tall empty panel */ box.appendChild(gub); }
     var spb = $('.pl-sp', r.host); if (spb) { var spT = s.speakAr || (s.speak ? L(s.speak) : L(s.p)); spb.style.visibility = Voice.can(spT, { key: s.vk }) ? 'visible' : 'hidden'; }
     if (window.Aids) Aids.after(r, foot);
-    if (s.hint && !s.noHelp && r.st < 2) { var h = document.createElement('button'); h.className = 'pl-help'; h.dataset.a = 'pl-help'; h.innerHTML = A.icon('help', 22) + '<span>' + esc(T('Help me')) + '</span>'; foot.appendChild(h); }
+    Workshop.offer(r, inner);
+    if (!r.o.exam && s.hint && !s.noHelp && r.st < 2) { var h = document.createElement('button'); h.className = 'pl-help'; h.dataset.a = 'pl-help'; h.innerHTML = A.icon('help', 22) + '<span>' + esc(T('Help me')) + '</span>'; foot.appendChild(h); }
     if (!s.silent && (r.st <= 1 || s.autoSay)) setTimeout(function () { if (run === r && r.step === s) sayStep(s); }, 240);
   }
 
   function hint() {
     var r = run, s = r.step; if (!s) return;
-    r.hinted = true;
-    savePlace(r);
+    Player.assist(r);
     if (r.st >= 2 && window.Aids && Aids.generic(s.hint)) { var wh = Aids.why(r); if (wh) { $('.pl-msg', r.host).innerHTML = wh; return; } }
     var box = $('.pl-hint', r.host);
     if (!box) { box = document.createElement('div'); box.className = 'pl-hint'; $('.pl-msg', r.host).appendChild(box); }
@@ -241,7 +286,7 @@
   }
 
   function log(ok, e) {
-    var r = run, s = r.step, sk = r.o.skill || s.skill;
+    var r = run, s = r.step, sk = s.skill || r.o.skill;
     if (!sk) return;
     var kind = s.ev || KIND[s.k] || 'recognition';
     var now = Date.now(), ms = now - r.last; r.last = now;

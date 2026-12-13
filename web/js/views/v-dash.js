@@ -172,26 +172,32 @@
       esc(breakLabel(range.start) + ' – ' + breakLabel(range.end)) + '</small>' : '';
     var day = '<div class="fday"><div class="fday-h"><b class="dates">' + Voice.dateLine() + '</b></div>' +
       '<div class="fday-r">' + (paused ? '' : '<button class="chip2' + (allOff ? ' on' : '') + '" data-a="fam-off">' + esc(L(['Day off', 'يوم راحة'])) + '</button>') + breakButton + breakDates + '</div>' +
-      (ready.length && !allOff ? '<div class="fday-r"><small>' + esc(L(['Have ready', 'جهّز'])) + '</small>' +
+      (ready.length && !allOff ? '<div class="fday-r"><small>' + esc(L(['Needed today', 'مطلوب اليوم'])) + '</small>' +
         ready.slice(0, 5).map(function (m) { return '<span>' + esc(m) + '</span>'; }).join('') + '</div>' : '') + '</div>';
     var g = A.grown(), teach = g && g.role === 'teacher';
     /* the grown-up's own card: who they are, and the two things a grown-up looks for first, Settings and Updates */
     var updNew = window.Upd && (Upd.state === 'ready' || Upd.state === 'allow');
-    var me = '<section class="gp"><a class="gp-me" href="#/parent/me">' + A.grownAvatar(46) + '<span class="grow"><small>' + esc(g ? L(A.ROLES[g.role] || A.ROLES.parent) + (g.org ? ' · ' + g.org : '') : L(['Your profile', 'ملفّك'])) + '</small><b>' + esc(g ? g.name : L(['Who teaches here?', 'من يعلّم هنا؟'])) + '</b></span>' + A.icon('next', 18) + '</a>' +
+    var me = '<section class="gp"><a class="gp-me" href="#/parent/me">' + A.grownAvatar(46) + '<span class="grow"><small>' + esc(g ? L(A.ROLES[g.role] || A.ROLES.parent) + (g.org ? ' · ' + g.org : '') : L(['Your profile', 'ملفّك'])) + '</small><b>' + esc(g ? g.name : L(['Set up teacher profile', 'أعدّ ملف المعلّم'])) + '</b></span>' + A.icon('next', 18) + '</a>' +
       '<div class="gp-acts"><a class="gp-b" href="#/parent/settings">' + A.icon('gear', 22) + '<span>' + esc(L(['Settings', 'الإعدادات'])) + '</span></a>' +
       '<a class="gp-b' + (updNew ? ' new' : '') + '" href="#/parent/updates">' + UPD + '<span>' + esc(L(['Updates', 'التحديثات'])) + '</span>' + (updNew ? '<i class="gp-dot"></i>' : '') + '</a></div></section>';
-    var tools = '<div class="tl-groups"><section class="tl-grp"><h2 class="tl-h">' + esc(L(['Teach with your own', 'علّم بما عندك'])) + '</h2><div class="tl-grid">' + tile('books', 'book', ['Courses', 'المقررات']) + tile('media', 'video', ['Media', 'الوسائط']) + tile('voices', 'mic', ['My voice', 'صوتي']) + tile('about', 'help', ['Guide', 'الدليل']) + '</div></section>' +
+    var tools = '<div class="tl-groups"><section class="tl-grp"><h2 class="tl-h">' + esc(L(['Teaching tools', 'أدوات التدريس'])) + '</h2><div class="tl-grid">' + tile('books', 'book', ['Courses', 'المقررات']) + tile('media', 'video', ['Media', 'الوسائط']) + tile('voices', 'mic', ['My voice', 'صوتي']) + tile('about', 'help', ['Guide', 'الدليل']) + '</div></section>' +
       '<section class="tl-grp"><h2 class="tl-h">' + esc(L(['Share', 'شارك'])) + '</h2><div class="tl-grid">' + btile('s-sync', SYNC, ['Devices', 'الأجهزة']) + btile('grp-open', A.icon('talk', 24), ['Group', 'المجموعة']) + '</div></section></div>';
-    return { html: appbar(L(teach ? ['Class', 'الصف'] : ['Family', 'الأسرة']), '', 'home', A.dn()) + '<div class="dwrap"><div class="upd-band-slot">' + (window.Upd ? Upd.band() : '') + '</div>' + me + nudge + day + (kids.length ? '<a class="bkp" href="#/parent/week">' + A.icon('note', 16) + '<span class="grow">' + esc(L(['This week’s teaching', 'التدريس هذا الأسبوع'])) + '</span>' + A.icon('next', 16) + '</a>' : '') + '<div class="fgrid">' + cards + '<a class="fc fc-add" href="#/parent/add">' + PLUS + '<span>' + esc(L(teach ? ['Add a learner', 'أضف متعلّمًا'] : ['Add a child', 'أضف طفلًا'])) + '</span></a></div>' + tools + '</div>' };
+    return { html: appbar(L(teach ? ['Class', 'الصف'] : ['Family', 'الأسرة']), '', 'home', A.dn()) + '<div class="dwrap family-desk"><div class="upd-band-slot">' + (window.Upd ? Upd.band() : '') + '</div>' + '<div class="family-head">' + me + day + '<div class="family-actions">' + nudge + (kids.length ? '<a class="bkp" href="#/parent/week">' + A.icon('note', 16) + '<span class="grow">' + esc(L(['This week’s teaching', 'التدريس هذا الأسبوع'])) + '</span>' + A.icon('next', 16) + '</a>' : '') + '</div></div><div class="fgrid">' + cards + '<a class="fc fc-add" href="#/parent/add">' + PLUS + '<span>' + esc(L(teach ? ['Add a learner', 'أضف متعلّمًا'] : ['Add a child', 'أضف طفلًا'])) + '</span></a></div>' + tools + '</div>' };
   }
   /* ---------- one child ---------- */
   function subjectRows(p) {
     var pid = p.id, st = A.stage(p), last = {}; A.D(pid).led.forEach(function (e) { var s = C.skill(e.s); if (s) last[s.room] = e.t; });
     return C.order.filter(function (r) { return r !== 'quran' && C.rooms[r].units.some(function (u) { return u.band <= st; }) && !(p.off || {})[r]; }).map(function (r) {
-      var R = C.rooms[r], nx = C.next(r, pid), unit = nx && R.units.filter(function (u) { return u.skills.indexOf(nx) >= 0; })[0], y = unit ? unit.y : Flow.yearOf(p), all = 0, met = 0;
-      R.units.forEach(function (u) { if (u.y === y && u.band <= st) u.skills.forEach(function (s) { all++; if (M.met(s.id, pid)) met++; }); });
+      var R = C.rooms[r], mine = R.units.filter(function (u) { return u.band <= st && u.skills.length; });
+      var nx = C.next(r, pid), unit = nx && mine.filter(function (u) { return u.skills.indexOf(nx) >= 0; })[0], y = unit ? unit.y : Flow.yearOf(p), all = 0, met = 0;
+      if (mine.length && !mine.some(function (u) { return u.y === y; })) {
+        var ys = mine.map(function (u) { return u.y; }).sort(function (a, b) { return a - b; });
+        var below = ys.filter(function (v) { return v <= y; });
+        y = below.length ? below[below.length - 1] : ys[0];
+      }
+      mine.forEach(function (u) { if (u.y === y) u.skills.forEach(function (s) { all++; if (M.met(s.id, pid)) met++; }); });
       var idle = last[r] ? Math.floor((A.now().getTime() - last[r]) / DAY) : null;
-      return '<a class="sr h-' + R.hue + '" href="#/parent/' + pid + '/log"><span class="sr-n">' + esc(L(R.name)) + '</span><span class="sr-y">' + esc(L(C.yearName(y))) + '</span><span class="sr-b"><i style="width:' + (all ? Math.round(met / all * 100) : 0) + '%"></i></span><span class="sr-c">' + N(met) + '/' + N(all) + '</span>' + (idle != null && idle >= 7 ? '<span class="sr-w" title="">' + N(idle) + L(['d', 'ي']) + '</span>' : '') + '</a>';
+      return '<a class="sr h-' + R.hue + '" href="#/parent/' + pid + '/log"><span class="sr-n">' + esc(L(R.name)) + '</span><span class="sr-y">' + esc(L(C.yearName(y))) + '</span><span class="sr-b"><i class="' + (met > 0 ? 'has-any' : '') + '" style="width:' + (all ? Math.round(met / all * 100) : 0) + '%"></i></span><span class="sr-c">' + N(met) + '/' + N(all) + '</span>' + (idle != null && idle >= 7 ? '<span class="sr-w" title="">' + N(idle) + L(['d', 'ي']) + '</span>' : '') + '</a>';
     }).join('');
   }
   function activity(p) {
@@ -205,7 +211,8 @@
   A.tDash = function (p, parts) {
     var pid = p.id, s = stats(p), st = A.stage(p), mx = Math.max.apply(null, s.bars.concat([60000])), d = A.D(pid), pct = s.total ? Math.round(s.done / s.total * 100) : 0;
     var bars = '<span class="mb">' + s.bars.map(function (b, i) { return '<i class="' + (i === 6 ? 'now' : '') + '" style="height:' + Math.max(8, Math.round(b / mx * 100)) + '%"></i>'; }).join('') + '</span>';
-    var kpi = '<div class="kpis"><div class="kpi">' + ring(pct, 50, N(s.done) + '/' + N(s.total)) + '<small>' + esc(L(['Today', 'اليوم'])) + (Plan.round(pid) > 1 ? ' · ' + esc(L(['round ' + Plan.round(pid), 'الجولة ' + N(Plan.round(pid))])) : '') + '</small></div><div class="kpi">' + bars + '<div class="kpi-v"><b>' + mins(s.week) + '</b><small>' + esc(L(['7 days', '٧ أيام'])) + '</small></div></div>' + (st > 0 ? '<div class="kpi kpi-n"><b>' + N(s.keys) + '</b>' + (s.fresh ? '<span class="pl-up">+' + N(s.fresh) + '</span>' : '') + '<small>' + esc(L(['Mastered', 'أُتقن'])) + '</small></div>' + (s.recall == null ? '<div class="kpi kpi-n"><b>–</b><small>' + esc(L(['Remembered', 'محفوظ'])) + '</small></div>' : '<div class="kpi">' + ring(s.recall, 50, N(s.recall) + '%') + '<small>' + esc(L(['Remembered', 'محفوظ'])) + '</small></div>') : '') + '</div>';
+    var dial = function (v, lbl, tone) { return A.metricRing ? A.metricRing(v, 52, lbl, tone) : ring(v, 50, lbl); };
+    var kpi = '<div class="kpis"><div class="kpi">' + dial(pct, N(s.done) + '/' + N(s.total)) + '<small>' + esc(L(['Today', 'اليوم'])) + (Plan.round(pid) > 1 ? ' · ' + esc(L(['round ' + Plan.round(pid), 'الجولة ' + N(Plan.round(pid))])) : '') + '</small></div><div class="kpi">' + bars + '<div class="kpi-v"><b>' + mins(s.week) + '</b><small>' + esc(L(['7 days', '٧ أيام'])) + '</small></div></div>' + (st > 0 ? '<div class="kpi kpi-n"><b>' + N(s.keys) + '</b>' + (s.fresh ? '<span class="pl-up">+' + N(s.fresh) + '</span>' : '') + '<small>' + esc(L(['Mastered', 'أُتقن'])) + '</small></div>' + (s.recall == null ? '<div class="kpi kpi-n"><b>–</b><small>' + esc(L(['Remembered', 'محفوظ'])) + '</small></div>' : '<div class="kpi">' + dial(s.recall, N(s.recall) + '%', s.recall >= 75 ? 'ok' : s.recall >= 45 ? 'warn' : 'bad') + '<small>' + esc(L(['Remembered', 'محفوظ'])) + '</small></div>') : '') + '</div>';
     var stuck = st > 0 ? M.stuck(pid).map(function (x) { var sk = C.skill(x), rc = Flow.rootCause && Flow.rootCause(x, pid); return '<a class="act" href="#/parent/' + pid + '/log">' + A.icon('flag', 18) + '<span class="grow"><b>' + esc(L(sk.title)) + '</b><small>' + esc(rc ? '← ' + L(rc.skill.title) : L(C.rooms[sk.room].name)) + '</small></span>' + A.icon('next', 16) + '</a>'; }).join('') : '';
     var recs = 0; if (st > 0) { var hh = Hifz.state(pid); Object.keys(d.recs || {}).forEach(function (k) { var u = hh.u[k]; if (!u || !u.heard || u.heard < d.recs[k]) recs++; }); }
     var recA = recs ? '<a class="act" href="#/parent/' + pid + '/hear">' + A.icon('mic', 18) + '<span class="grow"><b>' + N(recs) + ' ' + esc(L(['to hear', 'للاستماع'])) + '</b></span>' + A.icon('next', 16) + '</a>' : '';
@@ -216,20 +223,21 @@
     var hz = st > 0 ? Hifz.state(pid) : null, cur = hz && window.QURAN.order[hz.i];
     var qc = hz ? '<a class="card dq" href="#/parent/' + pid + '/hear"><h3>' + esc(L(C.rooms.quran.name)) + '</h3><div class="dq-r"><div><b>' + esc(cur ? A.surahName(cur) : '–') + '</b><small>' + esc(L(['learning', 'الحفظ الآن'])) + '</small></div><div><b>' + N((hz.finished || []).length) + '</b><small>' + esc(L(['sūrahs', 'سور'])) + '</small></div><div><b>' + N(Object.keys(hz.u).length) + '</b><small>' + esc(L(['āyāt', 'آيات'])) + '</small></div></div></a>' : '';
     var acts = activity(p);
-    return kpi + '<div class="dcols"><div class="dcol">' + (parts.conf || '') + (parts.sheets || '') + (parts.prom || '') + (actions ? '<div class="card"><h3>' + esc(L(['Needs you', 'يحتاج إليك'])) + '</h3>' + actions + '</div>' : '') + (st > 0 ? '<div class="card"><h3>' + esc(L(['Subjects', 'المواد'])) + '</h3>' + subjectRows(p) + '</div>' : '') + '</div><div class="dcol">' + teen + qc + (parts.path || '') + (acts ? '<div class="card"><h3>' + esc(L(['Recent', 'الأخيرة'])) + '</h3>' + acts + '</div>' : '') + '</div></div>';
+    var wk = st > 0 && A.practiceWeek ? A.practiceWeek(pid, { parent: true }) : '';
+    return kpi + wk + '<div class="dcols"><div class="dcol">' + (parts.conf || '') + (parts.sheets || '') + (parts.prom || '') + (actions ? '<div class="card"><h3>' + esc(L(['Needs you', 'يحتاج إليك'])) + '</h3>' + actions + '</div>' : '') + (st > 0 ? '<div class="card"><h3>' + esc(L(['Subjects', 'المواد'])) + '</h3>' + subjectRows(p) + '</div>' : '') + '</div><div class="dcol">' + teen + qc + (parts.path || '') + (acts ? '<div class="card"><h3>' + esc(L(['Recent', 'الأخيرة'])) + '</h3>' + acts + '</div>' : '') + '</div></div>';
   };
   /* ---------- the media library: a gallery ---------- */
   var KIND = { youtube: 'play', video: 'video', audio: 'speak', image: 'eye', html: 'sparkle' };
   function thumb(m) {
     var ic = '<i class="mth-ic">' + A.icon(KIND[m.kind] || 'note', 20) + '</i>';
-    if (m.kind === 'youtube') return '<span class="mth"><img src="https://i.ytimg.com/vi/' + esc(m.ref) + '/mqdefault.jpg" alt="">' + ic + '</span>';
+    if (m.kind === 'youtube') return '<span class="mth mth-video">' + A.art((C.rooms[roomOf(m)] || {}).art || 'book',64) + ic + '</span>';
     if (m.kind === 'image') return '<span class="mth"><img src="media/' + encodeURIComponent(m.ref) + '" alt="">' + '</span>';
     return '<span class="mth mth-' + esc(m.kind) + '">' + ic + '</span>';
   }
   function roomOf(m) { var a = m.attach || {}; if (a.type === 'room') return a.id; if (a.type === 'unit') return C.units[a.id] && C.units[a.id].room; var s = C.skill(a.id); return s && s.room; }
   function mediaLib() {
     var list = Media.list().slice().reverse();
-    return { html: appbar(L(['Media', 'الوسائط']), '', 'parent') + '<div class="dwrap">' + (list.length ? '<div class="mgrid">' + list.map(function (m) { var R = C.rooms[roomOf(m)]; return '<button class="mi" data-a="m-edit" data-id="' + esc(m.id) + '">' + thumb(m) + '<b>' + esc(m.title) + '</b><small>' + esc(R ? L(R.name) : '') + '</small></button>'; }).join('') + '</div>' : '<button class="mempty" data-a="m-add"><span>' + PLUS + '</span><b>' + esc(L(['Add your first', 'أضف أول عنصر'])) + '</b></button>') + '</div>' + (list.length ? '<button class="fab" data-a="m-add" aria-label="' + esc(L(['Add', 'إضافة'])) + '">' + PLUS + '</button>' : '') };
+    return { html: appbar(L(['Media', 'الوسائط']), '', 'parent') + '<div class="dwrap">' + Library.parents() + (list.length ? '<div class="mgrid">' + list.map(function (m) { var R = C.rooms[roomOf(m)]; return '<button class="mi" data-a="m-edit" data-id="' + esc(m.id) + '">' + thumb(m) + '<b>' + esc(m.title) + '</b><small>' + esc(R ? L(R.name) : '') + '</small></button>'; }).join('') + '</div>' : '<button class="mempty" data-a="m-add"><span>' + PLUS + '</span><b>' + esc(L(['Add your first', 'أضف أول عنصر'])) + '</b></button>') + '</div>' + (list.length ? '<button class="fab" data-a="m-add" aria-label="' + esc(L(['Add', 'إضافة'])) + '">' + PLUS + '</button>' : '') };
   }
   A.acts['m-add'] = function () {
     var opt = function (a, ic, t) { return '<button class="ao" data-add="' + a + '">' + (ic.charAt(0) === '<' ? ic : A.icon(ic, 26)) + '<span>' + esc(L(t)) + '</span></button>'; };
@@ -254,7 +262,7 @@
     var when = m.when || 'shelf', stageChip = function (i) { return '<button class="chip2 ' + (m.ages.indexOf(i) >= 0 ? 'on' : '') + '" data-age="' + i + '">' + esc(L(A.STAGES[i].ages)) + '</button>'; };
     var wc = function (v, t) { return '<button class="chip2 ' + (when === v ? 'on' : '') + '" data-when="' + v + '">' + esc(L(t)) + '</button>'; };
     var at = m.attach || { type: 'room', id: 'math' }, rid = roomOf(m) || 'math';
-    var rows = C.order.filter(function (r) { return r !== 'quran'; }).map(function (r) { return '<option value="' + r + '"' + (rid === r ? ' selected' : '') + '>' + esc(L(C.rooms[r].name)) + '</option>'; }).join('');
+    var rows = C.order.map(function (r) { return '<option value="' + r + '"' + (rid === r ? ' selected' : '') + '>' + esc(L(C.rooms[r].name)) + '</option>'; }).join('');
     var lessonOpts = function (r) { var h = '<option value="">' + esc(L(['Whole subject', 'المادة كلها'])) + '</option>'; C.rooms[r].units.slice().sort(function (a, b) { return a.y - b.y; }).forEach(function (u) { h += '<optgroup label="' + esc(L(C.yearName(u.y)) + ' · ' + L(u.title)) + '">' + u.skills.map(function (s) { return '<option value="' + s.id + '"' + (at.type === 'skill' && at.id === s.id ? ' selected' : '') + '>' + esc(L(s.title)) + '</option>'; }).join('') + '</optgroup>'; }); return h; };
     var href = m.kind === 'html' ? '#/lab/h-' + m.id : '#/watch/' + m.id;
     A.sheet(L(['Details', 'التفاصيل']), '<div class="ed">' + thumb(m) + '<div class="field"><label>' + esc(L(['Title', 'العنوان'])) + '</label><input class="tin" id="e-t" value="' + esc(m.title) + '"></div><div class="field"><label>' + esc(L(['Subject', 'المادة'])) + '</label><select id="e-r" aria-label="' + esc(L(['Subject', 'المادة'])) + '">' + rows + '</select></div><div class="field"><label>' + esc(L(['Lesson', 'الدرس'])) + '</label><select id="e-l" aria-label="' + esc(L(['Lesson', 'الدرس'])) + '">' + lessonOpts(rid) + '</select></div><div class="field" id="e-wf"' + (at.type === 'skill' ? '' : ' hidden') + '><label>' + esc(L(['Shows', 'يظهر'])) + '</label><div class="chips">' + wc('shelf', ['On the shelf', 'على الرف']) + wc('before', ['Before', 'قبل']) + wc('after', ['After', 'بعد']) + '</div></div><div class="field"><label>' + esc(L(['Ages', 'الأعمار'])) + '</label><div class="chips">' + [0, 1, 2, 3, 4].map(stageChip).join('') + '</div></div><div class="trow"><a class="btn pri" id="e-p" href="' + href + '">' + (m.kind === 'image' ? A.icon('eye', 18) : A.icon('play', 18)) + '<span>' + esc(m.kind === 'image' ? L(['Open', 'فتح']) : L(['Play', 'تشغيل'])) + '</span></a><button class="btn sec" id="e-d">' + A.icon('trash', 18) + '<span>' + esc(L(['Delete', 'حذف'])) + '</span></button></div></div>', function (sh) {
@@ -264,7 +272,11 @@
       $('#e-l', sh).onchange = function () { $('#e-wf', sh).hidden = !this.value; save(); };
       $$('[data-when]', sh).forEach(function (b) { b.onclick = function () { when = b.dataset.when; $$('[data-when]', sh).forEach(function (x) { x.classList.toggle('on', x === b); }); save(); }; });
       $$('[data-age]', sh).forEach(function (b) { b.onclick = function () { var i = +b.dataset.age, k = m.ages.indexOf(i); if (k >= 0) m.ages.splice(k, 1); else m.ages.push(i); b.classList.toggle('on', k < 0); A.saveNow(); }; });
-      $('#e-p', sh).onclick = function () { save(); A.closeSheet(); };
+      $('#e-p', sh).onclick = function (event) {
+        event.preventDefault();
+        if (!A.grownOpen()) { A.closeSheet(); A.rerender(); return; }
+        save(); A.closeSheet(); Media.preview(m);
+      };
       $('#e-d', sh).onclick = function () { if (this.dataset.arm !== '1') { this.dataset.arm = '1'; this.querySelector('span').textContent = L(['Tap again', 'انقر مجددًا']); return; } Media.remove(m.id); A.closeSheet(); A.rerender(); };
     });
   }

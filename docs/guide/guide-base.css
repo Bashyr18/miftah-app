@@ -243,6 +243,9 @@ section { position: relative; }
 .close { padding: clamp(90px, 12vw, 160px) 0 clamp(70px, 10vw, 120px); text-align: center; border-top: 1px solid var(--line); }
 .close .h2 { max-width: 16ch; margin-inline: auto; }
 .close p { max-width: 54ch; margin: 22px auto 0; color: var(--t2); font: 400 19px/1.65 var(--serif); }
+.close .love { margin-top: 28px; font-size: 17px; }
+.close .coffee { margin-top: 22px; }
+.close .coffee svg { width: 20px; height: 20px; }
 .pillars { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(210px, 100%), 1fr)); gap: 14px; margin: 46px auto 0; max-width: 1000px; text-align: left; }
 .pillars div { padding: 22px; border-radius: 22px; background: var(--s1); border: 1px solid var(--line); transition: transform .45s var(--out), border-color .45s; }
 .pillars div:hover { transform: translateY(-4px); border-color: var(--gold-line); }

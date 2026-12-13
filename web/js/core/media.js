@@ -25,16 +25,18 @@
     return { kind: 'youtube', ref: id, start: sec };
   };
   Media.add = function (o) {
-    var it = Object.assign({ id: 'v' + Date.now().toString(36), t: A.now().getTime(), when: 'shelf', ages: [0, 1, 2], attach: { type: 'room', id: 'math' } }, o);
+    var it = Object.assign({ id: 'v' + A.Sync.id(), t: A.now().getTime(), when: 'shelf', ages: [0, 1, 2], attach: { type: 'room', id: 'math' } }, o);
     Media.list().push(it); A.saveNow(); return it;
   };
   Media.remove = function (id) { var m = Media.get(id); A.S.media = Media.list().filter(function (x) { return x.id !== id; }); if (m && m.kind !== 'youtube') A.N.call('mediaDelete', m.ref); A.saveNow(); };
 
   /* ---------- the engine's rule: right child, right stage, right moment ---------- */
-  function roomOf(m) { var a = m.attach; if (a.type === 'room') return a.id; if (a.type === 'unit') return C.units[a.id] && C.units[a.id].room; var s = C.skill(a.id); return s && s.room; }
+  function roomOf(m) { var a = m && m.attach; if (!a) return null; if (a.type === 'room') return a.id; if (a.type === 'unit') return C.units[a.id] && C.units[a.id].room; var s = C.skill(a.id); return s && s.room; }
   Media.visible = function (m, pid) {
-    var p = A.profile(pid), st = A.stage(p), a = m.attach;
-    if (m.ages.indexOf(Math.min(st, 2)) < 0 && m.ages.indexOf(st) < 0 || (p.off || {})[roomOf(m)]) return false;
+    var p = A.profile(pid);
+    if (!p || !m || !m.attach || !Array.isArray(m.ages) || !Object.prototype.hasOwnProperty.call(C.rooms, roomOf(m))) return false;
+    var st = A.stage(p), a = m.attach;
+    if ((m.ages.indexOf(st) < 0 && (m.exactBands || m.ages.indexOf(Math.min(st, 2)) < 0)) || (p.off || {})[roomOf(m)]) return false;
     /* a lesson's video waits until that lesson's door is open; a unit's until its first door is */
     if (a.type === 'skill') { var sk = C.skill(a.id); return !!sk && (M.met(a.id, pid) || C.open(sk, pid)); }
     if (a.type === 'unit') { var u = C.units[a.id]; return !!u && u.band <= st && u.skills.some(function (s) { return M.met(s.id, pid) || C.open(s, pid); }); }
@@ -42,10 +44,25 @@
   };
   /* steps for a lesson, before or after its teaching */
   Media.steps = function (sk, when) {
-    return Media.list().filter(function (m) { return m.when === when && (m.attach.type === 'skill' && m.attach.id === sk.id) && Media.visible(m); }).map(function (m) { return { k: 'watch', media: m.id, p: [m.title, m.title], silent: true, nextLabel: ['Next', 'التالي'] }; });
+    return Media.list().filter(function (m) { return m && m.attach && m.when === when && (m.attach.type === 'skill' && m.attach.id === sk.id) && Media.visible(m); }).map(function (m) { return { k: 'watch', media: m.id, p: [m.title, m.title], silent: true, nextLabel: ['Next', 'التالي'] }; });
   };
   Media.shelf = function (room, pid) {
     return Media.list().filter(function (m) { return roomOf(m) === room && m.when === 'shelf' && Media.visible(m, pid); });
+  };
+
+  /* The parent editor can preview a restricted item once. A copied hash cannot
+     grant that permission, and previewing does not credit the current learner. */
+  var previewId = null;
+  Media.preview = function (m) {
+    if (!A.grownOpen()) return;
+    previewId = m.id;
+    try { A.go((m.kind === 'html' ? 'lab/h-' : 'watch/') + encodeURIComponent(m.id), { replace: true }); }
+    finally { previewId = null; }
+  };
+  Media.takePreview = function (m) {
+    var allowed = !!m && previewId != null && m.id === previewId;
+    previewId = null;
+    return allowed;
   };
 
   /* ---------- the player: no links out, nothing to browse ---------- */
@@ -71,18 +88,19 @@
     if (m.attach.type === 'skill') M.log(m.attach.id, { k: 'exposure', ok: true }, pid); A.save();
   };
   window.I.watch = function (c) {
-    var m = Media.get(c.step.media); if (!m) { c.done(); return; }
+    var m = Media.get(c.step.media); if (!Media.visible(m)) { c.done(); return; }
     c.el.innerHTML = Media.playerHtml(m) + (m.note ? '<p class="sc-t">' + esc(m.note) + '</p>' : '');
     Media.watched(m);
     c.done();
   };
   A.V.watch = function (args) {
-    var m = Media.get(args[0]); if (!m || !A.P()) return { redirect: 'home' };
+    var m = Media.get(args[0]), preview = Media.takePreview(m);
+    if (!m || (!preview && !Media.visible(m))) return { redirect: 'home' };
     var room = roomOf(m), r = C.rooms[room];
-    Media.watched(m);
+    if (!preview) Media.watched(m);
     return {
       bare: true, hue: r && r.hue,
-      html: '<div class="pl h-' + (r ? r.hue : 'gold') + ' quiet"><div class="pl-top"><a class="backp" href="#/room/' + room + '">' + A.icon('back', 18) + '<span>' + esc(r ? L(r.name) : T('Today')) + '</span></a></div><div class="pl-head"><div class="pl-p">' + esc(m.title) + '</div></div><div class="pl-body"><div class="step">' + Media.playerHtml(m) + (m.note ? '<p class="sc-t">' + esc(m.note) + '</p>' : '') + '</div></div></div>'
+      html: '<div class="pl h-' + (r ? r.hue : 'gold') + ' quiet"><div class="pl-top"><a class="backp" href="#/' + (preview ? 'parent/media' : 'room/' + esc(room)) + '">' + A.icon('back', 18) + '<span>' + esc(preview ? L(['Media', 'الوسائط']) : r ? L(r.name) : T('Today')) + '</span></a></div><div class="pl-head"><div class="pl-p">' + esc(m.title) + '</div></div><div class="pl-body"><div class="step">' + Media.playerHtml(m) + (m.note ? '<p class="sc-t">' + esc(m.note) + '</p>' : '') + '</div></div></div>'
     };
   };
   window.__native.onMediaPicked = function (ref, kind, name) { if (Media.onPicked) Media.onPicked(ref, kind, name); };

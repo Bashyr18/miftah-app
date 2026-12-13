@@ -356,18 +356,83 @@
   var keys0 = A.V.keys;
   A.V.keys = function (a, r) {
     if (!teen()) return keys0(a, r);
-    var d = A.D(), tot = 0, strSum = 0;
-    var rows = C.order.filter(function (id) { return id !== 'quran'; }).map(function (id) {
-      var R = C.rooms[id], n = 0, str = 0, all = 0; R.units.forEach(function (u) { if (u.band > A.stage()) return; u.skills.forEach(function (s) { all++; if (d.keys[s.id] && d.keys[s.id].forged) { n++; str += M.light(s.id); } }); });
-      tot += n; strSum += str; var kept = n ? Math.round(str / n * 100) : 0;
-      return '<a class="sr h-' + R.hue + '" href="#/room/' + id + '"><span class="sr-n">' + esc(L(R.name)) + '</span><span class="sr-y">' + (n ? N(kept) + '%' : '') + '</span><span class="sr-c">' + N(n) + '/' + N(all) + '</span><span class="sr-b"><i style="width:' + (all ? Math.round(n / all * 100) : 0) + '%"></i></span></a>';
+    var p = A.P(), d = A.D(), st = A.stage(), tot = 0, strSum = 0, cnt = M.counts();
+    var dueList = M.due().filter(function (x) { return !(p.off || {})[C.skill(x.s).room]; });
+    var toneOf = function (pct) { return pct >= 75 ? 'ok' : pct >= 45 ? 'warn' : 'bad'; };
+    var rows = C.order.filter(function (id) { return id !== 'quran' && !(p.off || {})[id]; }).map(function (id) {
+      var R = C.rooms[id], n = 0, str = 0, all = 0, yMet = 0, yAll = 0;
+      var mine = R.units.filter(function (u) { return u.band <= st && u.skills.length; });
+      var nx = C.next(id), unit = nx && mine.filter(function (u) { return u.skills.indexOf(nx) >= 0; })[0];
+      var y = unit ? unit.y : (window.Flow ? Flow.yearOf(p) : 1);
+      if (mine.length && !mine.some(function (u) { return u.y === y; })) {
+        var ys = mine.map(function (u) { return u.y; }).sort(function (a, b) { return a - b; });
+        var below = ys.filter(function (v) { return v <= y; });
+        y = below.length ? below[below.length - 1] : ys[0];
+      }
+      mine.forEach(function (u) {
+        u.skills.forEach(function (s) {
+          all++;
+          var met = !!(d.keys[s.id] && d.keys[s.id].forged);
+          if (met) { n++; str += M.light(s.id); }
+          if (u.y === y) { yAll++; if (met) yMet++; }
+        });
+      });
+      tot += n; strSum += str;
+      var kept = n ? Math.round(str / n * 100) : null;
+      var barPct = (yAll && yMet > 0) ? Math.round(yMet / yAll * 100) : (all ? Math.round(n / all * 100) : 0);
+      var hasAny = yMet > 0 || n > 0;
+      var countLbl = yAll
+        ? N(yMet) + '/' + N(yAll) + (n > yMet ? ' · ' + N(n) + ' ' + esc(L(['total', 'إجمالًا'])) : '')
+        : N(n) + '/' + N(all);
+      return '<a class="sr h-' + R.hue + '" href="#/room/' + id + '">' +
+        A.subjectMark(id, 'sm') +
+        '<span class="sr-top"><span class="sr-n">' + esc(L(R.name)) + '</span><span class="sr-yr">' + esc(L(C.yearName(y))) + '</span></span>' +
+        '<span class="sr-pills">' + (kept != null ? '<span class="rec-pill ' + toneOf(kept) + '">' + N(kept) + '% ' + esc(L(['recall', 'تذكّر'])) + '</span>' : '') + '</span>' +
+        '<span class="sr-b"><i class="' + (hasAny ? 'has-any' : '') + '" style="width:' + barPct + '%"></i></span>' +
+        '<span class="sr-meta">' + countLbl + '</span></a>';
     }).join('');
     var pp = d.papers || [], pAvg = pp.length ? Math.round(pp.slice(-10).reduce(function (s, x) { return s + x.p; }, 0) / Math.min(10, pp.length)) : null, certs = d.certs || [], h = Hifz.state();
-    var kp = function (v, t) { return '<div class="kpi kpi-n"><b>' + v + '</b><small>' + esc(L(t)) + '</small></div>'; };
+    var recallPct = tot ? Math.round(strSum / tot * 100) : null;
+    var onlyF = Math.max(0, cnt.forged - cnt.proven), onlyP = Math.max(0, cnt.proven - cnt.deep), onlyD = cnt.deep;
+    var tierBar = tot ? '<div class="rkpi-tiers" aria-hidden="true">' +
+      (onlyF ? '<i class="t-f" style="flex:' + onlyF + '"></i>' : '') +
+      (onlyP ? '<i class="t-p" style="flex:' + onlyP + '"></i>' : '') +
+      (onlyD ? '<i class="t-d" style="flex:' + onlyD + '"></i>' : '') + '</div>' : '';
+    var tierSub = tot
+      ? (cnt.proven ? N(cnt.proven) + ' ' + esc(L(['proven', 'مثبّت'])) + (cnt.deep ? ' · ' + N(cnt.deep) + ' ' + esc(L(['deep', 'راسخ'])) : '') : esc(L(['Forged · ready to prove', 'مُتقَن · جاهز للتثبيت'])))
+      : esc(L(['Complete your first topic', 'أنهِ أول موضوع']));
+    var curS = window.QURAN && window.QURAN.order[h.i];
+    var ayCount = Object.keys(h.u).length, surDone = (h.finished || []).length;
+    var kpiHtml = '<div class="rec-kpis">' +
+      '<div class="rkpi"><span class="rkpi-ic gold">' + A.icon('keys', 22) + '</span><div class="rkpi-body"><span class="rkpi-lbl">' + esc(L(['Mastered', 'المُتقَن'])) + '</span><strong class="rkpi-val">' + N(tot) + '</strong><span class="rkpi-sub">' + tierSub + '</span>' + tierBar + '</div></div>' +
+      '<div class="rkpi">' + (recallPct != null ? A.metricRing(recallPct, 58, N(recallPct) + '%', toneOf(recallPct)) : '<span class="rkpi-ic">' + A.icon('sparkle', 22) + '</span>') + '<div class="rkpi-body"><span class="rkpi-lbl">' + esc(L(['Remembered', 'التذكّر'])) + '</span>' + (recallPct == null ? '<strong class="rkpi-val">–</strong>' : '') + '<span class="rkpi-sub">' + (recallPct == null ? esc(L(['Tracked after first mastery', 'يظهر بعد أول إتقان'])) : dueList.length ? N(dueList.length) + ' ' + esc(L(['ready for recall', 'جاهز للمراجعة'])) : esc(L(['All mastered topics fresh', 'كل المواضيع المتقنة حاضرة'])) ) + '</span></div></div>' +
+      (pAvg != null
+        ? '<a class="rkpi" href="#/study">' + A.metricRing(pAvg, 58, N(pAvg) + '%', toneOf(pAvg)) + '<div class="rkpi-body"><span class="rkpi-lbl">' + esc(L(['Papers', 'الاختبارات'])) + '</span><span class="rkpi-sub">' + N(pp.length) + ' ' + esc(L([pp.length === 1 ? 'timed paper' : 'timed papers', 'اختبار موقّت'])) + '</span></div></a>'
+        : '<a class="rkpi" href="#/study"><span class="rkpi-ic">' + A.icon('target', 22) + '</span><div class="rkpi-body"><span class="rkpi-lbl">' + esc(L(['Papers', 'الاختبارات'])) + '</span><strong class="rkpi-val">' + N(0) + '</strong><span class="rkpi-cta">' + esc(L(['Try a timed paper', 'جرّب اختبارًا موقّتًا'])) + ' →</span></div></a>') +
+      '<a class="rkpi" href="#/room/quran"><span class="rkpi-ic">' + A.icon('book', 22) + '</span><div class="rkpi-body"><span class="rkpi-lbl">' + esc(L(['Qurʾān', 'القرآن'])) + '</span><strong class="rkpi-val">' + N(ayCount) + '</strong><span class="rkpi-sub">' + (surDone ? N(surDone) + ' ' + esc(L(['sūrahs', 'سور'])) + ' · ' : '') + esc(curS ? A.surahName(curS) : L(['Āyāt memorised', 'آيات محفوظة'])) + '</span></div></a>' +
+      '</div>';
     var dd = function (t) { return new Date(t).toLocaleDateString(A.ar() ? 'ar-u-nu-arab' : 'en', { day: 'numeric', month: 'short' }); };
+    var focusCard = dueList.length ? '<div class="card"><h3>' + esc(L(['Ready to strengthen', 'جاهز لتقوية التذكّر'])) + '</h3><p class="rs-sub" style="margin:4px 0 0">' + esc(L(['Topics whose memory is fading. A quick recall brings them back to 100%.', 'موضوعات بدأ تذكّرها يخبو؛ مراجعة سريعة تعيدها إلى ١٠٠٪.'])) + '</p><div class="rec-focus-list">' +
+      dueList.slice(0, 4).map(function (x) {
+        var sk = C.skill(x.s), R = C.rooms[sk.room], pct = Math.round(x.p * 100);
+        return '<button type="button" class="rec-focus-item h-' + R.hue + '" data-a="room-open" data-id="' + esc(sk.id) + '">' + A.subjectMark(R.id, 'sm') + '<span class="grow"><b>' + esc(L(sk.title)) + '</b><small>' + esc(L(R.name)) + '</small></span><span class="rec-pill ' + toneOf(pct) + '">' + N(pct) + '%</span></button>';
+      }).join('') + '</div></div>' : '';
     var recent = pp.slice(-5).reverse().map(function (x) { return '<div class="ev2"><span class="grow"><b>' + esc(L(C.rooms[x.r].name)) + '</b><small>' + dd(x.t) + '</small></span><span class="cnt">' + N(x.p) + '%</span></div>'; }).join('');
     var cs = certs.map(function (c) { return '<button class="ev2 wide" data-a="c-cert" data-r="' + c.r + '" data-y="' + c.y + '">' + A.icon('star', 18) + '<span class="grow"><b>' + esc(L(C.rooms[c.r].name)) + ' · ' + esc(L(C.yearName(c.y))) + '</b><small>' + N(c.p) + '%</small></span>' + A.icon('print', 18) + '</button>'; }).join('');
-    return { html: head(L(['Record', 'السجل'])) + '<div class="tw sw"><div class="kpis">' + kp(N(tot), ['Mastered', 'أُتقن']) + kp(tot ? N(Math.round(strSum / tot * 100)) + '%' : '–', ['Remembered', 'محفوظ']) + kp(pAvg == null ? '–' : N(pAvg) + '%', ['Papers', 'الاختبارات']) + kp(N(Object.keys(h.u).length), ['Āyāt', 'آيات']) + '</div><div class="card"><h3>' + esc(L(['Subjects', 'المواد'])) + '</h3>' + rows + '</div>' + (cs ? '<div class="card"><h3>' + esc(L(['Certificates', 'الشهادات'])) + '</h3>' + cs + '</div>' : '') + (recent ? '<div class="card"><h3>' + esc(L(['Recent papers', 'آخر الاختبارات'])) + '</h3>' + recent + '</div>' : '') + '<button class="btn sec wide" style="margin-top:12px" data-a="t-transcript">' + A.icon('print', 18) + '<span>' + esc(L(['Transcript', 'كشف الدرجات'])) + '</span></button></div>' + nav('keys') };
+    return {
+      html: head(L(['Record', 'السجل']), L(['Your mastery, memory strength, and weekly practice in one place.', 'إتقانك وقوة تذكّرك وتدريبك الأسبوعي في مكان واحد.'])) +
+        '<div class="tw student-record">' + kpiHtml +
+        '<div class="rec-grid">' +
+          '<div class="rec-left">' +
+            A.practiceWeek(p.id) +
+            focusCard +
+            (cs ? '<div class="card"><h3>' + esc(L(['Certificates', 'الشهادات'])) + '</h3>' + cs + '</div>' : '') +
+            (recent ? '<div class="card"><h3>' + esc(L(['Recent papers', 'آخر الاختبارات'])) + '</h3>' + recent + '</div>' : '') +
+            '<div class="card"><div class="rs-head"><h3>' + esc(L(['Official record', 'السجل الرسمي'])) + '</h3></div><p class="rs-sub">' + esc(L(['Print or save a clean transcript of every mastered topic and Qurʾān āyah.', 'اطبع أو احفظ كشفًا منظمًا بكل ما أتقنته وحفظته من القرآن.'])) + '</p><button class="btn sec wide" data-a="t-transcript">' + A.icon('print', 18) + '<span>' + esc(L(['Print transcript', 'طباعة كشف الدرجات'])) + '</span></button></div>' +
+          '</div>' +
+          '<div class="rec-right"><div class="card record-subjects"><div class="rs-head"><h3>' + esc(L(['Subjects', 'المواد'])) + '</h3></div><p class="rs-sub">' + esc(L(['Progress bar tracks your current year; pill shows memory recall of mastered topics.', 'الشريط يقيس تقدّم سنتك الحالية؛ والشارة تعرض قوة تذكّر ما أتقنته.'])) + '</p>' + rows + '</div></div>' +
+        '</div></div>' + nav('keys')
+    };
   };
   /* ---------- real maths: 7^6 reads as a power ---------- */
   var POW = /\^(\([^()\s]{1,10}\)|[-−]?[0-9a-zA-Zθ٠-٩]{1,4})/g;

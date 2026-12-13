@@ -15,7 +15,7 @@
      (a fallback font drew some vowels off their letters) and it reads at the same size as the words around it */
   var ARUN = /[؀-ۿݐ-ݿﭐ-﷿ﹰ-﻿][؀-ۿݐ-ݿﭐ-﷿ﹰ-﻿\sً-ْٰـ،؛؟]*/g;
   A.arWrap = function (root) {
-    if (!root) return;
+    if (!root || (root.closest && root.closest('[lang=ar]'))) return;
     var w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, null), list = [], n;
     while ((n = w.nextNode())) {
       if (!/[؀-ۿ]/.test(n.nodeValue)) continue;
@@ -211,6 +211,10 @@
     var el = A.$('#app'), same = r.hash === lastHash, y = same ? window.scrollY : 0, vy = same && A.$('.view', el) ? A.$('.view', el).scrollTop : 0, ey = same ? el.scrollTop : 0;
     lastHash = r.hash;
     try {
+      // Hash navigation (including browser Back) must not leave a prior profile's dialog open.
+      if (!same && A.closeSheet && document.body.classList.contains('sheet-open')) {
+        while (A.closeSheet()) { /* unwind from the top */ }
+      }
       if (cur && cur.unmount) { try { cur.unmount(); } catch (e) { console.error(e); } }
       if (A.Sync) A.Sync.applyPending(!same);
       if (window.Voice) Voice.stop();
@@ -223,12 +227,20 @@
       document.body.dataset.motion = A.motion();
       document.body.classList.toggle('is-bare', !!v.bare);
       if (v.hue) document.body.dataset.hue = v.hue; else delete document.body.dataset.hue;
+      // Clear the previous scroll position before mounting. Avoid forcing layout on a fresh view.
+      if (!same) {
+        if (window.scrollY || window.scrollX) window.scrollTo(0, 0);
+        if (el.scrollTop) el.scrollTop = 0;
+        document.body.classList.remove('scrolled');
+      }
       el.innerHTML = '<div class="view' + (same ? ' still' : inVT ? '' : ' enter') + (v.cls ? ' ' + v.cls : '') + '">' + (v.html || '') + '</div>';
-      A.$('.view', el).scrollTop = vy; el.scrollTop = ey; window.scrollTo(0, y); if (!same) document.body.classList.remove('scrolled');
-      if (v.mount) v.mount(A.$('.view', el));
+      var view = el.firstElementChild;
+      if (v.mount) v.mount(view);
+      A.$$('.nav a.on,.tabs a.on', el).forEach(function (link) { link.setAttribute('aria-current', 'page'); });
+      if (A.dismissNotice) A.dismissNotice(true);
       /* Arabic inside English lines, on every screen: its own font, and a short run (a word, a few letters) never split across lines */
-      if (A.arWrap) { try { A.arWrap(A.$('.view', el)); } catch (e) { } }
-      if (same) { A.$('.view', el).scrollTop = vy; el.scrollTop = ey; window.scrollTo(0, y); }
+      if (A.arWrap) { try { A.arWrap(view); } catch (e) { } }
+      if (same) { view.scrollTop = vy; el.scrollTop = ey; window.scrollTo(0, y); }
     } catch (e) {
       console.error(e);
       el.innerHTML = '<div class="view"><div class="errbox"><div class="errkey">' + (A.art ? A.art('key', 64) : '') + '</div><h2>' + A.T('That door is stuck') + '</h2><p>' + A.esc(String(e.message || e).split('\n')[0]) + '</p><a class="btn pri" href="#/home">' + A.T('Back to the courtyard') + '</a></div></div>';
@@ -240,7 +252,7 @@
   /* change the screen as one cross-fade: the old picture stays until the new one is drawn and its images are decoded (a short wait at most),
      so there is never a blank or half-drawn frame. Without the browser's view transitions, the change is simply instant. */
   A.morph = function (change) {
-    var still = A.motion() === 'off' || document.hidden || !document.startViewTransition;
+    var still = A.reduced() || document.hidden || !document.startViewTransition;
     if (still || inVT) { change(); return; }
     inVT = true;
     var vt;
@@ -264,6 +276,7 @@
   window.__native.onBack = function () {
     if (window.Print && Print.leave && Print.leave()) return 'handled';
     if (A.closeSheet && A.closeSheet()) return 'handled';
+    if (A.dismissNotice && A.dismissNotice()) return 'handled';
     if (cur && cur.onBack && cur.onBack() === 'handled') return 'handled';
     var r = parse(A.route());
     if (r.name === 'home' || r.name === 'who' || r.name === 'welcome') return 'exit';
@@ -291,7 +304,7 @@
     var S = A.S, r = document.documentElement;
     var t = S.theme === 'auto' ? (A.isDay() ? 'light' : 'dark') : S.theme;
     r.dataset.theme = t; r.lang = S.lang; r.dir = S.lang === 'ar' ? 'rtl' : 'ltr';
-    var m = A.$('meta[name=theme-color]'); if (m) m.content = t === 'light' ? '#f6efe0' : '#07080d';
+    var m = A.$('meta[name=theme-color]'); if (m) m.content = t === 'light' ? '#f6f5ef' : '#09151d';
     A.N.call('setSystemBars', t === 'light');
     if (t !== lastT) { lastT = t; A.N.call('rememberTheme', t); }
     var on = t === 'dark';
@@ -329,7 +342,76 @@
 
   /* assets: the standalone build embeds images */
   A.asset = function (p) { return window.ASSETS && window.ASSETS[p] ? window.ASSETS[p] : p; };
-  A.toast = function (msg) { var t = A.$('#toast'); if (!t) return; t.textContent = msg; t.classList.add('on'); clearTimeout(A.toast._t); A.toast._t = setTimeout(function () { t.classList.remove('on'); }, 2400); };
+  /* The live message and its controls are siblings so action labels aren't announced as updates.
+     Store only the user's anchoring preference. Never record messages across profiles. */
+  A.toast = function (msg) {
+    var live = A.$('#toast');
+    if (!live) return;
+    var panel = document.createElement('aside'), timer, expanded = false, pinned = false, origin, route, profile;
+    try { pinned = localStorage.getItem('miftah.notice.top') === '1'; } catch (ignore) { }
+    panel.className = 'notice'; panel.hidden = true;
+    live.parentNode.insertBefore(panel, live);
+    live.removeAttribute('role'); live.removeAttribute('aria-live');
+    var status = document.createElement('div'); status.className = 'notice-status';
+    status.setAttribute('role', 'status'); status.setAttribute('aria-live', 'polite');
+    panel.parentNode.appendChild(status);
+    var detail = document.createElement('button'), lock = document.createElement('button'), close = document.createElement('button');
+    detail.type = lock.type = close.type = 'button';
+    detail.className = 'notice-text'; lock.className = 'notice-pin'; close.className = 'notice-close';
+    detail.appendChild(live); panel.appendChild(detail); panel.appendChild(lock); panel.appendChild(close);
+    lock.innerHTML = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 4h12M8 4v6l-3 4v1h14v-1l-3-4V4M12 15v6"/></svg>';
+    close.innerHTML = A.icon('close', 18);
+    function paint() {
+      panel.classList.toggle('expanded', expanded);
+      panel.classList.toggle('pinned', pinned);
+      detail.setAttribute('aria-expanded', String(expanded));
+      lock.setAttribute('aria-pressed', String(pinned));
+      lock.title = A.L(['Pin to the top', 'تثبيت في الأعلى']);
+      lock.setAttribute('aria-label', lock.title);
+      close.setAttribute('aria-label', A.L(['Dismiss', 'إغلاق']));
+      detail.title = A.L(expanded ? ['Collapse message', 'طيّ الرسالة'] : ['Expand message', 'توسيع الرسالة']);
+    }
+    function pause() { clearTimeout(timer); }
+    function schedule() {
+      pause();
+      if (panel.hidden) return;
+      if (!expanded && !pinned && !panel.contains(document.activeElement) && !(window.matchMedia && matchMedia('(hover:hover)').matches && panel.matches(':hover')))
+        timer = setTimeout(hide, Math.min(10000, Math.max(3600, live.textContent.length * 70)));
+    }
+    function hide() {
+      pause();
+      var restore = panel.contains(document.activeElement);
+      panel.hidden = true; expanded = false; live.textContent = ''; status.textContent = '';
+      if (restore && origin && origin.isConnected) origin.focus({preventScroll:true});
+    }
+    A.dismissNotice = function (navigating) {
+      if (panel.hidden) return false;
+      if (navigating && profile === A.S.cur && route === A.route()) return false;
+      hide(); return true;
+    };
+    detail.onclick = function () { expanded = !expanded; paint(); schedule(); };
+    lock.onclick = function () {
+      pinned = !pinned; paint();
+      try { localStorage.setItem('miftah.notice.top', pinned ? '1' : '0'); } catch (ignore) { }
+      schedule();
+    };
+    close.onclick = hide;
+    panel.onpointerenter = pause; panel.onpointerleave = schedule;
+    panel.onfocusin = pause; panel.onfocusout = function () { setTimeout(schedule, 0); };
+    document.addEventListener('keydown', function (e) {
+      if (e.key === 'Escape' && !panel.hidden && !document.querySelector('.sheet[aria-modal],.dk-pal')) {
+        e.preventDefault(); e.stopPropagation(); hide();
+      }
+    }, true);
+    A.toast = function (message) {
+      if (!panel.contains(document.activeElement)) origin = document.activeElement;
+      route = A.route(); profile = A.S.cur;
+      status.textContent = String(message);
+      panel.hidden = false; live.textContent = String(message); detail.scrollTop = 0;
+      paint(); schedule();
+    };
+    A.toast(msg);
+  };
   A.motion = function () { return (A.S && A.S.motion) || 'calm'; };
   A.reduced = function () { return A.motion() === 'off' || (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches); };
   /* the rest of the Muṣḥaf loads only for those who have reached it */

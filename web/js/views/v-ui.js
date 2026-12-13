@@ -20,7 +20,7 @@
       items.forEach(function (it, i) { if (ql && it.t.toLowerCase().indexOf(ql) < 0) return; if (it.g && it.g !== last) { out += '<div class="pk-g">' + esc(it.g) + '</div>'; last = it.g; } out += '<button class="pk-row' + (String(it.v) === String(cur) ? ' on' : '') + '" data-i="' + i + '"><span>' + esc(it.t) + '</span>' + (String(it.v) === String(cur) ? tick : '') + '</button>'; });
       return out || '<p class="pk-none">' + esc(L(['Nothing found', 'لا نتائج'])) + '</p>';
     };
-    A.sheet(title, (items.length > 12 ? '<input class="tin pk-q" placeholder="' + esc(L(['Search', 'بحث'])) + '">' : '') + '<div class="pk-list">' + rows() + '</div>', function (sh) {
+    A.sheet(title, (items.length > 12 ? '<input class="tin pk-q" aria-label="' + esc(L(['Search', 'بحث'])) + '" placeholder="' + esc(L(['Search', 'بحث'])) + '">' : '') + '<div class="pk-list">' + rows() + '</div>', function (sh) {
       var list = A.$('.pk-list', sh), q = A.$('.pk-q', sh);
       var bind = function () { A.$$('.pk-row', list).forEach(function (b) { b.onclick = function () { var it = items[+b.dataset.i]; A.N.haptic('tick'); A.closeSheet(); done(it.v); }; }); };
       bind(); var on = A.$('.pk-row.on', list); if (on) list.scrollTop = on.offsetTop - list.offsetTop - 60;
@@ -30,8 +30,15 @@
   function wrapControl(el, text, open) {
     var b = document.createElement('button'); b.type = 'button'; b.className = 'pk'; b.innerHTML = '<span class="pk-t">' + esc(text()) + '</span>' + chev;
     var lbl = el.getAttribute('aria-label') || titleFor(el);
-    if (lbl) b.setAttribute('aria-label', lbl);
-    b.onclick = function (e) { e.preventDefault(); open(function () { A.$('.pk-t', b).textContent = text(); fire(el); }, !!el.closest('.sheet')); };
+    function sync() {
+      var value = text(), t = A.$('.pk-t', b);
+      if (t.textContent !== value) t.textContent = value;
+      b.disabled = el.disabled;
+      if (lbl) b.setAttribute('aria-label', lbl + ' · ' + value);
+    }
+    b.setAttribute('aria-haspopup', 'dialog'); sync();
+    el.addEventListener('change', sync);
+    b.onclick = function (e) { e.preventDefault(); if (el.disabled) return; open(function () { sync(); fire(el); }, !!el.closest('.sheet')); };
     el.parentNode.insertBefore(b, el.nextSibling); el.style.display = 'none'; el.dataset.ui = '1';
     if (el.id) { var fl = document.querySelector('label[for="' + el.id + '"]'); if (fl && !fl.dataset.pkBound) { fl.dataset.pkBound = '1'; fl.addEventListener('click', function (ev) { ev.preventDefault(); b.click(); }); } }
     if (el.style.width === 'auto') b.style.width = 'auto';
@@ -39,7 +46,7 @@
   function enhanceSelect(sel) {
     var label = function () { var o = sel.options[sel.selectedIndex]; return !o ? '' : /^[.…\s]*$/.test(o.textContent) ? L(['Choose', 'اختر']) : o.textContent; };
     wrapControl(sel, label, function (after, stack) {
-      var items = []; Array.prototype.forEach.call(sel.options, function (o) { var g = o.parentNode && o.parentNode.tagName === 'OPTGROUP' ? o.parentNode.label : ''; if (!o.disabled && !/^[.…\s]*$/.test(o.textContent)) items.push({ v: o.value, t: o.textContent, g: g }); });
+      var items = []; Array.prototype.forEach.call(sel.options, function (o) { var g = o.parentNode && o.parentNode.tagName === 'OPTGROUP' ? o.parentNode.label : ''; if (!o.disabled && !(g && o.parentNode.disabled) && !/^[.…\s]*$/.test(o.textContent)) items.push({ v: o.value, t: o.textContent, g: g }); });
       A.picker(titleFor(sel), items, sel.value, function (v) { sel.value = v; after(); }, { stack: stack });
     });
   }
@@ -63,7 +70,7 @@
             h += '<button class="cal-d' + (v === inp.value ? ' on' : '') + (v === today ? ' now' : '') + '" data-v="' + v + '"' + (off ? ' disabled' : '') + '>' + A.num(d) + '</button>';
           }
           host.innerHTML = h + '</div>';
-          A.$$('.cal-n', host).forEach(function (b) { b.onclick = function () { m += +b.dataset.d; if (m < 0) { m = 11; y--; } if (m > 11) { m = 0; y++; } draw(); }; });
+          A.$$('.cal-n', host).forEach(function (b) { b.onclick = function () { m += +b.dataset.d; if (m < 0) { m = 11; y--; } if (m > 11) { m = 0; y++; } draw(); A.$('.cal-n[data-d="' + b.dataset.d + '"]', host).focus({preventScroll:true}); }; });
           A.$$('.cal-d:not([disabled])', host).forEach(function (b) { b.onclick = function () { inp.value = b.dataset.v; A.closeSheet(); after(); }; });
         })();
       }, { stack: stack });
@@ -92,6 +99,7 @@
       card.insertBefore(row, h); row.appendChild(h);
     }
     var b = document.createElement('button'); b.type = 'button'; b.className = 'info'; b.setAttribute('aria-label', L(['What is this?', 'ما هذا؟'])); b.textContent = 'i';
+    b.setAttribute('aria-expanded', String(!p.hidden));
     b.onclick = function (e) {
       e.stopPropagation();
       if (card.classList.contains('shut')) {
@@ -99,7 +107,7 @@
         var k = card.dataset.accKey; if (k) openAcc[k] = true;
         var tg = row.querySelector('.acc-t'); if (tg) tg.setAttribute('aria-expanded', 'true');
       }
-      p.hidden = !p.hidden; b.classList.toggle('on', !p.hidden);
+      p.hidden = !p.hidden; b.setAttribute('aria-expanded', String(!p.hidden)); b.classList.toggle('on', !p.hidden);
     };
     row.appendChild(b);
   }
@@ -118,6 +126,12 @@
     h.innerHTML = ''; h.appendChild(btn);
     h.onclick = function () {
       var next = card.classList.contains('shut');
+      if (next && exclusive) {
+        requestAnimationFrame(function () {
+          if (btn.isConnected && btn.getBoundingClientRect().top < 72)
+            btn.scrollIntoView({block:'start',behavior:'instant'});
+        });
+      }
       if (next && exclusive && card.parentNode) {
         A.$$(':scope > .card.acc', card.parentNode).forEach(function (other) {
           if (other === card) return;
@@ -141,6 +155,8 @@
     more.forEach(function (t) { t.style.display = 'none'; });
     var b = document.createElement('button'); b.type = 'button'; b.className = 'tab' + (active ? ' on' : ''); b.className += ' tab-more'; var lb = document.createElement('span'); lb.className = 'tab-l'; lb.textContent = active ? active.textContent : L(['More', 'المزيد']); b.appendChild(lb); b.insertAdjacentHTML('beforeend', chev);
     b.onclick = function () { A.picker(L(['More', 'المزيد']), more.map(function (t) { return { v: t.getAttribute('href'), t: t.textContent }; }), active ? active.getAttribute('href') : '', function (h) { location.hash = h; }); };
+    b.setAttribute('aria-haspopup', 'dialog');
+    if (active) b.setAttribute('aria-current', 'page');
     row.appendChild(b);
   }
   function route() { return A.route ? A.route() : ''; }
@@ -158,6 +174,25 @@
   }
   window.__tidyNow = tidy;
   var t = 0, sched = function () { if (t) return; t = setTimeout(function () { t = 0; try { tidy(); } catch (e) { console.error(e); } }, 0); };
-  var start = function () { new MutationObserver(sched).observe(document.body, { childList: true, subtree: true }); sched(); };
+  /* Skip unrelated sky, timer, drawing and lesson mutations. Keep dynamic controls in sync. */
+  var start = function () {
+    new MutationObserver(function (records) {
+      for (var i = 0; i < records.length; i++) {
+        var rec = records[i], el = rec.target;
+        if (rec.type === 'attributes') {
+          if (el.dataset.ui && el.nextElementSibling && el.nextElementSibling.classList.contains('pk'))
+            el.nextElementSibling.disabled = el.disabled;
+          continue;
+        }
+        if (!rec.addedNodes.length || el.nodeType !== 1 || el.closest('.sky,.wel-sky,.notice,svg,canvas')) continue;
+        if (el.id === 'app' || el === document.body) { sched(); continue; }
+        for (var j = 0; j < rec.addedNodes.length; j++) {
+          var node = rec.addedNodes[j], query = 'select,input,.card,.tabs,.card>p';
+          if (node.nodeType === 1 && (node.matches(query) || node.querySelector(query))) { sched(); break; }
+        }
+      }
+    }).observe(document.body, {childList:true, subtree:true, attributes:true, attributeFilter:['disabled']});
+    sched();
+  };
   if (document.body) start(); else document.addEventListener('DOMContentLoaded', start);
 })();

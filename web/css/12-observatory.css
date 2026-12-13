@@ -1,0 +1,281 @@
+/* Unified Telemetry & Observatory Layer.
+   Primary chrome, headers, and hero cards stay on Miftāḥ's clear courtyard + brass
+   system (01-foundation + 09-experience). Precision dot-matrix and ticked dials live
+   strictly inside data-viz, dashboards, and subject marks — harmonised for Day & Dark modes. */
+
+/* ---------- Crisp subject emblems & Subject Index ---------- */
+.subject-mark{
+  width:46px;height:46px;flex:none;border-radius:14px;padding:7px;
+  background:var(--tint);color:var(--accent);
+  border:1px solid color-mix(in srgb,var(--accent) 16%,transparent);
+}
+.subject-mark.sm{width:34px;height:34px;padding:5px;border-radius:10px}
+.subject-index .subject-mark,.sr .subject-mark{
+  color:var(--h);
+  background:color-mix(in srgb,var(--h) 12%,var(--s2));
+  border-color:color-mix(in srgb,var(--h) 24%,transparent);
+}
+.subject-index .ti{gap:14px;align-items:center;text-align:start}
+.subject-index .ti :is(b,small){overflow-wrap:anywhere;white-space:normal}
+.subject-index .tl+.tl{margin-top:12px}
+@media(min-width:740px){
+  .tw.subject-index{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:12px}
+  .tw.subject-index>.tl{display:contents}
+  .tw.subject-index .ti{
+    margin:0;padding:18px;background:var(--s1);border:1px solid var(--line);
+    border-radius:18px;transition:border-color .16s,transform .16s var(--out),box-shadow .16s
+  }
+  .tw.subject-index .ti:hover{border-color:color-mix(in srgb,var(--h) 65%,var(--line2));box-shadow:var(--shadow)}
+  .tw.subject-index .ti .num{margin-inline-start:auto}
+  .tw.subject-index>.tl:first-child>.ti{
+    grid-column:1/-1;padding:22px 24px;
+    background:radial-gradient(ellipse at 0 0,#164f50,transparent 78%),linear-gradient(120deg,#123d42,#0d2531);
+    color:#fffaf0;border-color:rgba(244,214,152,.28);box-shadow:0 14px 28px -20px #001c22aa
+  }
+  .tw.subject-index>.tl:first-child>.ti .subject-mark{
+    background:rgba(255,255,255,.09);color:#f4d698;border-color:rgba(244,214,152,.28)
+  }
+  .tw.subject-index>.tl:first-child>.ti b{color:#fffaf0;font-size:20px}
+  .tw.subject-index>.tl:first-child>.ti small{color:#d3e6e2;font-size:15px}
+  .tw.subject-index .ti{min-height:112px}
+  .tw.subject-index .ti b{font-size:18px}
+  .tw.subject-index .ti small{font-size:14px}
+  .tw.subject-index .subject-mark{width:56px;height:56px;padding:8px}
+}
+
+/* ---------- Precision Ticked Radial Metric Dial ---------- */
+.m-dial{position:relative;display:grid;place-items:center;flex:none}
+.m-dial svg{position:absolute;inset:0;width:100%;height:100%}
+.m-dial line{stroke-width:3.2;stroke-linecap:round}
+.m-dial line.dim{stroke:color-mix(in srgb,var(--t2) 22%,transparent)}
+.m-dial line.lit{stroke:var(--accent)}
+.m-dial.tone-gold line.lit{stroke:var(--gold)}
+.m-dial.tone-ok line.lit{stroke:var(--ok)}
+.m-dial.tone-warn line.lit{stroke:var(--gold2)}
+.m-dial.tone-bad line.lit{stroke:var(--bad)}
+.m-dial .m-dial-in{fill:none;stroke:color-mix(in srgb,var(--t2) 20%,transparent);stroke-width:1.4;stroke-dasharray:1.4 4.2}
+.m-dial b{position:relative;font-size:14px;font-weight:700;font-variant-numeric:tabular-nums;color:var(--t1);line-height:1}
+
+/* ---------- 7-Day Dot-Matrix Practice Observatory ---------- */
+.week-panel,.key-columns{grid-column:1/-1;min-width:0}
+.week-panel{
+  container-type:inline-size;contain:layout style;border-radius:20px;padding:clamp(15px,2.2vw,24px);
+  background:radial-gradient(ellipse at 0 80%,#154d52,transparent 72%),linear-gradient(140deg,#0f333c,#0b202b);
+  border:1px solid rgba(244,214,152,.2);
+  box-shadow:0 16px 32px -22px rgba(4,20,28,.75),inset 0 1px rgba(255,255,255,.08);
+  color:#f5faf7;font-variant-numeric:tabular-nums;margin-bottom:16px
+}
+[data-theme=dark] .week-panel{
+  background:radial-gradient(ellipse at 0 80%,#134247,transparent 72%),linear-gradient(145deg,#0d2330,#091721);
+  border-color:rgba(140,226,204,.16)
+}
+.week-body,.week-info,.week-detail{display:flex;align-items:center;justify-content:space-between;gap:14px}
+.week-info{flex-direction:column;flex:1;align-items:center}
+.week-info h2{font-size:18px;color:#fffaf0;font-weight:700;line-height:1.25;letter-spacing:-.01em}
+.week-face{position:relative;display:grid;place-content:center;text-align:center;width:136px;aspect-ratio:1}
+.week-face svg{position:absolute;inset:0;width:100%}
+.week-face strong{font-size:28px;line-height:1;color:#fffaf0}
+.week-face em{font-size:16px;font-style:normal;color:#bfd5d8}
+.week-face small{font-size:12px;color:#d6eae6;line-height:1.5;margin-top:2px}
+.week-panel button{color:#d4e6e4;font-size:13px;min-height:44px;border-radius:12px;border:1px solid transparent;transition:background-color .16s,border-color .16s,color .16s}
+.week-panel button:focus-visible{outline:2px solid #f4d698;outline-offset:2px}
+.week-info button{background:rgba(255,255,255,.07);border-color:rgba(255,255,255,.12);padding-inline:14px;font-weight:600}
+.week-panel button:hover,.week-panel button[aria-pressed=true]{background:rgba(255,255,255,.11);border-color:rgba(244,214,152,.55);color:#ffe4a8}
+.week-plot{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));flex:2.3;max-width:720px;gap:2px}
+.week-plot button{display:grid;grid-template-rows:auto 116px auto;align-items:center;justify-items:center;padding:8px 2px;gap:7px;min-width:0;touch-action:manipulation;transition:transform .18s var(--out),background-color .16s,border-color .16s}
+@media(hover:hover){.week-plot button:hover{transform:translateY(-2px)}}
+.week-plot button:active{transform:scale(.97)}
+.week-plot button b{font-size:15px;font-weight:700;color:#fffaf0}
+.week-plot button small{font-size:12px;font-weight:600;color:#c3dbda}
+.week-plot i,.week-plot i span{display:block;width:100%;background:radial-gradient(circle,rgba(255,255,255,.17) 1.9px,transparent 2.4px) center bottom / 8px 8px repeat}
+.week-plot i{display:flex;align-items:end;height:100%;width:min(82%,38px);border-radius:6px;overflow:hidden}
+.week-plot i span{transform-origin:bottom;will-change:transform;min-height:8px;background-image:radial-gradient(circle,#8ce2cc 2.5px,transparent 2.9px);transition:filter .18s}
+.week-plot button:hover i span,.week-plot [aria-pressed=true] i span{filter:brightness(1.12)}
+.week-plot [aria-pressed=true] i span{background-image:radial-gradient(circle,#f4d698 2.6px,transparent 3px)}
+.week-plot i span[data-zero]{min-height:0}
+.week-empty .week-plot button b{color:rgba(212,230,228,.45)}
+.week-detail{border-top:1px solid rgba(255,255,255,.14);padding-top:14px;margin-top:14px;flex-wrap:wrap}
+.week-detail strong{font-size:15px;font-weight:600;color:#fffaf0}
+.week-detail div{display:flex;flex-wrap:wrap;gap:8px 18px;align-items:center}
+.week-detail span{display:flex;align-items:baseline;gap:6px;color:#d6eae6;font-size:14px}
+.week-detail b{color:var(--tone);font-size:18px}
+.week-zero-cta small{color:#c6dedb;font-size:13px}
+.week-panel .week-zero-cta a.btn.pri{background:linear-gradient(110deg,#ffebba,#f1c779 85%);color:#1f170b;border-radius:11px;min-height:40px;padding:0 14px;font-size:14px;font-weight:700;box-shadow:0 4px 12px rgba(0,0,0,.22)}
+.week-detail .review-list{flex:1 0 100%;min-width:0;margin-top:4px}
+.review-list summary{display:list-item;cursor:pointer;min-height:44px;padding-block:10px;color:#f4d698;font-size:14px;font-weight:600;line-height:1.5;border-top:1px solid rgba(255,255,255,.14)}
+.review-list summary:focus-visible{outline:2px solid #f4d698}
+.review-list ul{list-style:none;margin:0;padding:4px 0 0;display:grid;gap:8px;grid-template-columns:repeat(auto-fit,minmax(min(180px,100%),1fr))}
+.review-list li{display:grid;gap:3px;overflow-wrap:anywhere;border-inline-start:2px solid #8ce2cc;padding-inline:10px}
+.review-list small{color:#b6d9d6;font-size:12px}
+.review-list .rev-go{display:grid;gap:2px;text-align:start;padding:4px 6px;margin:-4px -6px;min-height:40px;border-radius:8px;color:#fffaf0;border:0}
+.review-list .rev-go:hover{background:rgba(255,255,255,.1);color:#ffe4a8}
+@container(max-width:540px){
+  .week-body{display:block}
+  .week-info{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 10px;align-items:center}
+  .week-info button{justify-self:start;font-size:13px}
+  .week-face{width:98px;grid-column:2;grid-row:1/span 2}
+  .week-face strong{font-size:21px}
+  .week-face small{font-size:11px}
+  .week-plot{margin-top:10px}
+  .week-plot button{grid-template-rows:auto 84px auto}
+  .week-plot button small{font-size:11px}
+  .week-detail{gap:8px}
+  .week-detail div{gap:8px;justify-content:space-between;width:100%}
+  .week-detail span{display:grid;font-size:13px;gap:2px}
+}
+@container(max-width:310px){
+  .week-plot button small{font-size:10px}
+  .week-info h2{font-size:16px}
+  .week-face{width:88px}
+  .week-face small{font-size:10px}
+  .week-detail span{font-size:12px}
+}
+
+/* ---------- Upgraded Telemetry KPI Strip (Teen Record & Parent Dashboard) ---------- */
+.rec-kpis{
+  display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-bottom:16px
+}
+@media(min-width:860px){
+  .rec-kpis{grid-template-columns:repeat(4,minmax(0,1fr));gap:14px}
+}
+.rkpi{
+  position:relative;contain:layout style;display:flex;align-items:center;gap:14px;
+  padding:16px 18px;border-radius:18px;background:var(--s1);
+  border:1px solid var(--line);box-shadow:var(--shadow);
+  min-width:0;text-align:start;transition:border-color .16s,transform .16s var(--out)
+}
+a.rkpi:hover{border-color:color-mix(in srgb,var(--accent) 55%,var(--line2));transform:translateY(-1px)}
+.rkpi-ic{
+  width:46px;height:46px;border-radius:14px;flex:none;display:grid;place-items:center;
+  background:var(--tint);color:var(--accent);
+  border:1px solid color-mix(in srgb,var(--accent) 18%,transparent)
+}
+.rkpi-ic.gold{background:var(--gold-soft);color:var(--gold);border-color:var(--gold-line)}
+.rkpi-body{flex:1;min-width:0;display:grid;gap:3px}
+.rkpi-lbl{font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:var(--t3)}
+[lang=ar] .rkpi-lbl{text-transform:none;letter-spacing:0;font-size:13px}
+.rkpi-val{font-size:28px;font-weight:700;line-height:1.05;color:var(--t1);font-variant-numeric:tabular-nums}
+.rkpi-sub{font-size:13px;color:var(--t2);line-height:1.35;overflow-wrap:anywhere}
+.rkpi-cta{font-size:13px;font-weight:700;color:var(--accent);display:inline-flex;align-items:center;gap:4px;margin-top:2px}
+.rkpi-tiers{display:flex;gap:3px;height:6px;margin-top:4px;border-radius:99px;overflow:hidden;background:color-mix(in srgb,var(--t2) 14%,transparent)}
+.rkpi-tiers i{display:block;height:100%;border-radius:99px}
+.rkpi-tiers .t-f{background:var(--gold)}
+.rkpi-tiers .t-p{background:var(--accent)}
+.rkpi-tiers .t-d{background:var(--ok)}
+@media(max-width:440px){
+  .rkpi{padding:12px;gap:10px;flex-direction:column;align-items:flex-start}
+  .rkpi-val{font-size:24px}
+}
+
+/* ---------- Balanced 2-Column Student Record Layout (Zero Blank Void!) ---------- */
+.tw.student-record{display:block}
+.rec-grid{display:grid;grid-template-columns:minmax(0,1fr);gap:16px;align-items:start}
+.rec-left,.rec-right{display:grid;gap:14px;min-width:0;align-content:start}
+.rec-left .week-panel{margin-bottom:0}
+@media(min-width:900px){
+  .rec-grid{grid-template-columns:minmax(0,1.16fr) minmax(0,1fr);gap:18px}
+}
+@media(min-width:880px){
+  .key-columns:has(.lamps){display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.25fr);gap:20px;align-items:start}
+}
+
+/* ---------- Focus / Due-for-Recall Card ---------- */
+.rec-focus-list{display:grid;gap:8px;margin-top:10px}
+.rec-focus-item{
+  display:flex;align-items:center;gap:12px;width:100%;padding:11px 12px;
+  border-radius:14px;background:var(--s2);border:1px solid var(--line);
+  text-align:start;color:var(--t1);min-height:52px;transition:border-color .16s,background-color .16s
+}
+.rec-focus-item:hover{background:var(--tint);border-color:color-mix(in srgb,var(--h,var(--accent)) 55%,var(--line2))}
+.rec-focus-item .grow{min-width:0;display:grid;gap:2px}
+.rec-focus-item b{font-size:15px;line-height:1.3;overflow-wrap:anywhere}
+.rec-focus-item small{font-size:12px;color:var(--t2)}
+.rec-pill{
+  flex:none;font-size:12px;font-weight:700;font-variant-numeric:tabular-nums;
+  padding:4px 9px;border-radius:999px;white-space:nowrap;
+  background:var(--tint);color:var(--accent)
+}
+.rec-pill.ok{background:color-mix(in srgb,var(--ok) 16%,transparent);color:var(--ok)}
+.rec-pill.warn{background:var(--gold-soft);color:var(--gold)}
+.rec-pill.bad{background:color-mix(in srgb,var(--bad) 16%,transparent);color:var(--bad)}
+
+/* ---------- Redesigned Subject Mastery Rows (Teen Record + Parent Dashboard) ---------- */
+.record-subjects{padding:18px 20px;contain:layout style}
+.record-subjects .rs-head{display:flex;align-items:baseline;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:4px}
+.record-subjects .rs-head h3{margin:0;font-size:18px}
+.record-subjects .rs-sub{font-size:13px;color:var(--t2);margin:0 0 14px;line-height:1.45}
+.record-subjects .sr{
+  display:grid;grid-template-columns:auto minmax(0,1fr) auto;
+  grid-template-areas:"ic top pills" "ic bar meta";
+  align-items:center;gap:6px 12px;padding:12px 10px;margin-inline:-10px;
+  border-radius:14px;border-top:1px solid var(--line);
+  transition:background-color .15s
+}
+.record-subjects .sr:first-of-type{border-top:0}
+.record-subjects .sr:hover{background:var(--s2)}
+.record-subjects .sr .subject-mark{grid-area:ic}
+.record-subjects .sr-top{grid-area:top;display:flex;align-items:center;gap:8px;min-width:0;flex-wrap:wrap}
+.record-subjects .sr-n{font-size:15px;font-weight:700;color:var(--t1);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.record-subjects .sr-yr{
+  font-size:11px;font-weight:700;padding:2px 7px;border-radius:999px;
+  background:var(--s2);color:var(--t2);border:1px solid var(--line);white-space:nowrap
+}
+.record-subjects .sr-pills{grid-area:pills;display:flex;align-items:center;gap:6px;justify-self:end}
+.record-subjects .sr-b{
+  grid-area:bar;display:block;height:8px;border-radius:999px;overflow:hidden;
+  background-color:color-mix(in srgb,var(--t2) 10%,transparent);
+  background-image:radial-gradient(circle,color-mix(in srgb,var(--t2) 28%,transparent) 1.6px,transparent 2px);
+  background-size:7px 8px;background-position:left center
+}
+.record-subjects .sr-b i{
+  display:block;height:100%;border-radius:999px;background:var(--h);
+  transform-origin:left center;will-change:transform;transition:width .35s var(--out)
+}
+[dir=rtl] .record-subjects .sr-b i{transform-origin:right center}
+.record-subjects .sr-b i.has-any{min-width:10px}
+.record-subjects .sr-meta{grid-area:meta;font-size:12px;color:var(--t2);font-variant-numeric:tabular-nums;white-space:nowrap;justify-self:end}
+
+/* Upgrade Parent Dashboard subject bars & KPI cards to match the same visual language */
+body[data-view=parent] .sr{padding:11px 6px;margin-inline:-6px;border-radius:12px}
+body[data-view=parent] .sr:hover{background:var(--s2)}
+body[data-view=parent] .sr-b{
+  height:7px;border-radius:999px;
+  background-color:color-mix(in srgb,var(--t2) 10%,transparent);
+  background-image:radial-gradient(circle,color-mix(in srgb,var(--t2) 26%,transparent) 1.5px,transparent 2px);
+  background-size:7px 7px
+}
+body[data-view=parent] .sr-b i{background:var(--h);border-radius:999px}
+body[data-view=parent] .sr-b i.has-any{min-width:8px}
+body[data-view=parent] .kpi{border-radius:16px;box-shadow:var(--shadow)}
+body[data-view=parent] .kpi .mb i{border-radius:4px;background:radial-gradient(circle,color-mix(in srgb,var(--t2) 45%,transparent) 1.6px,transparent 2px) center bottom / 5px 5px repeat}
+body[data-view=parent] .kpi .mb i.now{background:var(--accent)}
+
+/* Child My Keys: dot-matrix lamp track harmony */
+.lamp-bar{
+  background-color:color-mix(in srgb,var(--t2) 10%,transparent);
+  background-image:radial-gradient(circle,color-mix(in srgb,var(--t2) 28%,transparent) 1.5px,transparent 2px);
+  background-size:7px 7px
+}
+
+/* Resource tier badge in Teaching Resources catalogue */
+.lib-tier{
+  display:inline-flex;align-items:center;align-self:flex-start;gap:5px;font-size:11px;font-weight:700;
+  padding:3px 10px;border-radius:999px;margin-bottom:6px;
+  background:var(--tint);color:var(--accent)
+}
+.lib-tier.uni{background:var(--gold-soft);color:var(--gold)}
+.lib-tier.madinah{background:color-mix(in srgb,var(--ok) 15%,transparent);color:var(--ok)}
+
+@media(prefers-reduced-motion:no-preference){
+  body[data-motion=full] .week-plot i span{animation:plot-in .48s var(--delay) cubic-bezier(.16,1,.3,1) backwards}
+  body[data-motion=full] .week-face .wf-lit{animation:tick-in .24s calc(var(--ti,0) * 10ms) ease-out backwards}
+  body[data-motion=full] .m-dial line.lit{animation:tick-in .22s calc(var(--ti,0) * 14ms) ease-out backwards}
+  body[data-motion=full] .record-subjects .sr-b i{animation:bar-in .5s cubic-bezier(.16,1,.3,1) backwards}
+  body[data-motion=full] .subject-mark path{animation:pen-in .85s ease-out}
+  body:not([data-motion=off]) .week-detail.wd-swap{animation:detail-in .2s var(--out)}
+}
+@keyframes plot-in{from{transform:scaleY(.05);opacity:.2}}
+@keyframes tick-in{from{opacity:.15}}
+@keyframes bar-in{from{transform:scaleX(0)}}
+@keyframes detail-in{from{opacity:.35;transform:translateY(4px)}}
+@keyframes pen-in{from{stroke-dasharray:380;stroke-dashoffset:380}to{stroke-dasharray:380;stroke-dashoffset:0}}

@@ -13,7 +13,7 @@ body[data-age="3"] .sc-t,body[data-age="4"] .sc-t{font-size:16.5px;font-weight:5
 .btn.pri,body[data-age] .btn.pri{color:#1a1206}
 body[data-age="3"] .btn.pri,body[data-age="4"] .btn.pri,body[data-view=parent] .btn.pri,.fab{background:var(--gold2);color:var(--on-gold)}
 /* nothing reads through the bottom bar */
-.nav{isolation:isolate}.nav::before{content:'';position:absolute;inset:-22px -20px -40px;z-index:-1;background:linear-gradient(to top,var(--bg) 62%,transparent);pointer-events:none}
+.nav{isolation:isolate}.nav::before{content:'';position:absolute;inset:-22px -11px -40px;z-index:-1;background:linear-gradient(to top,var(--bg) 62%,transparent);pointer-events:none}
 
 /* the door */
 .dr{position:fixed;inset:0;z-index:70;overflow:hidden;cursor:pointer}
@@ -28,7 +28,8 @@ body[data-age="3"] .btn.pri,body[data-age="4"] .btn.pri,body[data-view=parent] .
 .dr-leaf.r{left:50%;transform-origin:right center}
 .dr-leaf.l>i{background:linear-gradient(90deg,rgba(10,5,2,.2),rgba(10,5,2,1))}
 .dr-leaf.r>i{background:linear-gradient(270deg,rgba(10,5,2,.2),rgba(10,5,2,1))}
-.dr-gap{position:absolute;left:49.2%;width:1.6%;top:12%;height:83%;opacity:0;background:rgb(var(--glow));filter:blur(9px);mix-blend-mode:screen;pointer-events:none}
+.dr-gap{position:absolute;left:49%;width:2%;top:12%;height:83%;opacity:0;background:radial-gradient(ellipse at 50% 50%,#fff7df,rgb(var(--glow)) 55%,transparent 100%);filter:blur(8px);mix-blend-mode:screen;pointer-events:none;will-change:transform,opacity}
+.dr-rays{position:absolute;left:18%;right:18%;top:14%;height:80%;opacity:0;pointer-events:none;mix-blend-mode:screen;will-change:transform,opacity;background:radial-gradient(ellipse at 50% 48%,rgba(255,246,216,.85),rgba(var(--glow),.52) 38%,rgba(var(--glow),.12) 68%,transparent 86%);filter:blur(12px)}
 .dr-plate{position:absolute;left:3%;top:48%;width:27%;height:auto;filter:drop-shadow(0 4px 5px rgba(0,0,0,.55))}
 .dr-key{position:absolute;left:16.5%;top:55%;height:30%;width:auto;opacity:0;transform-origin:48% 100%;filter:drop-shadow(0 6px 6px rgba(0,0,0,.4))}
 
@@ -106,12 +107,17 @@ body[data-age="0"] .hf-tier,body[data-age="1"] .hf-tier{font-size:16px;font-weig
 .hello .hello-d.dates>span{white-space:normal}
 
 /* the welcome: the carved door, and one clear way in */
-.wel-door{position:relative;height:min(38vh,320px);aspect-ratio:2/3;margin:6px auto 4px;cursor:pointer;filter:drop-shadow(0 24px 40px rgba(0,0,0,.55))}
+.wel-door{position:relative;height:min(38vh,320px);aspect-ratio:2/3;margin:6px auto 4px;cursor:pointer;filter:drop-shadow(0 24px 40px rgba(0,0,0,.55));perspective:920px;perspective-origin:50% 54%}
 .wel-door img{position:absolute;display:block;user-select:none;-webkit-user-drag:none}
-.wel-door .wd-f{inset:0;width:100%;height:100%}
-.wel-door .wd-l,.wel-door .wd-r{top:11.78%;height:83.66%;width:36.57%}
-.wel-door .wd-l{left:13.48%}.wel-door .wd-r{left:50%}
-.wel-door .wd-glow{position:absolute;left:49%;width:2%;top:13%;height:80%;background:rgb(255,214,150);filter:blur(8px);opacity:.35;mix-blend-mode:screen;animation:wdg 3.2s ease-in-out infinite}
+.wel-door .wd-f{inset:0;width:100%;height:100%;pointer-events:none}
+.wel-door .wd-l,.wel-door .wd-r{top:11.78%;height:83.66%;width:36.57%;transition:transform .42s cubic-bezier(.22,1,.36,1);will-change:transform}
+.wel-door .wd-l{left:13.48%;transform-origin:left center}.wel-door .wd-r{left:50%;transform-origin:right center}
+@media(hover:hover){
+  .wel-door:hover .wd-l,.wel-split:has(.wel-go:hover,.wel-go:focus-visible) .wel-door .wd-l{transform:rotateY(11deg)}
+  .wel-door:hover .wd-r,.wel-split:has(.wel-go:hover,.wel-go:focus-visible) .wel-door .wd-r{transform:rotateY(-11deg)}
+  .wel-door:hover .wd-glow,.wel-split:has(.wel-go:hover,.wel-go:focus-visible) .wel-door .wd-glow{opacity:.78;transform:scaleX(1.8)}
+}
+.wel-door .wd-glow{position:absolute;left:49%;width:2%;top:13%;height:80%;background:rgb(255,218,152);filter:blur(8px);opacity:.35;mix-blend-mode:screen;animation:wdg 3.2s ease-in-out infinite;transition:opacity .35s,transform .35s;pointer-events:none}
 @keyframes wdg{0%,100%{opacity:.18}50%{opacity:.5}}
 html[data-motion=off] .wel-door .wd-glow,html[data-motion=calm] .wel-door .wd-glow{animation:none}
 .wel-plate{width:170px;margin:6px auto}
@@ -203,10 +209,8 @@ html.is-desk body.has-rail .ink-v{inset-inline-start:var(--rail)}
 
 /* both calendars on one line. Every piece carries its dot in front of it, and the line is clipped by one dot's width at its
    start: a piece that begins a line hides its dot, so a dot only ever shows between two pieces on the same line */
-.dates{display:flex;flex-wrap:wrap;align-items:baseline;row-gap:1px;margin-inline-start:-14px;clip-path:inset(-6px -6px -6px 14px)}
-[dir=rtl] .dates,html[dir=rtl] .dates{clip-path:inset(-6px 14px -6px -6px)}
-.dates>span{position:relative;padding-inline-start:14px;white-space:nowrap}
-.dates>span::before{content:"·";position:absolute;inset-inline-start:4px;opacity:.7}
+.dates{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 12px}
+.dates>span{min-width:0;white-space:normal;overflow-wrap:anywhere}
 /* the greeting on the picture is narrow: the two dates sit on their own lines */
 .hello .hello-d.dates{display:flex;flex-direction:column;align-items:flex-start;row-gap:0;margin-inline-start:0;clip-path:none}.hello .hello-d.dates>span{padding-inline-start:0}.hello .hello-d.dates>span::before{content:none}
 .fday-h .chip2{flex:none;white-space:nowrap}

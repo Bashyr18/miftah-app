@@ -118,6 +118,15 @@
     var at = function (v) { return ((v - lo) / (hi - lo) * 100) + '%'; };
     var ticks = ''; for (var i = lo; i <= hi; i++) ticks += '<button class="nl-t' + (i === from ? ' at' : '') + '" data-v="' + i + '" style="left:' + at(i) + '"><b>' + N(i) + '</b></button>';
     c.el.innerHTML = '<div class="nl-eq" dir="ltr">' + N(from) + ' ' + (s.op || (to >= from ? '+' : '−')) + ' ' + N(Math.abs(to - from)) + ' = ?</div><div class="nl' + (hi - lo > 12 ? ' dense' : '') + (lo > 0 ? ' cut-l' : '') + (hi < max ? ' cut-r' : '') + '" dir="ltr"><div class="nl-rail"></div>' + ticks + '<div class="nl-tok" style="left:' + at(from) + '">' + A.art('key', 30) + '</div></div>';
+    // Provide a large choice surface when ticks would overlap at this width.
+    var axis = $('.nl',c.el);
+    var picks = document.createElement('div'); picks.className='nl-picks'; picks.dir='ltr';
+    for (var j=lo;j<=hi;j++) {
+      var target=document.createElement('button'); target.type='button'; target.dataset.v=j; target.textContent=N(j);
+      target.onclick=function () { $('.nl-t[data-v="'+this.dataset.v+'"]',axis).click(); };
+      picks.appendChild(target);
+    }
+    axis.after(picks);
     var tok = $('.nl-tok', c.el);
     function hopTo(v, cb) {
       var cur = from, dir = v > from ? 1 : -1, i = 0, steps = Math.abs(v - from);
@@ -183,7 +192,20 @@
     var g = ''; for (var r = 1; r <= R; r++) for (var q = 1; q <= R; q++) g += '<button class="ar-c" data-r="' + r + '" data-c="' + q + '" aria-label="' + r + ' × ' + q + '"></button>';
     c.el.innerHTML = '<div class="ar-read" dir="ltr">' + (s.showFact ? '' : '') + '<b class="ar-out">0 × 0</b></div><div class="ar-grid" dir="ltr" style="--n:' + R + '">' + g + '</div><div class="tf-go"><button class="btn pri big">' + A.icon('check', 22) + '<span>' + esc(T('Check')) + '</span></button></div>';
     var out = $('.ar-out', c.el), cells = $$('.ar-c', c.el);
-    function paint() { cells.forEach(function (b) { b.classList.toggle('on', +b.dataset.r <= sel[0] && +b.dataset.c <= sel[1]); }); out.textContent = N(sel[0]) + ' × ' + N(sel[1]) + ' = ' + N(sel[0] * sel[1]); }
+    var adjust = document.createElement('div'); adjust.className='ar-adjust';
+    var options = '<option value="0" disabled>–</option>';
+    for (var i=1;i<=R;i++) options+='<option value="'+i+'">'+N(i)+'</option>';
+    [['Rows','الصفوف'],['Columns','الأعمدة']].forEach(function (label,index) {
+      var field=document.createElement('label'); field.textContent=L(label);
+      var choice=document.createElement('select'); choice.innerHTML=options; choice.value='0';
+      choice.onchange=function () { sel[index]=Number(choice.value); paint(); };
+      field.appendChild(choice); adjust.appendChild(field);
+    });
+    $('.ar-grid',c.el).after(adjust);
+    out.setAttribute('aria-live','polite');
+    function paint() {
+      adjust.querySelectorAll('select').forEach(function (el,i) { el.value=String(sel[i]); });
+      cells.forEach(function (b) { b.classList.toggle('on', +b.dataset.r <= sel[0] && +b.dataset.c <= sel[1]); }); out.textContent = N(sel[0]) + ' × ' + N(sel[1]) + ' = ' + N(sel[0] * sel[1]); }
     cells.forEach(function (b) { b.onclick = function () { sel = [+b.dataset.r, +b.dataset.c]; Fx.tap(); paint(); }; });
     /* a finger can also slide to the corner: the rectangle follows it, which is easier than hitting one small cell */
     var grid = $('.ar-grid', c.el), dragging = false;
