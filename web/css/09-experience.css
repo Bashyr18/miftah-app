@@ -54,16 +54,13 @@ body[data-view=parent] :is(.wrap,.dwrap) :is(button,input,textarea,a){scroll-mar
 .wel-copy .wel-sub{font-family:var(--interface);font-weight:500;font-size:clamp(14px,1.8vw,17px);color:#b8d4d6;line-height:1.45;max-width:38ch}
 [lang=ar] .wel-copy .wel-sub{font-family:var(--f-ui-ar)}
 .wel-hadith{
-  margin:4px 0 2px;padding:14px 16px;border-radius:16px;width:100%;
-  background:linear-gradient(135deg,rgba(16,52,60,.62),rgba(9,24,36,.72));
-  border:1px solid rgba(244,214,152,.28);border-inline-start:3px solid #f4d698;
-  box-shadow:0 12px 28px -18px rgba(0,0,0,.65),inset 0 1px rgba(255,255,255,.08);
-  display:grid;gap:6px;text-align:start
+  margin:4px 0 2px;padding:12px 0 2px;width:100%;max-width:40ch;
+  border-top:1px solid rgba(244,214,152,.22);
+  display:grid;gap:6px;text-align:inherit
 }
-.wel-hadith .wel-had-ar{font-family:var(--f-ar);font-size:clamp(18px,2.5vw,22px);line-height:1.75;color:#fff5dc;margin:0;text-align:end}
-[dir=rtl] .wel-hadith .wel-had-ar{text-align:start}
-.wel-hadith .wel-had-en{font-family:var(--interface);font-size:clamp(13.5px,1.5vw,15px);line-height:1.52;color:#dceae9;font-weight:500;margin:0}
-.wel-hadith cite{font-style:normal;font-size:12px;font-weight:700;letter-spacing:.04em;color:#f4d698;opacity:.92}
+.wel-hadith .wel-had-ar{font-family:var(--f-ar);font-size:clamp(19px,2.6vw,23px);line-height:1.75;color:#fff6e0;margin:0;text-shadow:0 2px 12px rgba(2,10,22,.65)}
+.wel-hadith .wel-had-en{font-family:var(--interface);font-size:clamp(13.5px,1.5vw,15px);line-height:1.52;color:rgba(226,238,242,.88);font-weight:450;margin:0}
+.wel-hadith cite{font-style:normal;font-size:12px;font-weight:600;letter-spacing:.05em;color:#f1cf8b;opacity:.88}
 [lang=ar] .wel-hadith cite{letter-spacing:0}
 .wel-copy .wel-lang,.wel-copy .wel-go{width:100%;max-width:100%;min-width:0;border-radius:14px}
 .wel-copy .wel-lang{margin-top:6px;background:#060d1d80;border:1px solid #c3d6ec42;padding:4px;gap:4px}
