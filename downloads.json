@@ -1,24 +1,24 @@
 {
- "updated": "2026-12-13T12:06:44Z",
+ "updated": "2026-12-13T17:50:10Z",
  "total": {
-  "android": 32,
-  "windows": 46,
-  "all": 78
+  "android": 34,
+  "windows": 51,
+  "all": 85
  },
  "releases": [
   {
    "tag": "v2.10.0",
    "name": "Miftāḥ v2.10.0",
    "published": "2026-12-13",
-   "android": 0,
-   "windows": 0
+   "android": 1,
+   "windows": 3
   },
   {
    "tag": "v2.9.0",
    "name": "Miftāḥ 2.9.0",
    "published": "2026-12-04",
-   "android": 0,
-   "windows": 1
+   "android": 1,
+   "windows": 3
   },
   {
    "tag": "v2.8.1",
@@ -258,8 +258,8 @@
   },
   {
    "date": "2026-12-13",
-   "android": 32,
-   "windows": 46
+   "android": 34,
+   "windows": 51
   }
  ]
 }
