@@ -1,5 +1,5 @@
 {
- "updated": "2026-12-17T09:55:11Z",
+ "updated": "2026-12-18T09:40:09Z",
  "total": {
   "android": 34,
   "windows": 51,
@@ -278,6 +278,11 @@
   },
   {
    "date": "2026-12-17",
+   "android": 34,
+   "windows": 51
+  },
+  {
+   "date": "2026-12-18",
    "android": 34,
    "windows": 51
   }
