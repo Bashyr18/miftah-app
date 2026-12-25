@@ -54,12 +54,7 @@ PASS="${MIFTAH_KS_PASS:-$(sed -n 's/^storePassword=//p' "$KS_DIR/keystore.proper
 
 echo "[1/8] content and checks"
 "$PY" tools/build_content.py >/dev/null
-node tools/test.js | tail -1
-node tools/smoke.js | tail -1
-node --test tools/sync-regression.js | tail -8
-node tools/teach-check.js | tail -1
-node tools/strings.js | head -1
-node tools/bridge-check.js
+node tools/checks.js
 
 echo "[2/8] stage web assets"
 "$PY" tools/bundle.py web "$OUT/assets/www"
@@ -99,10 +94,12 @@ if [ "${FINAL:-0}" = "1" ] && [ -f tools/.bin/bundletool.jar ]; then
   sed '/android:name="android.permission.REQUEST_INSTALL_PACKAGES"/d' android/AndroidManifest.xml > "$OUT/play-manifest.xml"
   "$BT/aapt2$EXE" link --proto-format -o "$OUT/proto.apk" -I "$AJ" --manifest "$OUT/play-manifest.xml" \
     --min-sdk-version 26 --target-sdk-version 36 --version-code "$VCODE" --version-name "$VNAME" --auto-add-overlay "$OUT/res.zip"
-  "$PY" tools/aab.py "$OUT/proto.apk" "$OUT/assets" "$OUT/dex/classes.dex" "$OUT/base.zip" >/dev/null
+  "$PY" tools/play_build.py "$OUT" "$AJ" "$BT/lib/d8.jar"
+  "$PY" tools/aab.py "$OUT/proto.apk" "$OUT/assets" "$OUT/play.dex" "$OUT/base.zip" >/dev/null
   rm -f "$DIST/$APP.aab"
   java -jar tools/.bin/bundletool.jar build-bundle --modules="$OUT/base.zip" --output="$DIST/$APP.aab"
   jarsigner -keystore "$KS" -storepass "$PASS" -keypass "$PASS" -sigalg SHA256withRSA -digestalg SHA-256 "$DIST/$APP.aab" "$ALIAS" >/dev/null
+  "$PY" tools/play_build.py "$DIST/$APP.aab"
   ls -la "$DIST/$APP.aab"
 fi
 ls -la "$DIST/$APP.apk"

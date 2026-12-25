@@ -114,7 +114,7 @@
   ]);
 
   Topic('y13a.roots', ['Root extraction and classical lexicons', 'الجذور والمعاجم العربية'], 'book', [
-    ['To look up any Arabic word in a lexicon, strip prefixes, suffixes, and extra letters (سألتمونيها) to reach the 3-letter root, and restore any weak letter (و or ي) by checking the present tense or plural.', 'للبحث في المعجم جرّد الكلمة من حروف الزيادة، وردّ الألف إلى أصلها الواوي أو اليائي بالمضارع أو الجمع.'],
+    ['To look up an Arabic word in a dictionary, first take off the prefixes, suffixes and extra letters (سألتمونيها). That leaves the 3-letter root. If a weak letter (و or ي) is missing, the present tense or the plural will show it.', 'للبحث في المعجم جرّد الكلمة من حروف الزيادة، وردّ الألف إلى أصلها الواوي أو اليائي بالمضارع أو الجمع.'],
     ['Worked: مَكْتَبَة -> strip م and ة -> ك-ت-ب. اِسْتِقَامَة -> strip ا س ت ة -> ق-ا-م -> present يَقُومُ -> root ق-و-م.', 'مثال محلول: «استقامة» نجرّدها إلى ق-ا-م، ومضارعها يقوم، فالجذر ق-و-م.'],
     ['Watch out: do not guess the root from the first letter of the word! مُسْتَشْفَى is under ش-ف-ي, not م.', 'انتبه: لا تبحث بحرف الميم في «مستشفى»، بل جرّدها إلى الجذر ش-ف-ي.']
   ], [
@@ -224,7 +224,7 @@
   U('english', 'y12e', ['Critical reading and argument (Y12)', 'القراءة الناقدة والحجاج (السنة ١٢)'], 4, 12, true);
 
   Topic('y12e.bias', ['Framing, omission, and loaded language', 'التأطير والحذف واللغة المنحازة'], 'lens', [
-    ['Two reports can contain zero outright lies and still steer readers in opposite directions through framing (what goes in the headline), omission (which facts are left out), and loaded words (“crowds gathered” vs “mobs swarmed”).', 'يمكن لتقريرين أن يخلوَا من الكذب الصريح ومع ذلك يوجّها القارئ بطريقين متضادين عبر التأطير والحذف والألفاظ المشحونة.'],
+    ['Two reports can tell no lies at all and still push readers in opposite directions. They do it by framing (what goes in the headline), by omission (what is left out) and with loaded words (“crowds gathered” or “mobs swarmed”).', 'يمكن لتقريرين أن يخلوَا من الكذب الصريح ومع ذلك يوجّها القارئ بطريقين متضادين عبر التأطير والحذف والألفاظ المشحونة.'],
     ['Worked: Saying “only 40% agreed” stresses opposition; “a strong plurality of 40% backed the plan” stresses support, using the exact same poll.', 'مثال محلول: «وافق ٤٠٪ فقط» تبرز المعارضة، بينما «أيد ٤٠٪ الخطة» تبرز الدعم باستخدام الاستطلاع نفسه.'],
     ['Watch out: ask “Whose voice is missing from this article?” Omission is often harder to spot than exaggeration.', 'انتبه: اسأل دائمًا: «ما الصوت الغائب عن هذا المقال؟» فالحذف أصعب رصدًا من المبالغة.']
   ], [
@@ -251,7 +251,7 @@
     [['What is the “strawman” fallacy?', 'ما هي مغالطة «رجل القش»؟'], ['Distorting an opponent’s argument so it is easier to attack', 'تشويه حجة المخالف ليسهل إسقاطها'], ['Quoting an opponent accurately', 'نقل حجة المخالف بأمانة'], ['Checking your sources', 'مراجعة المصادر']],
     [['Which sentence shows a fair concession and rebuttal?', 'أي جملة تظهر اعترافًا منصفًا وردًا متزنًا؟'], ['While remote work cuts commuting time, new staff still need regular in-person mentoring', 'مع أن العمل عن بُعد يختصر التنقل، لا يزال الموظفون الجدد بحاجة لإرشاد حضوري منتظم'], ['Only foolish people disagree with my view', 'لا يخالفني إلا الجاهل'], ['Everyone already agrees completely', 'الجميع متفق تمامًا']]
   ],
-  ['Write a 4 to 5 sentence paragraph defending one side of “Should smartphones stay out of school classrooms?” that first states the opponent’s strongest point fairly, then answers it.', 'اكتب فقرة من ٤ إلى ٥ جمل حول إبقاء الهواتف خارج الفصول الدراسية، تعرض فيها أقوى حجة للرأي المخالف بإنصاف ثم ترد عليها.'],
+  ['Take one side of “Should smartphones stay out of school classrooms?” Write 4 or 5 sentences. Start with the other side’s strongest point, and be fair to it. Then answer it.', 'اكتب فقرة من ٤ إلى ٥ جمل حول إبقاء الهواتف خارج الفصول الدراسية، تعرض فيها أقوى حجة للرأي المخالف بإنصاف ثم ترد عليها.'],
   [['Stated a genuine, strong counterargument without mocking it', 'عرضت حجة مخالفة حقيقية دون استخفاف'], ['Used a concession-and-pivot transition (While..., Although..., Yet...)', 'استعملت أداة استدراك واضحة'], ['Answered the counterargument with a clear reason', 'رددت على الاعتراض بسبب واضح']]);
 
   U('english', 'y13e', ['Academic synthesis and craft (Y13)', 'التركيب الأكاديمي والإيجاز (السنة ١٣)'], 4, 13, true);
@@ -476,7 +476,7 @@
     [['How do the five daily prayers help an adult manage a busy schedule?', 'كيف تعين الصلوات الخمس الشاب على تنظيم يومه المزدحم؟'], ['They provide steady pauses that reset focus and structure the day', 'تمنح محطات ثابتة تجدد التركيز وتنظم اليوم'], ['They prevent studying', 'تمنع الدراسة'], ['They replace sleep', 'تغني عن النوم']],
     [['Which habit is more sustainable for long-term spiritual and academic growth?', 'أي عادة أدوم للنمو الإيماني والعلمي على المدى الطويل؟'], ['Small, consistent daily habits', 'أعمال يومية يسيرة ومداومة'], ['Rare 12-hour marathons followed by weeks of quitting', 'اندفاع نادر يتبعه انقطاع طويل'], ['Leaving everything to mood', 'ترك كل شيء للمزاج']]
   ],
-  ['Draft a realistic personal weekly anchor plan (5 to 6 bullet points or sentences) balancing your five prayers, Qurʾān reading, study/career goals, physical health, and one way you will serve family or community.', 'ضع خطة أسبوعية واقعية (٥ إلى ٦ نقاط أو جمل) توازن فيها بين الصلوات وورد القرآن والدراسة أو العمل والصحة وخدمة الأسرة أو المجتمع.'],
+  ['Write a plan for your week that you could really keep, in 5 or 6 points. Make room for your five prayers, reading the Qurʾān, study or work, your health, and one way you will help your family or community.', 'ضع خطة أسبوعية واقعية (٥ إلى ٦ نقاط أو جمل) توازن فيها بين الصلوات وورد القرآن والدراسة أو العمل والصحة وخدمة الأسرة أو المجتمع.'],
   [['Included daily worship anchors (prayers and steady Qurʾān time)', 'تضمنت ثوابت العبادة اليومية (الصلاة وورد القرآن)'], ['Included focused study or skill goals and physical rest', 'شملت أهداف الدراسة أو العمل والراحة الجسدية'], ['Included at least one concrete service habit for family or community', 'تضمنت عملًا عمليًا لخدمة الأسرة أو المجتمع']]);
 
   /* ================= OUR WORLD: YEARS 12 TO 14 ================= */
@@ -545,7 +545,7 @@
   ]);
 
   Topic('y13w.modern', ['Turning points in modern Middle East & Africa', 'منعطفات في التاريخ الحديث للشرق الأوسط وإفريقيا'], 'worldmap', [
-    ['Understanding today’s map requires knowing the 19th and 20th centuries: European colonial borders (such as the Berlin Conference of 1884–85 in Africa and post-WWI mandates in the Middle East) often cut across historic trade routes and communities, followed by mid-20th-century independence movements and nation-building.', 'لفهم خريطة اليوم لا بد من دراسة حدود الحقبة الاستعمارية في القرن التاسع عشر وبداية العشرين، ثم حركات الاستقلال وبناء الدول الحديثة.'],
+    ['Understanding today’s map requires knowing the 19th and 20th centuries: European powers drew many colonial borders: in Africa around the Berlin Conference of 1884–85, and in the Middle East after the First World War. These borders often cut across old trade routes and communities. In the middle of the 20th century, independence movements won back many countries, and people had to build new nations.', 'لفهم خريطة اليوم لا بد من دراسة حدود الحقبة الاستعمارية في القرن التاسع عشر وبداية العشرين، ثم حركات الاستقلال وبناء الدول الحديثة.'],
     ['Worked: Many modern straight-line borders on maps reflect colonial treaties drawn far from the people living on the ground, rather than natural watersheds or historic regions.', 'مثال محلول: كثير من الحدود المستقيمة على الخرائط تعكس اتفاقيات استعمارية لا معالم طبيعية أو مجتمعية.'],
     ['Watch out: avoid reducing whole continents to a single story; different regions pursued distinct paths in education, trade, and governance after independence.', 'انتبه: لا تختزل قارات كاملة في قصة واحدة؛ فقد سلكت الدول بعد الاستقلال مسارات متنوعة في التعليم والاقتصاد والحكم.']
   ], [
@@ -588,7 +588,7 @@
   U('world', 'y14w', ['Law, data literacy and public policy (Y14)', 'القانون والوعي الإحصائي والسياسة العامة (السنة ١٤)'], 4, 14, true);
 
   Topic('y14w.law', ['International law and treaties', 'القانون الدولي والمعاهدات'], 'scale', [
-    ['Unlike domestic law backed by local police, international law rests mainly on treaties (voluntary agreements between sovereign states) and customary norms (like diplomatic immunity and rules protecting civilians in war). Enforcement depends on courts, diplomacy, trade leverage, and collective will.', 'بخلاف القانون الداخلي، يقوم القانون الدولي أساسًا على المعاهدات والعرف الدولي (كحماية المدنيين والحصانة الدبلوماسية)، ويعتمد تنفيذه على المحاكم والدبلوماسية والإرادة الدولية.'],
+    ['A country’s own laws are backed by its police. International law is different. It rests mainly on treaties, which states choose to sign, and on long-standing custom, such as protecting diplomats and protecting civilians in war. Enforcement depends on courts, diplomacy, trade leverage, and collective will.', 'بخلاف القانون الداخلي، يقوم القانون الدولي أساسًا على المعاهدات والعرف الدولي (كحماية المدنيين والحصانة الدبلوماسية)، ويعتمد تنفيذه على المحاكم والدبلوماسية والإرادة الدولية.'],
     ['Worked: Treaties governing international aviation and shipping work smoothly every day because every country benefits from shared safety rules.', 'مثال محلول: تنجح معاهدات الطيران والملاحة الدولية يوميًا لتوافق مصالح الدول على معايير السلامة.'],
     ['Watch out: double standards in enforcement weaken trust in international institutions, which is why legal consistency matters.', 'انتبه: ازدواجية المعايير في التطبيق تضعف الثقة بالمؤسسات الدولية.']
   ], [

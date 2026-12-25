@@ -11,6 +11,11 @@ for (const name of ['print', 'sync']) {
   vm.runInContext(fs.readFileSync(source, 'utf8'), context, { filename: source });
   context.Print = context.window.Print;
 }
+{
+  const source = path.join(__dirname, '../web/sims/guide.js');
+  vm.runInContext(fs.readFileSync(source, 'utf8'), context, { filename: source });
+  context.LAB = context.window.LAB;
+}
 
 const learner = { id: 'learner', name: 'Amina', by: 2012, bm: 3 };
 const essay = { id: 'essay-1', title: 'Field notes', text: 'First observation', t: 100 };
@@ -124,5 +129,45 @@ test('an adult-confirmed profile link converges in both merge orders', () => {
     assert.deepEqual(result.profiles.map(p=>p.id), [learner.id]);
     assert.equal(result.cur, learner.id);
     assert.deepEqual(result.data[learner.id].work.map(w=>w.id).sort(), [essay.id,'other-work'].sort());
+  }
+});
+
+test('studio observations survive repeat sync and confirmed transfers stay closed',()=>{
+  const a={id:'a',t:10,model:'tree',kind:'trial'}, b={id:'b',t:11,model:'gear',kind:'check'};
+  const left=family({investigations:[a],pending:[{id:'transfer:d.h1'}]});
+  const right=family({investigations:[b],obs:[{id:'transfer:d.h1'}]});
+  for(const combined of [join(left,right),join(right,left),join(join(left,right),left)]){
+    const data=combined.data[learner.id];
+    assert.deepEqual(data.investigations,[a,b]);
+    assert.equal(data.pending.length,0);
+  }
+});
+
+test('what the tutor holds joins from two devices, in either order', () => {
+  const phone = family({ tut: { mode: 'week', at: 50, week: { k: 1, items: [] }, hide: { a: 5, b: 9 }, rest: { 'm5.sim': 3 }, ways: { 'm5.sim': 2 }, seen: { moon: 10, snow: 4 }, flags: [{ id: 'f1', s: 'm5.sim', w: 'hard', t: 1 }] } });
+  const tablet = family({ tut: { mode: 'plan', at: 90, hide: { a: 8 }, seen: { moon: 12, sun: 6 }, flags: [{ id: 'f2', s: 's.moon', w: 'hard', t: 2 }] } });
+  for (const result of [join(phone, tablet), join(tablet, phone)]) {
+    const t = result.data[learner.id].tut;
+    assert.equal(t.mode, 'plan');
+    assert.equal(t.week, undefined);
+    assert.deepEqual(t.seen, { moon: 12, snow: 4, sun: 6 });
+    assert.deepEqual(t.hide, { a: 8, b: 9 });
+    assert.deepEqual(t.rest, { 'm5.sim': 3 });
+    assert.deepEqual(t.flags.map(f => f.id).sort(), ['f1', 'f2']);
+  }
+});
+
+test('lab notebooks merge trials, predictions, and strokes without loss in either order', () => {
+  const trA = { i: 'a1', t: 100, c: [0.5, 1, 20], r: [1.43] };
+  const trB = { i: 'b1', t: 200, c: [1.0, 1, 20], r: [2.02] };
+  const devA = family({ lab: { pendulum: 100 }, labNotes: { pendulum: { t: 1000, hy: { x: 'Longer string swings slower.', t: 1000 }, say: { x: 'Period grew with length.', t: 1000 }, tr: [trA], rm: {}, q: { 0: [1, 1] }, s: ['S1'], x: [] } } });
+  const devB = family({ lab: { pendulum: 200 }, labNotes: { pendulum: { t: 2000, hy: { x: 'More mass slows it down.', t: 2000 }, say: { x: 'Mass did not change period.', t: 2000 }, tr: [trB], rm: {}, q: { 1: [0, 1] }, s: ['S2'], x: [] } } });
+  for (const result of [join(devA, devB), join(devB, devA)]) {
+    const n = result.data[learner.id].labNotes.pendulum;
+    assert.equal(result.data[learner.id].lab.pendulum, 200);
+    assert.deepEqual(n.tr.map(x => x.i).sort(), ['a1', 'b1']);
+    assert.equal(n.hy.x, 'More mass slows it down.');
+    assert.ok(n.hy.alt.includes('Longer string swings slower.'));
+    assert.ok(n.s.includes('S2') && n.altS.includes('S1'));
   }
 });

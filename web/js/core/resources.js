@@ -29,7 +29,7 @@
   add('engineering','en6.gears',2,'-m3Er8Zcb_A','NG Science','Simple machines · gears','الآلات البسيطة · التروس','Draw two meshed gears. Add arrows to show how each turns.','ارسم ترسين متشابكين وحدّد اتجاه دوران كل منهما.');
   add('math','fm13.prob',4,'HZGCoVF3YvM','3Blue1Brown','Bayes’ theorem · a geometric view','مبرهنة بايز بالهندسة','Sketch two groups and shade only the flagged items. Which group is the new denominator?','ارسم مجموعتين وظلّل العناصر التي رُصدت فقط. ما المجموعة التي أصبحت المقام؟');
   add('world','w4.zones',2,'m6gnEcMQsZg','Time Zones for Kids','Time zones around the world','المناطق الزمنية في العالم','Choose a city three hours ahead. What happens to the date at 22:00 here?','اختر مدينة تسبقك بثلاث ساعات. كيف يتغيّر التاريخ عند الساعة ٢٢:٠٠ هنا؟');
-  add('world','w5.sources',2,'pCqxhkXm2Vw','Historical Sources · Toolkit','Primary and secondary sources','المصادر الأولية والثانوية','Is a witness account different from a summary written later? Explain one difference.','ما الفرق بين رواية شاهد وملخّص كُتب لاحقًا؟');
+  add('world','w5.sources',2,'TgU1BcDStK0','Minnesota Historical Society · English','Primary and secondary sources','المصادر الأولية والثانوية','Is a witness account different from a summary written later? Explain one difference.','ما الفرق بين رواية شاهد وملخّص كُتب لاحقًا؟');
   add('science','s6.particles',2,'xYU7RSoOZ0U','FuseSchool','Changes of state','تغيّر الحالة','Predict how particle spacing changes when a liquid becomes a gas.','توقّع تغيّر المسافات بين الجسيمات حين يتحوّل السائل إلى غاز.');
   add('arabic','a.words',2,'kH_eVVdtql4','Madinah Arabic Book 1 · independent lessons','Lesson one · simple sentences','الدرس الأول · جمل بسيطة','Point to a book. Ask and answer a question about it in Arabic.','أشِر إلى كتاب. اطرح سؤالًا عنه بالعربية وأجب عنه.');
   add('deen','d6.bukhari',4,'https://journals.iu.edu.sa/ils/Main/Article/14984','Islamic University of Madinah','For teachers · al-Bukhārī’s comments on hadith wording','للمعلّمين · تعليقات الإمام البخاري على ألفاظ الحديث','Read the study with a teacher. Distinguish a scholar’s comment from the words of the report.','اقرأ الدراسة مع معلّم وميّز بين تعليق العالِم ولفظ الحديث.');
@@ -45,7 +45,7 @@
     return '<button class="lib-row" '+attrs+'>'+(subject?A.subjectMark(subject):A.icon(icon||'play',21))+'<span><b dir="auto">'+esc(title)+'</b><small>'+esc(small)+'</small></span>'+A.icon('next',17)+'</button>';
   }
   Library.parents=function(){
-    return paper(L(['Explore teaching resources','استكشف موارد التدريس']),L(['Preview videos and university courses by subject','عاين المقاطع ومواد الجامعات حسب المادة']),'data-a="lib-sources"','book');
+    return paper(L(['Explore teaching resources','استكشف موارد التدريس']),L(['Videos and university courses for each subject','عاين المقاطع ومواد الجامعات حسب المادة']),'data-a="lib-sources"','book');
   };
   function exists(v) {
     return Media.list().some(function(m){return m && m.ref===v.url && m.attach && m.attach.id===(v.id||v.room);});
@@ -57,7 +57,7 @@
   A.acts['lib-sources']=function(b){
     if (!A.grownOpen()) return;
     var f=filter(L(['Subject','المادة']),[['',L(['All subjects','كل المواد'])]].concat(C.order.map(function(id){return [id,L(C.rooms[id].name)];})));
-    A.sheet(L(['Teaching resources','موارد التدريس']),f+'<p class="lib-copy">'+txt('Open sources in your browser to review content, language, adverts and age suitability. Only approved videos appear for learners.','افتح المصادر في المتصفح لمراجعة المحتوى واللغة والإعلانات وملاءمة العمر. لا يظهر للمتعلم إلا ما توافق عليه من مقاطع.')+'</p><div class="lib-list"></div>',function(sh){
+    A.sheet(L(['Teaching resources','موارد التدريس']),f+'<p class="lib-copy">'+txt('Look at each one in your browser first. Check what it says, its language, its adverts and whether it suits their age. Children see only the videos you approve.','افتح المصادر في المتصفح لمراجعة المحتوى واللغة والإعلانات وملاءمة العمر. لا يظهر للمتعلم إلا ما توافق عليه من مقاطع.')+'</p><div class="lib-list"></div>',function(sh){
       var sel=sh.querySelector('select'), list=sh.querySelector('.lib-list');
       sel.value=b.dataset.room||'';
       function tierOf(v) {
@@ -113,10 +113,18 @@
         }
         if(s.k==='letter'){term=s.d.ch+' · '+s.d.name;p=s.d.tip;}
         if(s.k==='blend'){term=s.letters.map(function(ch){return (s.marks||[['َ'],['ِ'],['ُ']]).map(function(mark){return ch+mark[0];}).join(' ');}).join('   ');p=['Read each sound aloud.','اقرأ كل صوت بصوت مسموع.'];}
-        if(s.k==='story'){p=s.t;if(s.ayah)detail=I.ayahHtml(s.ayah[0],s.ayah[1],s.ayah[2]);}
+        if(s.k==='story'){
+          p=s.t;
+          if(s.ayah)detail=I.ayahHtml(s.ayah[0],s.ayah[1],s.ayah[2]);
+          if(s.had)detail+=I.evidenceHtml(window.HAD[s.had]);
+          if(s.src)detail+='<small>'+esc(s.src)+'</small>';
+        }
         if(s.k==='pose'||s.k==='text'){
           var words=s.dua?window.DUA[s.dua]:s.say?window.SAY[s.say]:window.HAD[s.had];
-          p=s.title||p;if(words)detail='<div class="dua-ar" lang="ar" dir="rtl">'+esc(words.ar)+'</div>';
+          p=s.title||p;if(words)detail=I.evidenceHtml(words);
+        }
+        if(s.k==='say' && s.t && s.from) {
+          label=s.p||label; p=s.t; detail='<small>'+esc(L(s.from))+'</small>';
         }
         if(s.k==='explore')p=s.t;
         if(s.k==='sim')return; // the full simulation lives in the lesson
@@ -133,10 +141,15 @@
       });
     }
     if(spec)frame(['Try it','جرّب'],spec.ask,'<div class="ws-figure" dir="ltr">'+spec.draw(spec.start)+'</div>');
+    var activity=Casework.get(sk.id);
+    if(activity && activity.pairs) {
+      var map=Casework.page(activity);
+      frame(sk.title,map.p,map.html);
+    }
     var task=Array.isArray(sk.make)&&sk.make.find(function(x){return x.k==='mission';});
     var recall=A.stage()<=1?['Close your eyes. Show or say one thing you remember.','أغمض عينيك. أرِنا أو قل شيئًا تذكّرته.']:
       ['Cover the example and explain the idea. What would change in a new example?','غطِّ المثال واشرح الفكرة. ما الذي سيتغيّر في مثال جديد؟'];
-    frame(['From memory','من الذاكرة'],task?task.t:spec?spec.next:recall);
+    frame(['From memory','من الذاكرة'],activity?activity.task:task?task.t:spec?spec.next:recall);
     return pages;
   };
   function stamp(id) {
@@ -152,12 +165,12 @@
         var last=topic&& log['end:'+topic.id]>=log[k];
         return '<li><span>'+esc(topic?L(topic.title):m.title)+'</span><small>'+ (last?txt('Last slide','آخر شريحة'):txt('Opened','فُتح'))+' · '+esc(date(last?log['end:'+topic.id]:log[k]))+'</small></li>';
       }).filter(Boolean).slice(0,8);
-    return rows.length?'<section class="card"><h3>'+txt('Recent resources','الموارد الأخيرة')+'</h3><ul class="lib-history">'+rows.join('')+'</ul><small>'+txt('Opening a resource does not show mastery.','فتح المورد لا يدلّ على الإتقان.')+'</small></section>':'';
+    return rows.length?'<section class="card"><h3>'+txt('Recent resources','الموارد الأخيرة')+'</h3><ul class="lib-history">'+rows.join('')+'</ul><small>'+txt('Opening a page does not count as learning it.','فتح المورد لا يدلّ على الإتقان.')+'</small></section>':'';
   };
   Library.entry=function(rid){
     if(!available(rid))return '';
     return paper(L(rid==='quran'?['Listen by sūrah','استمع حسب السورة']:['Lesson library','مكتبة الدروس']),
-      L(rid==='quran'?['Recitation and family media','التلاوة ووسائط العائلة']:['Replay a topic or watch family media','راجع موضوعًا أو شاهد وسائط العائلة']),'data-a="lib-room" data-room="'+rid+'"','book',rid);
+      L(rid==='quran'?['Recitation and family media','التلاوة ووسائط العائلة']:['Hear a lesson again, or watch family videos','راجع موضوعًا أو شاهد وسائط العائلة']),'data-a="lib-room" data-room="'+rid+'"','book',rid);
   };
   A.acts['lib-room']=function(b){
     var rid=b.dataset.room;if(!available(rid))return;

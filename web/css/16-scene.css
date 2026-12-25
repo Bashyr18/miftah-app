@@ -1,0 +1,65 @@
+/* Pictures that move in a lesson (lesson/scene.js). The plate is a printed page: the same colours by day and by night. */
+.sn{display:grid;gap:12px;width:100%;max-width:680px;margin:0 auto}
+.sn-plate{position:relative;justify-self:center;width:min(100%,calc(46vh*var(--r)));width:min(100%,calc(46dvh*var(--r)));aspect-ratio:var(--r);border-radius:20px;overflow:hidden;background:#f8f0dd;box-shadow:0 0 0 1px var(--line2);touch-action:manipulation;cursor:pointer}
+.sn.all .sn-plate{cursor:default}
+.sn-plate svg{display:block;width:100%;height:100%;font-family:inherit}
+:root:not([data-theme=light]) .sn-plate{filter:brightness(.93)}
+.sn-cap{min-height:3.1em;max-width:46ch;justify-self:center;text-align:center;font-size:18px;line-height:1.5;text-wrap:pretty}
+body[data-age="0"] .sn-cap,body[data-age="1"] .sn-cap{font-size:20px;font-weight:600}
+body[data-age="3"] .sn-cap,body[data-age="4"] .sn-cap{font-size:17px}
+.sn-ctl{display:flex;align-items:center;gap:12px;width:100%;max-width:520px;justify-self:center}
+.sn-s{flex:none;width:52px;height:52px;border-radius:50%;display:grid;place-items:center;background:var(--s1);border:1px solid var(--line2);color:var(--t1);transition:opacity .2s,background .2s}
+body[data-age="0"] .sn-s,body[data-age="1"] .sn-s{width:62px;height:62px}
+.sn-s.go{background:var(--gold);border-color:var(--gold);color:#231a08}
+.sn-s:disabled{opacity:.32;background:var(--s1);border-color:var(--line2);color:var(--t2)}
+.sn-s:active:not(:disabled){transform:scale(.95)}
+[dir=rtl] .sn-s svg{transform:scaleX(-1)}
+.sn-track{position:relative;flex:1;min-width:0;height:48px}
+.sn-dots{position:absolute;inset:0 14px;pointer-events:none}
+.sn-dots i{position:absolute;top:50%;width:12px;height:12px;margin-block-start:-6px;margin-inline-start:-6px;border-radius:50%;background:var(--s3,var(--s2));border:2px solid var(--line2)}
+.sn-dots i.on{background:var(--gold);border-color:var(--gold)}
+.sn-track input{position:relative;-webkit-appearance:none;appearance:none;width:100%;height:48px;margin:0;background:none;cursor:pointer;touch-action:pan-y}
+.sn-track::before{content:'';position:absolute;inset:50% 14px auto;height:4px;margin-top:-2px;border-radius:4px;background:var(--line2)}
+.sn-track input::-webkit-slider-runnable-track{height:48px;background:none}
+.sn-track input::-webkit-slider-thumb{-webkit-appearance:none;width:28px;height:28px;margin-top:10px;border-radius:50%;background:#fffdf6;border:3px solid var(--gold);box-shadow:0 2px 8px rgba(0,0,0,.28)}
+.sn-track input:focus-visible{outline:none}
+.sn-track input:focus-visible::-webkit-slider-thumb{outline:3px solid var(--gold2);outline-offset:3px}
+/* Next is always there. It waits quietly until the last stop has been seen. */
+body .pl.sn-open .pl-next.btn{background:var(--s1);border:1px solid var(--line2);color:var(--t2);box-shadow:none}
+.pl:has(.sn) .step{max-width:760px}
+/* the picture again, small, when a child asks for help */
+.pl-hint:has(.pl-hint-s){flex-wrap:wrap}
+body .pl .pl-hint:has(.pl-hint-s){margin-block-start:8px}
+.pl-hint-s{flex:1 0 100%;display:block}
+.pl-hint-s svg{display:block;width:min(100%,250px);height:auto;margin:4px auto 0;border-radius:14px}
+@media (max-width:359px){.sn-plate{width:min(100%,calc(36vh*var(--r)))}.sn-cap{font-size:17px}.sn-ctl{gap:8px}}
+@media (max-height:620px){.sn-plate{width:min(100%,calc(40vh*var(--r)))}.sn{gap:8px}.sn-cap{min-height:2.6em}}
+@media (min-width:840px) and (min-height:560px){
+  .pl:has(.sn) .step{max-width:900px}
+  .sn{max-width:860px}
+  .sn-plate{width:min(100%,calc(52vh*var(--r)))}
+  .sn-cap{font-size:20px;max-width:56ch;min-height:3em}
+}
+@media (min-width:600px) and (orientation:portrait){.pl .sn-cap{font-size:23px;max-width:40ch}}
+/* a phone on its side: the picture stands at full height, its words and buttons beside it */
+@media (orientation:landscape) and (max-height:520px){
+  .pl:has(.sn){grid-template-columns:minmax(0,25%) minmax(0,1fr)}
+  .pl .sn{grid-template-columns:auto minmax(0,1fr);grid-template-rows:1fr auto;gap:8px 16px;max-width:none}
+  .pl .sn-plate{grid-row:1/3;width:min(38vw,calc((100vh - 172px)*var(--r)))}
+  .pl .sn-cap{align-self:end;min-height:0;font-size:16px;line-height:1.4}
+  .pl .sn-ctl{align-self:start;gap:6px}
+  .pl .sn-s{width:48px!important;height:48px!important}
+  .pl .sn-ctl{justify-content:center}
+  .pl .sn-track{display:none}
+  .pl .pl-hint-s{display:none}
+  html:not(.is-desk) body .pl .pl-head .pl-p{font-size:20px;line-height:1.3}
+  .pl .pl-hint{font-size:14px;padding:8px 10px}
+  /* the way into the studio is one slim line here, and the picture gives up the room for it */
+  .pl .sn~.studio-open.ws-open{margin-block:6px 0;min-height:44px;height:44px;gap:10px}
+  .pl .sn~.studio-open .st-cover{width:52px;height:100%;aspect-ratio:auto;align-self:stretch}
+  .pl .sn~.studio-open .studio-label{padding-block:0}
+  .pl .sn~.studio-open .studio-label b{display:none}
+  .pl .sn~.studio-open .studio-label small{font-size:15px}
+}
+@media (orientation:landscape) and (min-height:340px) and (max-height:520px){.pl .sn:has(~.studio-open) .sn-plate{width:min(38vw,calc((100vh - 226px)*var(--r)))}}
+@media print{.sn-ctl{display:none}}

@@ -273,6 +273,8 @@ html.is-desk body.has-rail .ink-v{inset-inline-start:var(--rail)}
 .wk-c{font-size:18px;color:var(--t2)}.wk-c b{font-size:24px;color:var(--t1);font-weight:800;margin-inline-start:6px}
 .wk-s{font-size:28px;font-weight:800;color:var(--t1);direction:ltr}
 .tile.mk .mk-g{color:var(--hk)}
+/* a title in the other language keeps its own reading order but lines up with the page around it */
+:is(h1,h2,b,strong,small)[dir=auto]{text-align:-webkit-match-parent;text-align:match-parent}
 .ar-run{font-family:var(--f-ar);font-size:1.18em;line-height:1.2;unicode-bidi:isolate;font-weight:400}
 /* every sheet: its title and a close button stay put, everything else scrolls, nothing touches the edges */
 .sheet{padding:0!important;display:flex;flex-direction:column;overflow:hidden}

@@ -14,13 +14,13 @@
     function probe() {
       if (lo > hi || !list.length) return finish();
       var mid = Math.floor((lo + hi) / 2), sk = list[mid], steps = [];
-      for (var i = 0; i < 2; i++) { var x = sk.review(rng); (Array.isArray(x) ? x.slice(0, 1) : [x]).forEach(function (q) { steps.push(Object.assign({}, q, { ph: 'solo', hint: null, noHelp: true })); }); }
+      for (var i = 0; i < 2; i++) { var x = Casework.probe(sk,rng,i); (Array.isArray(x) ? x.slice(0, 1) : [x]).forEach(function (q) { steps.push(Object.assign({}, q, { ph: 'solo', hint: null, noHelp: true })); }); }
       Player.start(host, { steps: steps, hue: r.hue, rng: rng, mode: 'review', exam: true, onExit: function () { A.go('parent/' + pid + '/rooms'); }, onDone: function (res) { if (res.solo && res.soloOk === res.solo) lo = mid + 1; else hi = mid - 1; probe(); } });
     }
     function finish() {
       var d = A.D(pid); for (var i = 0; i < lo; i++) if (!M.met(list[i].id, pid)) d.placed[list[i].id] = 1; d.path = null; A.saveNow();
       var nx = list[lo], none = !list.length;
-      host.innerHTML = '<div class="forge place-finish h-' + r.hue + '"><div class="forge-key">' + A.art('key', Math.min(innerWidth, innerHeight) * .4) + '</div><div class="forge-txt"><small>' + esc(L(r.name)) + '</small><h2>' + esc(none ? L(['Nothing to place here yet', 'لا شيء لتحديد مستواه هنا بعد']) : nx ? T('Your door is ready') : T('You know all of this')) + '</h2><p>' + esc(none ? L(['This subject has no placement check at this stage.', 'ليس لهذه المادة فحص مستوى في هذه المرحلة.']) : nx ? L(nx.title) : T('Every door here is already open for you.')) + '</p><button class="btn pri big" id="fgo">' + esc(T('Continue')) + '</button></div></div>';
+      host.innerHTML = '<div class="forge place-finish h-' + r.hue + '"><div class="forge-key">' + A.art('key', Math.min(innerWidth, innerHeight) * .4) + '</div><div class="forge-txt"><small>' + esc(L(r.name)) + '</small><h2>' + esc(none ? L(['No starting check yet', 'لا يوجد اختبار تحديد مستوى هنا بعد']) : nx ? L(['Starting level set', 'تم تحديد مستوى البداية']) : L(['All lessons already known', 'جميع الدروس معروفة بالفعل'])) + '</h2><p>' + esc(none ? L(['There is no starting check for this subject at this age.', 'لا يُستخدم اختبار تحديد المستوى لهذه المادة في هذه المرحلة.']) : nx ? L(['Next up: ', 'التالي: ']) + L(nx.title) : L(['Every lesson at this stage is now marked as known.', 'أُشير إلى جميع دروس هذه المرحلة بأنها معروفة.'])) + '</p><button class="btn pri big" id="fgo">' + esc(T('Continue')) + '</button></div></div>';
       $('#fgo', host).onclick = function () { A.go('parent/' + pid + '/rooms'); };
     }
     return { bare: true, hue: r.hue, html: '<div id="plh" class="place-workspace"></div>', mount: function (v) { host = $('#plh', v); probe(); }, unmount: function () { Player.stop(); Voice.stop(); }, onBack: function () { Player.stop(); A.go('parent/' + pid + '/rooms'); return 'handled'; } };

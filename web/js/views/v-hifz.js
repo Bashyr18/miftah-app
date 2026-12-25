@@ -187,26 +187,30 @@
     var ast = Voice.surahState ? Voice.surahState(s, st) : 'online';
     if (ast === 'bundled' || ast === 'saved') return '<span class="qa-tag">' + esc(L(['Offline', 'دون إنترنت'])) + '</span>';
     if (ast === 'verses') return '<span class="qa-tag part">' + esc(L(['Verses', 'الآيات'])) + '</span>';
-    if (ast === 'partial') return '<span class="qa-tag part">' + esc(L(['Partly saved', 'جزئي'])) + '</span>';
+    if (ast === 'partial') return '<span class="qa-tag part">' + esc(L(['Partially saved', 'جزئي'])) + '</span>';
     return '';
   }
   A.V.quran = function () {
     if (!A.P()) return { redirect: 'home' };
-    var order = Q.order, unsubKeep = null;
-    var h = Hifz.state(), curS = order[h.i], st = A.N.has() && Voice.stats ? Voice.stats() : {};
+    var pid = A.P().id, order = Q.order, unsubKeep = null;
+    var h = Hifz.state(pid), curS = order[h.i], st = A.N.has() && Voice.stats ? Voice.stats() : {};
     var finished = 0;
     var list = order.map(function (s) {
-      var k = Hifz.known(s), su = Q.q[s], isCur = s === curS, full = (h.finished || []).indexOf(s) >= 0 || (k.n >= k.of && k.of);
+      var k = Hifz.known(s, pid), su = Q.q[s], isCur = s === curS, full = (h.finished || []).indexOf(s) >= 0 || (k.n >= k.of && k.of);
       if (full) finished++;
-      return '<a class="kitem h-emerald' + (isCur ? ' now' : '') + '" href="#/surah/' + s + '" data-qs="' + s + '"><span class="kbox" style="font-family:var(--f-ar);font-size:16px;color:var(--h)" lang="ar">' + AN(s) + '</span><span class="grow"><b>' + esc(SN(s)) + '</b><small>' + (isCur ? esc(T('Learning now')) + ' · ' : '') + A.num(k.n) + ' / ' + A.num(k.of) + '</small></span><span class="qa-slot">' + shelfTag(s, st) + '</span>' + (A.ar() ? '' : '<span class="kitem-ar" lang="ar">' + su.ar.replace(/^سُورَةُ\s*/, '') + '</span>') + (full ? A.icon('check', 20) : '') + '</a>';
+      var ay = (isCur || k.n > 0) && window.Chart ? Chart.ayat(s, pid, { compact: true }) : '';
+      return '<a class="kitem h-emerald' + (isCur ? ' now' : '') + '" href="#/surah/' + s + '" data-qs="' + s + '"><span class="kbox" style="font-family:var(--f-ar);font-size:16px;color:var(--h)" lang="ar">' + AN(s) + '</span><span class="grow"><b>' + esc(SN(s)) + '</b><small>' + (isCur ? esc(T('Learning now')) + ' · ' : '') + A.num(k.n) + ' / ' + A.num(k.of) + '</small>' + ay + '</span><span class="qa-slot">' + shelfTag(s, st) + '</span>' + (A.ar() ? '' : '<span class="kitem-ar" lang="ar">' + su.ar.replace(/^سُورَةُ\s*/, '') + '</span>') + (full ? A.icon('check', 20) : '') + '</a>';
     }).join('');
     var teen = A.stage() >= 3;
     var navH = teen
       ? '<nav class="nav" aria-label="' + esc(L(['Sections', 'الأقسام'])) + '"><a href="#/home">' + A.icon('path', 21) + '<span>' + esc(L(['Today', 'اليوم'])) + '</span></a><a href="#/rooms" class="on">' + A.icon('rooms', 21) + '<span>' + esc(L(['Subjects', 'المواد'])) + '</span></a><a href="#/study">' + A.icon('book', 21) + '<span>' + esc(L(['Study', 'الدراسة'])) + '</span></a><a href="#/keys">' + A.icon('keys', 21) + '<span>' + esc(L(['Record', 'السجل'])) + '</span></a></nav>'
       : '<nav class="nav" aria-label="' + esc(T('Sections')) + '"><a href="#/home">' + A.icon('path', 22) + '<span>' + esc(T('Today')) + '</span></a><a href="#/rooms" class="on">' + A.icon('rooms', 22) + '<span>' + esc(T('Rooms')) + '</span></a><a href="#/keys">' + A.icon('keys', 22) + '<span>' + esc(T('My keys')) + '</span></a></nav>';
+    var finLabel = finished === 1 ? L(['1 sūrah completed', 'سورة واحدة مكتملة']) : L([A.num(finished) + ' sūrahs completed', (finished ? A.arCount(finished, ['سورة واحدة', 'سورتان', 'سور', 'سورة']) : A.num(0) + ' من السور') + ' مكتملة']);
+    var curAy = curS && window.Chart ? Chart.ayat(curS, pid) : '';
+    var ayKey = window.Chart ? Chart.ayatKey() : '';
     return {
       hue: 'emerald',
-      html: '<div class="ph h-emerald">' + (A.hasImg('portal-quran') ? '<span class="ph-portal">' + A.portalImg('quran', true) + '</span>' : '<svg class="girih" viewBox="0 0 100 100">' + A.girih(null, .55) + '</svg>') + '<a class="backp" href="#/rooms">' + A.icon('back', 18) + '<span>' + esc(teen ? L(['Subjects', 'المواد']) : T('Rooms')) + '</span></a><h1>' + esc(T('Qurʾān')) + '</h1><p>' + esc(T('Listen, repeat, and keep it in your heart')) + '</p></div><div class="wrap quran-room">' + Library.entry('quran') + '<div class="quran-summary card"><div><small>' + esc(L(['Current sūrah', 'السورة الحالية'])) + '</small><h2>' + esc(curS ? SN(curS) : L(['Review', 'المراجعة'])) + '</h2><p>' + A.num(finished) + ' ' + esc(L(['sūrahs finished', 'سورة مكتملة'])) + '</p></div><button class="btn pri big" data-a="hf-now">' + esc(T('Today’s portion')) + '</button></div>' + (A.N.has() ? '<div class="qa-row">' + (curS ? '<button class="btn ghost" data-a="hf-keep" data-s="' + curS + '">' + A.icon('download', 18) + '<span>' + esc(L(['Download ' + SN(curS), 'تنزيل تلاوة ' + SN(curS)])) + '</span></button>' : '') + '<button class="btn ghost" data-a="hf-offline">' + A.icon('speak', 18) + '<span>' + esc(L(['Offline audio', 'التلاوة دون إنترنت'])) + '</span></button></div>' : '') + '<div class="unit"><div class="kl quran-library">' + list + '</div></div></div>' + navH,
+      html: '<div class="ph rp h-emerald">' + (A.portalImg('quran') ? '<span class="ph-portal">' + A.portalImg('quran') + '</span>' : '<svg class="girih" viewBox="0 0 100 100">' + A.girih(null, .55) + '</svg>') + '<a class="backp" href="#/rooms">' + A.icon('back', 18) + '<span>' + esc(teen ? L(['Subjects', 'المواد']) : T('Rooms')) + '</span></a><h1>' + esc(T('Qurʾān')) + '</h1><p>' + esc(T('Listen, repeat, and keep it in your heart')) + '</p></div><div class="wrap quran-room">' + Library.entry('quran') + '<div class="quran-summary card"><div><small>' + esc(L(['Current sūrah', 'السورة الحالية'])) + '</small><h2>' + esc(curS ? SN(curS) : L(['Review', 'المراجعة'])) + '</h2><p>' + esc(finLabel) + '</p>' + curAy + '</div><button class="btn pri big" data-a="hf-now">' + esc(T('Today’s portion')) + '</button></div>' + (A.N.has() ? '<div class="qa-row">' + (curS ? '<button class="btn ghost" data-a="hf-keep" data-s="' + curS + '">' + A.icon('download', 18) + '<span>' + esc(L(['Download ' + SN(curS), 'تنزيل تلاوة ' + SN(curS)])) + '</span></button>' : '') + '<button class="btn ghost" data-a="hf-offline">' + A.icon('speak', 18) + '<span>' + esc(L(['Offline audio', 'التلاوة دون إنترنت'])) + '</span></button></div>' : '') + ayKey + '<div class="unit"><div class="kl quran-library">' + list + '</div></div></div>' + navH,
       mount: function (v) {
         if (curS && window.Voice && Voice.keep) Voice.keep(curS);
         if (A.N.has() && Voice.onKeep) {
@@ -214,7 +218,7 @@
             if (!v.isConnected || done < total) return;
             var fresh = Voice.stats();
             $$('[data-qs]', v).forEach(function (a) { var slot = $('.qa-slot', a); if (slot) slot.innerHTML = shelfTag(+a.dataset.qs, fresh); });
-            if (bad > 0) A.toast(L(['Downloaded with ' + bad + ' missing', 'تعذّر تنزيل ' + A.num(bad)]));
+            if (bad > 0) A.toast(L(['Downloaded, but ' + A.num(bad) + (bad === 1 ? ' file' : ' files') + ' could not be saved', 'تم التنزيل، لكن تعذّر حفظ ' + A.arCount(bad, ['ملف واحد', 'ملفين', 'ملفات', 'ملفًا'])]));
           });
         }
       },
@@ -241,7 +245,7 @@
       (curS ? '<button class="btn pri wide" id="qa-cur">' + A.icon('download', 18) + '<span>' + esc(L(['Download ' + SN(curS) + ' (verses & words)', 'تنزيل تلاوة ' + SN(curS) + ' (الآيات والكلمات)'])) + '</span></button>' : '') +
       '<button class="btn sec wide" id="qa-juz">' + A.icon('download', 18) + '<span>' + esc(L(['Download Juzʾ ʿAmma (78–114)', 'تنزيل جزء عمّ (٧٨–١١٤)'])) + '</span></button>' +
       '<button class="btn ghost wide" id="qa-clr"' + (st0.files ? '' : ' hidden') + '>' + esc(L(['Clear downloaded audio', 'مسح التلاوات المنزّلة'])) + '</button>' +
-      '<small class="qa-note">' + esc(L(['Bundled recordings and your family’s own voice recordings are never deleted.', 'لا تُحذف التسجيلات المدمجة ولا تسجيلات أسرتك أبدًا.'])) + '</small></div>', function (sh) {
+      '<small class="qa-note">' + esc(L(['Recordings that came with the app, and your family’s own, are never deleted.', 'لا تُحذف التسجيلات المدمجة ولا تسجيلات أسرتك أبدًا.'])) + '</small></div>', function (sh) {
       var unsub = Voice.onKeep ? Voice.onKeep(function (done, total) {
         if (!sh.isConnected) { unsub(); return; }
         var m = $('#qa-meta', sh); if (m) m.innerHTML = metaHtml();
@@ -253,14 +257,14 @@
       if (curB) curB.onclick = function () {
         var stNow = Voice.stats(), cov = Voice.surahCoverage ? Voice.surahCoverage(curS, stNow, r) : null;
         var p0 = $('#qa-prog', sh);
-        if (cov && (cov.state === 'bundled' || cov.state === 'saved')) { if (p0) { p0.hidden = false; p0.textContent = L(['Already ready offline', 'جاهز بالفعل دون إنترنت']); } return; }
+        if (cov && (cov.state === 'bundled' || cov.state === 'saved')) { if (p0) { p0.hidden = false; p0.textContent = L(['Already on this device', 'جاهز بالفعل دون إنترنت']); } return; }
         lockDl(true); Voice.keep(curS, true); if (p0) { p0.hidden = false; p0.textContent = L(['Downloading…', 'جارٍ التنزيل…']); }
       };
       if (juzB) juzB.onclick = function () {
         var stNow = Voice.stats(), todo = juzAmma.filter(function (s) { var k = Voice.surahState(s, stNow, r); return k !== 'bundled' && k !== 'saved'; });
         var p0 = $('#qa-prog', sh);
-        if (!todo.length) { if (p0) { p0.hidden = false; p0.textContent = L(['Already ready offline', 'جاهز بالفعل دون إنترنت']); } return; }
-        lockDl(true); var n = Voice.keepMany(todo); if (p0) { p0.hidden = false; p0.textContent = n ? L(['Downloading…', 'جارٍ التنزيل…']) : L(['Already ready offline', 'جاهز بالفعل دون إنترنت']); } if (!n) lockDl(false);
+        if (!todo.length) { if (p0) { p0.hidden = false; p0.textContent = L(['Already on this device', 'جاهز بالفعل دون إنترنت']); } return; }
+        lockDl(true); var n = Voice.keepMany(todo); if (p0) { p0.hidden = false; p0.textContent = n ? L(['Downloading…', 'جارٍ التنزيل…']) : L(['Already on this device', 'جاهز بالفعل دون إنترنت']); } if (!n) lockDl(false);
       };
       var clrB = $('#qa-clr', sh); if (clrB) clrB.onclick = function () { if (clrB.dataset.arm !== '1') { clrB.dataset.arm = '1'; clrB.textContent = L(['Tap again to clear', 'انقر مجددًا للمسح']); return; } unsub(); Voice.clearAudio(); A.closeSheet(); A.toast(L(['Cleared', 'تم المسح'])); A.rerender(); };
     });
@@ -304,7 +308,7 @@
         var verseCount = Q.q[n].v.length, known = Hifz.known(n), done = finished.indexOf(n) >= 0 || (known.of && known.n >= known.of);
         return '<a class="surah-index-link" href="#/surah/' + n + '"' + (n === s ? ' aria-current="page"' : '') +
           ' data-surah="' + n + '"><span class="surah-index-num">' + A.num(n) + '</span><span class="grow"><b>' + esc(SN(n)) +
-          '</b><small>' + A.num(verseCount) + ' ' + esc(L(['āyāt', 'آيات'])) + '</small></span>' +
+          '</b><small>' + esc(A.count(verseCount, 'āyah', 'āyāt', ['آية واحدة', 'آيتان', 'آيات', 'آية'])) + '</small></span>' +
           (done ? '<span aria-label="' + esc(L(['Finished', 'مكتملة'])) + '">' + A.icon('check', 18) + '</span>' : '') + '</a>';
       }).join('');
     }
@@ -313,12 +317,14 @@
         .replace(/[٠-٩]/g, function (d) { return '٠١٢٣٤٥٦٧٨٩'.indexOf(d); });
     }
     function stText() { return A.N.has() && Voice.surahCoverage ? coverageLabel(Voice.surahCoverage(s, Voice.stats())) : ''; }
+    var pid = A.P().id, kn = Hifz.known(s, pid);
+    var ayatBar = window.Chart ? '<div class="surah-ayat-bar"><div class="surah-ayat-bar-h"><b>' + esc(L([A.num(kn.n) + ' of ' + A.num(kn.of) + ' āyāt memorised', 'حُفظ ' + A.num(kn.n) + ' من ' + A.num(kn.of) + ' آية'])) + '</b>' + (kn.of > 60 ? '<small>' + esc(L(['Each mark shows up to 10 āyāt', 'كل علامة تمثّل حتى ١٠ آيات'])) + '</small>' : '') + '</div>' + Chart.ayat(s, pid) + Chart.ayatKey() + '</div>' : '';
     return {
       hue: 'emerald',
       html: '<div class="surah-ws h-emerald"><button type="button" class="btn sec" id="surah-open-index" aria-expanded="false" aria-controls="surah-index">' +
         esc(searchLabel) + '</button><aside id="surah-index" class="surah-index card"><label for="surah-search">' + esc(searchLabel) +
         '</label><input class="tin" type="search" id="surah-search"><nav class="surah-index-list" aria-label="' + esc(L(['Sūrah index', 'فهرس السور'])) +
-        '">' + indexRows() + '</nav><small class="surah-empty" role="status" hidden>' + esc(L(['No sūrahs found.', 'لم يُعثر على سور.'])) + '</small></aside><div class="surah-reader"><div class="ph h-emerald"><a class="backp" href="#/room/quran">' + A.icon('back', 18) + '<span>' + esc(T('Qurʾān')) + '</span></a><h1>' + esc(SN(s)) + '</h1>' + (A.ar() ? '' : '<p lang="ar" style="font-family:var(--f-ar);font-size:24px">' + su.ar + '</p>') + (A.N.has() ? '<p class="qa-surah-st" id="qa-surah-st" role="status" aria-live="polite">' + esc(stText()) + '</p>' : '') + '</div>' + jump + '<div class="surah-reading">' + (s !== 1 && s !== 9 ? '<div class="bsm" style="margin:12px 0">' + Q.bsm + '</div>' : '') + rows + '</div><div class="surah-bar"><button class="btn sm sec" id="s-rec">' + esc(A.S.reciter === 'h' ? T('Teaching pace') : T('Flowing')) + '</button><button class="round" id="s-play" style="width:48px;height:48px" aria-label="' + esc(T('Listen')) + '">' + A.icon('play', 24) + '</button>' + (A.N.has() ? '<button class="btn sm ghost" data-a="hf-keep" data-s="' + s + '">' + A.icon('download', 16) + '<span>' + esc(L(['Download', 'تنزيل'])) + '</span></button>' : '<span style="width:48px"></span>') + '</div></div></div>',
+        '">' + indexRows() + '</nav><small class="surah-empty" role="status" hidden>' + esc(L(['No sūrahs found.', 'لم يُعثر على سور.'])) + '</small></aside><div class="surah-reader"><div class="ph h-emerald"><a class="backp" href="#/room/quran">' + A.icon('back', 18) + '<span>' + esc(T('Qurʾān')) + '</span></a><h1>' + esc(SN(s)) + '</h1>' + (A.ar() ? '' : '<p lang="ar" style="font-family:var(--f-ar);font-size:24px">' + su.ar + '</p>') + (A.N.has() ? '<p class="qa-surah-st" id="qa-surah-st" role="status" aria-live="polite">' + esc(stText()) + '</p>' : '') + '</div>' + ayatBar + jump + '<div class="surah-reading">' + (s !== 1 && s !== 9 ? '<div class="bsm" style="margin:12px 0">' + Q.bsm + '</div>' : '') + rows + '</div><div class="surah-bar"><button class="btn sm sec" id="s-rec">' + esc(A.S.reciter === 'h' ? T('Teaching pace') : T('Flowing')) + '</button><button class="round" id="s-play" style="width:48px;height:48px" aria-label="' + esc(T('Listen')) + '">' + A.icon('play', 24) + '</button>' + (A.N.has() ? '<button class="btn sm ghost" data-a="hf-keep" data-s="' + s + '">' + A.icon('download', 16) + '<span>' + esc(L(['Download', 'تنزيل'])) + '</span></button>' : '<span style="width:48px"></span>') + '</div></div></div>',
       mount: function (v) {
         $$('.tx-v', v).forEach(function (row) { bindWords(row, s, +row.dataset.a2); });
         var search = $('#surah-search', v), index = $('.surah-index-list', v);
@@ -369,7 +375,7 @@
           wide = matchMedia('(min-width: 960px)');
           if (wide.addEventListener) {
             wide.addEventListener('change', prepareIndex);
-            removeWide = function () { wide.removeEventListener('change', prepareIndex); };
+            removeWide = function () { if (wide.removeEventListener) wide.removeEventListener('change', prepareIndex); };
           }
           prepareIndex();
         }

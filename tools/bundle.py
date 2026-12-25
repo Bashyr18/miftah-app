@@ -35,10 +35,20 @@ shutil.copytree(os.path.join(WEB, 'fonts'), os.path.join(OUT, 'fonts'), dirs_exi
 shutil.copy(os.path.join(WEB, 'icon.svg'), OUT)
 shutil.copy(os.path.join(WEB, 'theme0.js'), OUT)   # runs in <head> before the styles, so the first frame is already the right theme
 shutil.copy(os.path.join(WEB, 'quran-rest.js'), OUT)
-shutil.copytree(os.path.join(WEB, 'sims'), os.path.join(OUT, 'sims'), dirs_exist_ok=True)
-shutil.copytree(os.path.join(WEB, 'img'), os.path.join(OUT, 'img'), dirs_exist_ok=True)   # Ṣalāh guide postures
+shutil.copytree(os.path.join(WEB, 'sims'), os.path.join(OUT, 'sims'), dirs_exist_ok=True, ignore=shutil.ignore_patterns('.*', '*.tmp'))
+# the first drawn doors and doorways stay in the project; the app now shows the photographs in img/door and img/rooms
+RETIRED = re.compile(r'^(portal-.*|door-(frame|left|right)|lock-hero)\.webp$')
+shutil.copytree(os.path.join(WEB, 'img'), os.path.join(OUT, 'img'), dirs_exist_ok=True, ignore=lambda folder, names: [n for n in names if os.path.basename(folder) == 'art' and RETIRED.match(n)])
 if os.path.isdir(os.path.join(WEB, 'audio')):   # your own recordings for adhkār without a verified one
-    shutil.copytree(os.path.join(WEB, 'audio'), os.path.join(OUT, 'audio'), dirs_exist_ok=True)
+    if os.path.samefile(WEB, OUT):
+        raise ValueError('Bundle output must differ from source')
+    def omit_unmatched(folder, names):
+        return ['10.ogg', '18.ogg'] if os.path.basename(folder) == 'd' else []
+    shutil.copytree(os.path.join(WEB, 'audio'), os.path.join(OUT, 'audio'), dirs_exist_ok=True, ignore=omit_unmatched)
+    # Incremental builds must not retain clips from a previous bundle.
+    for clip in ('10.ogg', '18.ogg'):
+        old = os.path.join(OUT, 'audio', 'd', clip)
+        if os.path.isfile(old): os.remove(old)
 
 head = ''.join('<link rel="preload" href="%s" as="font" type="font/woff2" crossorigin>\n' % f for f in PRELOAD)
 html = re.sub(r'(<link rel="stylesheet" href="[^"]+">\n)+', head + '<link rel="stylesheet" href="app.css">\n', html)

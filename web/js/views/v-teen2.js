@@ -1,14 +1,12 @@
 /* The student's tools, second pass: fewer sentences, more structure. Study hub, cards, papers against a real clock, a record worth reading. */
 (function () {
   'use strict';
-  var A = window.A, C = window.C, M = window.M, Flow = window.Flow, Hifz = window.Hifz, Fx = window.Fx, Player = window.Player;
+  var A = window.A, C = window.C, M = window.M, Flow = window.Flow, Hifz = window.Hifz, Fx = window.Fx, Player = window.Player, Chart = window.Chart;
   var $ = A.$, $$ = A.$$, esc = A.esc, L = A.L, DAY = 864e5, N = function (x) { return A.num(x); };
   var PLUS = '<svg class="ic" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>';
   var teen = function () { return A.P() && A.stage() >= 3; };
-  function nav(on) { var t = function (k, ic, a) { return '<a href="#/' + k + '" class="' + (on === k ? 'on' : '') + '">' + A.icon(ic, 21) + '<span>' + esc(L(a)) + '</span></a>'; }; return '<nav class="nav" aria-label="' + esc(L(['Sections', 'الأقسام'])) + '">' + t('home', 'path', ['Today', 'اليوم']) + t('rooms', 'rooms', ['Subjects', 'المواد']) + t('study', 'book', ['Study', 'الدراسة']) + t('keys', 'keys', ['Record', 'السجل']) + '</nav>'; }
-  function head(title, sub, back) { return '<header class="th"><div class="grow">' + (back ? '<a class="backp" href="#/' + back[0] + '">' + A.icon('back', 18) + '<span>' + esc(L(back[1])) + '</span></a>' : '') + '<h1>' + esc(title) + '</h1>' + (sub ? '<p>' + esc(sub) + '</p>' : '') + '</div></header>'; }
-  function daysTo(iso) { return Math.ceil((new Date(iso + 'T23:59:00').getTime() - A.now().getTime()) / DAY); }
-  function fmtDay(iso) { return new Date(iso + 'T12:00:00').toLocaleDateString(A.ar() ? 'ar-u-nu-arab' : 'en', { day: 'numeric', month: 'short', year: 'numeric' }); }
+  var TN = A.Teen, nav = TN.nav, head = TN.head, daysTo = TN.daysTo, count = TN.count, when = TN.when, photo = TN.photo, link = TN.link;
+  function fmtDay(iso) { return new Date(iso + 'T12:00:00').toLocaleDateString(A.ar() ? 'ar-u-nu-arab' : 'en-GB', { weekday: 'short', day: 'numeric', month: 'long' }); }
   function words(t) { return (t || '').trim().split(/\s+/).filter(Boolean).length; }
   function forgedIn(room) { var d = A.D(), out = []; C.rooms[room].units.forEach(function (u) { u.skills.forEach(function (s) { if (d.keys[s.id] && d.keys[s.id].forged && s.review) out.push(s); }); }); return out; }
   function flashDue() { var c = A.D().cards || [], t = A.now().getTime(); return c.filter(function (x) { return (x.next || 0) <= t; }); }
@@ -30,72 +28,56 @@
   var info0 = A.stopInfo;
   A.stopInfo = function (st) {
     var r = info0(st); if (!teen()) return r;
-    if (st.t === 'review') return Object.assign({}, r, { title: ['Review', 'مراجعة'], sub: ['What is due today', 'ما حان موعده اليوم'] });
+    if (st.t === 'review') return Object.assign({}, r, { title: ['Review', 'مراجعة'], sub: ['Due for review today', 'دروس حان موعد مراجعتها اليوم'] });
     if (st.t === 'hifz') return Object.assign({}, r, { title: ['Qurʾān', 'القرآن'] });
     if (st.t === 'check') return Object.assign({}, r, { title: ['Unit test', 'اختبار الوحدة'] });
-    if (st.t === 'move') return Object.assign({}, r, { title: ['Step away', 'استراحة'], sub: ['A minute off the screen', 'دقيقة بعيدًا عن الشاشة'] });
+    if (st.t === 'move') return Object.assign({}, r, { title: ['Short break', 'استراحة قصيرة'], sub: ['Take a minute away from the screen', 'خذ دقيقة بعيدًا عن الشاشة'] });
     return r;
   };
-  /* ---------- today: parents and profile switcher move to the header ---------- */
-  var home0 = A.V.home;
-  A.V.home = function (a, r) {
-    var v = home0(a, r); if (!teen() || !v || !v.html) return v;
-    var p = A.P(), whoBtn = A.S.profiles.length > 1 ? '<a class="abtn" href="#/who" aria-label="' + esc(L(['Change learner', 'تغيير المتعلم'])) + '" title="' + esc(L(['Change learner', 'تغيير المتعلم'])) + '"><span class="dv h-' + (p.hue || 'gold') + '" style="width:28px;height:28px;font-size:13px">' + esc(p.name.charAt(0).toUpperCase()) + '</span></a>' : '';
-    v.html = v.html.replace(/<a class="btn ghost" style="margin-top:14px" href="#\/parent">[\s\S]*?<\/a>/, '').replace('</div></header>', '</div>' + A.dn() + whoBtn + '<a class="abtn" href="#/parent" aria-label="' + esc(L(['Parents', 'الوالدان'])) + '">' + A.icon('gear', 20) + '</a></header>');
-    return v;
-  };
-  /* ---------- study hub ---------- */
-  var tile = function (href, ic, title, summary) {
-    return '<a class="st3" href="' + href + '">' + A.icon(ic, 24) + '<b>' + esc(L(title)) +
-      '</b><small>' + esc(summary) + '</small></a>';
-  };
+  /* ---------- study hub: the exam that is coming, the ways to practise, then the week ---------- */
   A.V.study = function () {
     if (!A.P()) return { redirect: 'home' };
-    var p = A.P(), d = A.D(), wk = d.weekly || {}, exams = (p.exams || []).slice().sort(function (x, y) { return x.date < y.date ? -1 : 1; }), books = d.books || [];
+    var p = A.P(), d = A.D(), wk = d.weekly || {}, exams = (p.exams || []).slice().sort(function (x, y) { return x.date < y.date ? -1 : 1; }), books = d.books || [], work = d.work || [];
+    var nextExam = exams.filter(function (e) { return daysTo(e.date) >= 0; })[0], near = nextExam && daysTo(nextExam.date) <= 56 && A.stage() >= 3;
+    var sec = function (id, t, add, body, empty) { return '<section class="t-sec" id="' + id + '"><div class="t-h"><h2>' + esc(L(t)) + '</h2>' + (add ? '<button class="btn sec sm" data-a="' + add[0] + '">' + PLUS + '<span>' + esc(L(add[1])) + '</span></button>' : '') + '</div>' + (body || '<p class="t-none">' + esc(L(empty)) + '</p>') + '</section>'; };
+    var ex = exams.map(function (e, i) { var left = daysTo(e.date), top = e === nextExam; return '<div class="t-ex' + (top ? ' top' : '') + (left < 0 ? ' past' : '') + '"><span class="grow"><b dir="auto">' + esc(e.title) + '</b><small>' + esc(fmtDay(e.date)) + '</small></span><span class="t-ex-n">' + esc(left >= 0 ? when(left) : L(['past', 'انتهى'])) + '</span><button class="ibtn" data-ex-del="' + i + '" aria-label="' + esc(L(['Remove', 'حذف']) + ' ' + e.title) + '">' + A.icon('close', 16) + '</button></div>'; }).join('');
+    if (near) ex += '<p class="t-fine">' + esc(L(['You have an exam coming, so your plan has more review and fewer new lessons.', 'مع اقتراب الاختبار، تعطي خطتك اليومية الأولوية للمراجعة على الدروس الجديدة.'])) + '</p>';
+    var bk = books.map(function (b, i) { return '<button class="t-bk" data-a="b-edit" data-i="' + i + '"><span class="grow"><b dir="auto">' + esc(b.title) + '</b>' + (b.of && Chart ? Chart.steps(b.at || 0, b.of, { cls: 't-bk-ch' }) : '') + '</span><span class="num">' + esc(b.of ? L(['page ' + (b.at || 0) + ' of ' + b.of, 'صفحة ' + N(b.at || 0) + ' من ' + N(b.of)]) : L(['page ', 'صفحة ']) + N(b.at || 0)) + '</span></button>'; }).join('');
+    var due = flashDue().length, cards = (d.cards || []).length, lastW = work.map(function (w, i) { return { w: w, i: i }; }).filter(function (x) { return !x.w.self; }).sort(function (x, y) { return (y.w.t || 0) - (x.w.t || 0); })[0], pages = window.Book && Book.list ? Book.list(p.id).length : 0;
+    var X = window.ExamMath, mx = A.MathExam && X && ['D', 'A', 'B'].filter(function (k) { return A.MathExam.open(k); })[0];
+    var tools = '<div class="t-links">' +
+      link('#/flash', 'keys', ['Flashcards', 'البطاقات التعليمية'], cards ? L([(due ? due + ' due' : 'All caught up') + ' · ' + cards + ' total', (due ? N(due) + ' مستحقة' : 'أنجزت المستحق') + ' · المجموع ' + N(cards)]) : L(['Make your own cards and test yourself', 'اصنع بطاقاتك الخاصة للاستذكار النشط']), due ? '<i class="t-n">' + N(due) + '</i>' : '') +
+      link('#/write', 'pen', ['Essays', 'المقالات'], lastW ? lastW.w.title : L(['Plan it, write it, check it', 'خطط لكتابتك واكتبها وراجعها بنفسك'])) +
+      (A.age(p) >= 14 || A.stage() >= 4 ? link('#/mathexam', 'target', ['Maths papers', 'أوراق الرياضيات'], mx ? L(['In progress: ', 'قيد الإنجاز: ']) + L(X.forms[mx].name) : L(['Quick topic check and two full practice papers', 'فحص سريع للموضوعات وورقتا تدريب كاملتان'])) : '') +
+      link('#/book', 'book', ['My workbook', 'دفتري'], pages ? count(pages, ['saved page', 'saved pages', 'صفحة واحدة محفوظة', 'صفحتان محفوظتان', 'صفحات محفوظة', 'صفحة محفوظة']) : L(['Write, draw and work things out by hand', 'اكتب وارسم وحلّ المسائل بيدك'])) +
+      link('#/lab', 'sparkle', ['The Lab', 'المختبر'], L(['Experiments to try on screen', 'تجارب ومحاكاة تفاعلية لموادك'])) + '</div>';
     var papers = C.order.filter(function (r) { return r !== 'quran' && forgedIn(r).length >= 4; }).map(function (r) {
       var last = (d.papers || []).filter(function (x) { return x.r === r; }).slice(-1)[0];
-      return '<a class="pap h-' + C.rooms[r].hue + '" href="#/paper/' + r + '"><b>' + esc(L(C.rooms[r].name)) + '</b><span>' + (last ? N(last.p) + '%' : N(20) + L([' min', ' د'])) + '</span></a>';
+      return '<a class="t-pap" href="#/paper/' + r + '">' + photo(r) + '<span class="grow"><b>' + esc(L(C.rooms[r].name)) + '</b><small>' + (last ? esc(L(['Last score: ', 'آخر نتيجة: '])) + N(last.p) + '%' : esc(L(['Not taken yet', 'لم تتقدم له بعد']))) + '</small></span></a>';
     }).join('');
-    var ex = exams.map(function (e, i) { var left = daysTo(e.date); return '<div class="row2"><span class="grow"><b>' + esc(e.title) + '</b><small>' + esc(fmtDay(e.date)) + '</small></span>' + (left >= 0 ? '<span class="cnt' + (left <= 14 ? ' hot' : '') + '">' + N(left) + L(['d', 'ي']) + '</span>' : '') + '<button class="ibtn" data-ex-del="' + i + '" aria-label="' + esc(L(['Remove', 'حذف'])) + '">' + A.icon('close', 16) + '</button></div>'; }).join('');
-    var bk = books.map(function (b, i) { var pc = b.of ? Math.min(100, Math.round((b.at || 0) / b.of * 100)) : 0; return '<button class="row2" data-a="b-edit" data-i="' + i + '"><span class="grow"><b>' + esc(b.title) + '</b><span class="tbar"><i style="width:' + pc + '%"></i></span></span><span class="cnt">' + N(b.at || 0) + '/' + N(b.of || 0) + '</span></button>'; }).join('');
-    var card = function (t, add, body, empty) { return '<div class="card"><div class="chd"><h3>' + esc(L(t)) + '</h3>' + (add ? '<button class="ibtn on" data-a="' + add + '" aria-label="' + esc(L(['Add', 'إضافة'])) + '">' + PLUS + '</button>' : '') + '</div>' + (body || (empty ? '<p style="color:var(--t3);font-size:13px;margin-top:6px">' + esc(L(empty)) + '</p>' : '')) + '</div>'; };
-    var due = flashDue().length, nextExam = exams.find(function (e) { return daysTo(e.date) >= 0; });
     return {
       html: head(L(['Study', 'الدراسة']), '', A.stage() >= 3 ? null : ['home', ['Today', 'اليوم']]) +
-        '<div class="tw sw study-hub"><div class="st3s">' +
-        tile('#/flash', 'keys', ['Flashcards', 'البطاقات التعليمية'], N(due) + ' ' + L(['due', 'مستحقة'])) +
-        tile('#study-exams', 'target', ['Upcoming exams', 'الاختبارات القادمة'], nextExam ? nextExam.title : L(['None scheduled', 'لا اختبارات مجدولة'])) +
-        tile('#study-notes', 'book', ['Reading & goal', 'القراءة والهدف'], wk.goal || N(books.length) + ' ' + L(['books', 'كتب'])) +
-        '</div><div class="study-grid">' +
-        '<section id="study-exams">' + card(['Exams', 'الاختبارات'], 'x-add', ex, ['Add upcoming exams so review steps up in time.', 'أضف الاختبارات القادمة لتتكثف المراجعة قبل موعدها.']) + '</section>' +
-        card(['Books', 'الكتب'], 'b-add', bk, ['Track real books you are reading off screen.', 'تابع الكتب الحقيقية التي تقرؤها بعيدًا عن الشاشة.']) +
-        '<section id="study-notes">' + card(['Weekly notes', 'ملاحظات الأسبوع'], null, '<input class="tin" id="t-goal" maxlength="80" aria-label="' + esc(L(['One goal', 'هدف واحد'])) + '" value="' + esc(wk.goal || '') + '" placeholder="' + esc(L(['One goal', 'هدف واحد'])) + '"><textarea class="tin" id="t-rev" rows="2" aria-label="' + esc(L(['Weekly review', 'مراجعة الأسبوع'])) + '" placeholder="' + esc(L(['Weekly review', 'مراجعة الأسبوع'])) + '">' + esc(wk.review || '') + '</textarea>') + '</section>' +
-        card(['Study tools', 'أدوات الدراسة'], null, '<div class="study-tools"><a class="btn sec" href="#/write">' + A.icon('pen', 18) + esc(L(['Essays', 'المقالات'])) +
-          '</a><a class="btn sec" href="#/lab">' + A.icon('sparkle', 18) + esc(L(['Lab', 'المختبر'])) + '</a></div>' +
-          (papers ? '<div class="tsec">' + esc(L(['Timed papers', 'اختبارات موقوتة'])) + '</div><div class="paps">' + papers + '</div>' : '')) +
-        '</div></div>' + (A.stage() >= 3 ? nav('study') : ''),
+        '<div class="tw t-page t-study"><div class="t-two"><div>' +
+        sec('study-exams', ['Exams', 'الاختبارات'], ['x-add', ['Add an exam', 'أضف اختبارًا']], ex, ['Add the date, and your plan will give you more review as the exam gets closer.', 'أضف موعد اختبار فتبدأ خطتك اليومية بالتركيز على المراجعة كلما اقترب.']) +
+        sec('study-tools', ['Study tools', 'أدوات الدراسة'], null, tools) + '</div><div>' +
+        sec('study-papers', ['Timed papers', 'اختبارات موقوتة'], null, papers ? '<p class="t-fine first">' + esc(L(['Up to 15 mixed questions in 20 minutes, with no hints.', 'حتى ١٥ سؤالًا متنوعًا في ٢٠ دقيقة، بلا تلميحات.'])) + '</p><div class="t-paps">' + papers + '</div>' : '', ['Finish four lessons in a subject to open its timed paper.', 'يُفتح الاختبار الموقوت لأي مادة بعد إكمال أربعة دروس فيها.']) +
+        sec('study-books', ['Books', 'الكتب'], ['b-add', ['Add a book', 'أضف كتابًا']], bk, ['Keep your place in the real books you are reading.', 'سجّل موضعك في الكتب الورقية التي تقرؤها.']) +
+        sec('study-notes', ['This week', 'هذا الأسبوع'], null, '<label class="t-lab" for="t-goal">' + esc(L(['One goal for this week', 'هدف واحد لهذا الأسبوع'])) + '</label><input class="tin" id="t-goal" maxlength="80" dir="auto" value="' + esc(wk.goal || '') + '"><label class="t-lab" for="t-rev">' + esc(L(['How the week went', 'كيف مضى الأسبوع؟'])) + '</label><textarea class="tin" id="t-rev" rows="3" dir="auto">' + esc(wk.review || '') + '</textarea>') +
+        '</div></div></div>' + (A.stage() >= 3 ? nav('study') : ''),
       mount: function (v) {
         var save = function () { var dd = A.D(); dd.weekly = { goal: $('#t-goal', v).value.trim(), review: $('#t-rev', v).value.trim(), t: A.now().getTime() }; A.save(); };
-        $$('.st3[href^="#study-"]', v).forEach(function (link) {
-          link.onclick = function (e) {
-            e.preventDefault();
-            var target = $(link.getAttribute('href'), v), control = $('button, input', target);
-            target.scrollIntoView && target.scrollIntoView({ block: 'nearest' });
-            if (control) control.focus({ preventScroll: true });
-          };
-        });
         $('#t-goal', v).oninput = save; $('#t-rev', v).oninput = save;
         $$('[data-ex-del]', v).forEach(function (b) { twoTap(b, function () { var p0 = A.P(), s0 = (p0.exams || []).slice().sort(function (x, y) { return x.date < y.date ? -1 : 1; }), ex0 = s0[+b.dataset.exDel]; p0.exams = (p0.exams || []).filter(function (x) { return x !== ex0; }); A.saveNow(); A.rerender(); }); });
       }
     };
   };
   A.acts['x-add'] = function () {
-    A.sheet(L(['Exam', 'اختبار']), '<div class="ed"><input class="tin" id="x-t" placeholder="' + esc(L(['Name', 'الاسم'])) + '"><input class="tin" id="x-d" type="date" aria-label="' + esc(L(['Date', 'التاريخ'])) + '"><button class="btn pri wide" id="x-go">' + esc(L(['Add', 'إضافة'])) + '</button></div>', function (sh) {
+    A.sheet(L(['Add an exam', 'أضف اختبارًا']), '<div class="ed"><input class="tin" id="x-t" placeholder="' + esc(L(['Exam name', 'اسم الاختبار'])) + '"><input class="tin" id="x-d" type="date" aria-label="' + esc(L(['Date', 'التاريخ'])) + '"><button class="btn pri wide" id="x-go">' + esc(L(['Add', 'إضافة'])) + '</button></div>', function (sh) {
       $('#x-go', sh).onclick = function () { var t = $('#x-t', sh).value.trim(), dt = $('#x-d', sh).value; if (!t) { Fx.shake($('#x-t', sh)); return; } if (!dt) { Fx.shake($('#x-d', sh).nextSibling || $('#x-d', sh)); return; } var p = A.P(); p.exams = (p.exams || []).concat([{ title: t, date: dt }]); A.saveNow(); A.closeSheet(); A.rerender(); };
     });
   };
   A.acts['b-add'] = function () {
-    A.sheet(L(['Book', 'كتاب']), '<div class="ed"><input class="tin" id="b-t" placeholder="' + esc(L(['Title', 'العنوان'])) + '"><input class="tin" id="b-p" type="number" inputmode="numeric" min="1" placeholder="' + esc(L(['Pages', 'الصفحات'])) + '"><button class="btn pri wide" id="b-go">' + esc(L(['Add', 'إضافة'])) + '</button></div>', function (sh) {
+    A.sheet(L(['Add a book', 'أضف كتابًا']), '<div class="ed"><input class="tin" id="b-t" placeholder="' + esc(L(['Book title', 'عنوان الكتاب'])) + '"><input class="tin" id="b-p" type="number" inputmode="numeric" min="1" placeholder="' + esc(L(['Total pages (optional)', 'عدد الصفحات (اختياري)'])) + '"><button class="btn pri wide" id="b-go">' + esc(L(['Add', 'إضافة'])) + '</button></div>', function (sh) {
       $('#b-go', sh).onclick = function () { var t = $('#b-t', sh).value.trim(); if (!t) { Fx.shake($('#b-t', sh)); return; } var d = A.D(); d.books = (d.books || []).concat([{ title: t, of: +$('#b-p', sh).value || 0, at: 0 }]); A.saveNow(); A.closeSheet(); A.rerender(); };
     });
   };
@@ -211,7 +193,9 @@
     }
   };
   function gaps(c) { return [.01, Math.max(1, (c.gap || 1) * 1.2), Math.min(180, Math.max(1, (c.gap || .5) * 2.4))]; }
-  function gapTxt(g) { return g < 1 ? N(15) + L([' min', ' د']) : N(Math.round(g)) + L(['d', 'ي']); }
+  function gapTxt(g) { return esc(g < 1 ? L(['in 15 min', 'بعد ١٥ د']) : when(Math.round(g))); }
+  /* the two sides of a card */
+  function face(c, back) { return back ? '<small dir="auto">' + esc(c.f) + '</small><span dir="auto">' + esc(c.b) + '</span>' : (c.deck ? '<small dir="auto">' + esc(c.deck) + '</small>' : '') + '<span dir="auto">' + esc(c.f) + '</span>'; }
   var flashSession;
   A.V.flash = function () {
     if (!A.P()) return { redirect: 'home' };
@@ -221,9 +205,9 @@
     var queue = (session.early ? cards : due).filter(function (card) { return !session.reviewed.has(card); });
     var c = session.card = queue[0], gp = c && gaps(c), reviewed = session.reviewed.size;
     var total = reviewed + queue.length;
-    var list = cards.map(function (x, i) { var left = Math.ceil(((x.next || 0) - A.now().getTime()) / DAY); return '<div class="row2"><span class="grow"><b>' + esc(x.f) + '</b><small>' + esc(x.deck || '') + '</small></span><span class="cnt' + (left <= 0 ? ' hot' : '') + '">' + (left <= 0 ? esc(L(['due', 'الآن'])) : N(left) + L(['d', 'ي'])) + '</span><button class="ibtn" data-del="' + i + '" aria-label="' + esc(L(['Delete', 'حذف'])) + '">' + A.icon('close', 16) + '</button></div>'; }).join('');
-    var stage = c ? '<button class="tflash" data-a="t-flip" id="t-card" aria-pressed="false"><small>' + esc(c.deck || '') + '</small><span>' + esc(c.f) + '</span><small style="opacity:.7">' + esc(L(['Tap to reveal', 'انقر لإظهار الجواب'])) + '</small></button>' : (cards.length ? '<div class="tflash idle"><span>' + A.icon('check', 28) + '</span><small style="color:var(--t2)">' + esc(L(['All caught up for now.', 'أنجزت كل البطاقات المستحقة الآن.'])) + '</small><button class="btn sec sm" data-a="c-early">' + esc(L(['Review early', 'راجع مبكرًا'])) + '</button></div>' : '<button class="mempty" data-a="c-add"><span>' + PLUS + '</span><b>' + esc(L(['New card', 'بطاقة جديدة'])) + '</b></button>');
-    var ratings = c ? '<div class="grades" id="t-grade" hidden><button data-a="t-grade" data-g="0"><b>' + esc(L(['Again', 'أعد'])) + '</b><small>' + gapTxt(gp[0]) + '</small></button><button data-a="t-grade" data-g="1"><b>' + esc(L(['Hard', 'صعبة'])) + '</b><small>' + gapTxt(gp[1]) + '</small></button><button class="on" data-a="t-grade" data-g="2"><b>' + esc(L(['Knew it', 'عرفتها'])) + '</b><small>' + gapTxt(gp[2]) + '</small></button></div>' : '';
+    var list = cards.map(function (x, i) { var far = ((x.next || 0) - A.now().getTime()) / DAY, left = far <= 0 ? -1 : Math.round(far); return '<div class="t-cd"><span class="grow"><b dir="auto">' + esc(x.f) + '</b><small dir="auto">' + esc(x.deck || '') + '</small></span><span class="num' + (left < 0 ? ' low' : '') + '">' + esc(left < 0 ? L(['due', 'مستحقة']) : when(left)) + '</span><button class="ibtn" data-del="' + i + '" aria-label="' + esc(L(['Delete', 'حذف']) + ' ' + x.f) + '">' + A.icon('close', 16) + '</button></div>'; }).join('');
+    var stage = c ? '<button class="tflash" data-a="t-flip" id="t-card" aria-pressed="false">' + face(c, false) + '</button>' : (cards.length ? '<div class="tflash idle"><span>' + esc(L(['All caught up for now', 'أنجزت كل البطاقات المستحقة الآن'])) + '</span><button class="btn sec" data-a="c-early">' + esc(L(['Practise early', 'راجع مبكرًا'])) + '</button></div>' : '<div class="tflash idle"><span>' + esc(L(['Put a question on the front and the answer on the back. Cards come back right before you forget them.', 'ضع سؤالًا على الوجه الأول وجوابه على الثاني، وستعود البطاقات قبل أن تنساها.'])) + '</span><button class="btn pri" data-a="c-add">' + esc(L(['Create your first card', 'أنشئ أول بطاقة'])) + '</button></div>');
+    var ratings = c ? '<div class="t-under"><button class="btn pri wide" id="t-show" data-a="t-flip">' + esc(L(['Show answer', 'أظهر الجواب'])) + '</button><div class="grades" id="t-grade" hidden><button data-a="t-grade" data-g="0"><b>' + esc(L(['Again', 'أعد'])) + '</b><small>' + gapTxt(gp[0]) + '</small></button><button data-a="t-grade" data-g="1"><b>' + esc(L(['Hard', 'صعبة'])) + '</b><small>' + gapTxt(gp[1]) + '</small></button><button class="on" data-a="t-grade" data-g="2"><b>' + esc(L(['Got it', 'عرفتها'])) + '</b><small>' + gapTxt(gp[2]) + '</small></button></div><p class="flash-keys">' + esc(L(['Press Space to flip the card, then 1, 2, or 3 to rate it.', 'اضغط المسافة لقلب البطاقة، ثم ١ أو ٢ أو ٣ لتقييمها.'])) + '</p></div>' : '';
     function keys(e) {
       if (e.defaultPrevented || e.repeat || e.ctrlKey || e.altKey || e.metaKey || e.shiftKey || e.isComposing || $('.sheet.on, .dk-pal') ||
           e.target.closest && e.target.closest('a, input, textarea, select, [contenteditable], [role="button"]')) return;
@@ -233,16 +217,11 @@
       if (button) { e.preventDefault(); e.stopPropagation(); button.click(); }
     }
     return {
-      html: head(L(['Cards', 'البطاقات']), '', ['study', ['Study', 'الدراسة']]) +
-        '<div class="tw sw flash-workspace"><div class="flash-studio"><div class="flash-stage">' + stage +
-        '</div><aside class="card flash-status"><div class="fl-k"><span><b>' + N(due.length) + '</b>' + esc(L(['due', 'مستحقة'])) +
-        '</span><span><b>' + N(cards.length) + '</b>' + esc(L(['in all', 'الكل'])) + '</span><button class="ibtn on" data-a="c-add" aria-label="' +
-        esc(L(['New card', 'بطاقة جديدة'])) + '">' + PLUS + '</button></div>' +
-        (total ? '<label class="flash-progress"><span>' + esc(L(['Reviewed', 'تمت مراجعتها'])) + ' · ' + N(reviewed) + ' / ' + N(total) +
-          '</span><progress value="' + reviewed + '" max="' + total + '"></progress></label>' : '') +
-        ratings + (c ? '<p class="flash-keys">' + esc(L(['Space to flip · 1, 2, 3 to rate', 'المسافة لقلب البطاقة · ١، ٢، ٣ للتقييم'])) + '</p>' : '') +
-        '<div class="fl-acts"><button class="btn ghost sm" data-a="c-imp">' + A.icon('download', 16) + '<span>' + esc(L(['Import deck', 'استيراد بطاقات'])) + '</span></button>' + (cards.length ? '<button class="btn ghost sm" data-a="c-exp">' + esc(L(['Export deck', 'تصدير البطاقات'])) + '</button>' : '') + '</div>' + '</aside></div>' +
-        (list ? '<div class="card" style="margin-top:12px">' + list + '</div>' : '') + '</div>',
+      html: head(L(['Flashcards', 'البطاقات التعليمية']), '', ['study', ['Study', 'الدراسة']], '<button class="btn sec sm t-add" data-a="c-add">' + PLUS + '<span>' + esc(L(['New card', 'بطاقة جديدة'])) + '</span></button>') +
+        '<div class="tw t-page flash-workspace">' + (total ? '<div class="flash-progress"><span>' + esc(L([reviewed + ' of ' + total + ' reviewed', 'راجعت ' + N(reviewed) + ' من ' + N(total)])) + '</span>' + (Chart ? Chart.segs(reviewed, total) : '') + '</div>' : '') +
+        '<div class="flash-stage">' + stage + ratings + '</div>' +
+        '<section class="t-sec"><div class="t-h"><h2>' + esc(L(['Your cards', 'بطاقاتك'])) + '</h2>' + (cards.length ? '<small>' + N(cards.length) + '</small>' : '') + '</div>' + (list || '<p class="t-none">' + esc(L(['Cards you create or import will appear here.', 'ستظهر هنا البطاقات التي تنشئها أو تستوردها.'])) + '</p>') +
+        '<div class="fl-acts"><button class="btn sec sm" data-a="c-imp">' + A.icon('download', 16) + '<span>' + esc(L(['Import cards', 'استيراد بطاقات'])) + '</span></button>' + (cards.length ? '<button class="btn sec sm" data-a="c-exp">' + esc(L(['Export cards', 'تصدير البطاقات'])) + '</button>' : '') + '</div></section></div>',
       mount: function (v) {
         $$('[data-del]', v).forEach(function (b) { twoTap(b, function () { var card = A.D().cards.splice(+b.dataset.del, 1)[0]; session.reviewed.delete(card); A.saveNow(); A.rerender(); }); });
         document.addEventListener('keydown', keys, true);
@@ -258,9 +237,8 @@
     if (!card || !stage || !grades) return;
     grades.hidden = !grades.hidden;
     stage.setAttribute('aria-pressed', String(!grades.hidden));
-    stage.innerHTML = grades.hidden ?
-      '<small>' + esc(card.deck || '') + '</small><span>' + esc(card.f) + '</span><small>' + esc(L(['Tap to reveal', 'انقر لإظهار الجواب'])) + '</small>' :
-      '<small>' + esc(card.f) + '</small><span>' + esc(card.b) + '</span>';
+    stage.innerHTML = face(card, !grades.hidden);
+    var show = $('#t-show'); if (show) show.hidden = !grades.hidden;
   };
   A.acts['t-grade'] = function (t) {
     var card = flashSession && flashSession.card, grade = +t.dataset.g;
@@ -278,13 +256,13 @@
     A.rerender();
   };
   A.acts['c-add'] = function () {
-    A.sheet(L(['New card', 'بطاقة جديدة']), '<div class="ed"><textarea class="tin" id="t-f" rows="2" placeholder="' + esc(L(['Question', 'سؤال'])) + '"></textarea><textarea class="tin" id="t-b" rows="2" placeholder="' + esc(L(['Answer', 'جواب'])) + '"></textarea><input class="tin" id="t-dk" placeholder="' + esc(L(['Subject', 'المادة'])) + '"><button class="btn pri wide" id="c-go">' + esc(L(['Add', 'إضافة'])) + '</button></div>', function (sh) {
+    A.sheet(L(['New card', 'بطاقة جديدة']), '<div class="ed"><textarea class="tin" id="t-f" rows="2" placeholder="' + esc(L(['Front (question or prompt)', 'الوجه الأول (السؤال أو المصطلح)'])) + '"></textarea><textarea class="tin" id="t-b" rows="2" placeholder="' + esc(L(['Back (answer)', 'الوجه الثاني (الجواب)'])) + '"></textarea><input class="tin" id="t-dk" placeholder="' + esc(L(['Subject or deck (optional)', 'المادة أو المجموعة (اختياري)'])) + '"><button class="btn pri wide" id="c-go">' + esc(L(['Add card', 'إضافة البطاقة'])) + '</button></div>', function (sh) {
       var f = $('#t-f', sh), b = $('#t-b', sh); setTimeout(function () { f.focus(); }, 220);
       $('#c-go', sh).onclick = function () { if (!f.value.trim()) { Fx.shake(f); return; } if (!b.value.trim()) { Fx.shake(b); return; } var d = A.D(); d.cards = (d.cards || []).concat([{ f: f.value.trim(), b: b.value.trim(), deck: $('#t-dk', sh).value.trim(), next: 0, gap: 0 }]); A.saveNow(); f.value = ''; b.value = ''; f.focus(); A.__cardsDirty = true; A.toast(L(['Added', 'أُضيفت'])); };
     });
   };
   A.acts['c-imp'] = function () {
-    A.sheet(L(['Import cards', 'استيراد بطاقات']), '<div class="ed"><p class="bk-help">' + esc(L(['One card per line: question = answer, tab-separated, or CSV (front,back,subject).', 'بطاقة في كل سطر: سؤال = جواب، أو مفصولة بمسافة جدولة أو فاصلة.'])) + '</p><button class="btn sec wide" id="ci-fb">' + A.icon('download', 18) + '<span>' + esc(L(['Choose a .txt or .csv file', 'اختر ملف txt أو csv'])) + '</span></button><input type="file" id="ci-f" accept=".txt,.csv,.tsv,text/plain,text/csv" hidden><label for="ci-dk" class="bk-help">' + esc(L(['Default subject (optional)', 'المادة الافتراضية (اختياري)'])) + '</label><input class="tin" id="ci-dk" placeholder="' + esc(L(['e.g. Biology', 'مثلًا: الأحياء'])) + '"><label for="ci-t" class="bk-help">' + esc(L(['Cards to import', 'البطاقات المراد استيرادها'])) + '</label><textarea class="tin" id="ci-t" rows="6" dir="auto" placeholder="' + esc(A.ar() ? 'البناء الضوئي = تحويل الضوء إلى غذاء في النبات\nالانقسام المتساوي = انقسام الخلية إلى خليتين متطابقتين' : 'Photosynthesis = Plants turning light into glucose\nMitosis = Cell division producing two identical cells') + '"></textarea><button class="btn pri wide" id="ci-go">' + esc(L(['Import cards', 'استيراد البطاقات'])) + '</button></div>', function (sh) {
+    A.sheet(L(['Import cards', 'استيراد بطاقات']), '<div class="ed"><p class="bk-help">' + esc(L(['Write one card on each line: question = answer. A spreadsheet file (.csv) works too: front, back, subject.', 'أدخل بطاقة في كل سطر: سؤال = جواب، أو مفصولة بمسافة جدولة، أو CSV (السؤال، الجواب، المادة).'])) + '</p><button class="btn sec wide" id="ci-fb">' + A.icon('download', 18) + '<span>' + esc(L(['Choose a .txt or .csv file', 'اختر ملف txt أو csv'])) + '</span></button><input type="file" id="ci-f" accept=".txt,.csv,.tsv,text/plain,text/csv" hidden><label for="ci-dk" class="bk-help">' + esc(L(['Default subject (optional)', 'المادة الافتراضية (اختياري)'])) + '</label><input class="tin" id="ci-dk" placeholder="' + esc(L(['e.g. Biology', 'مثلًا: الأحياء'])) + '"><label for="ci-t" class="bk-help">' + esc(L(['Cards to import', 'البطاقات المراد استيرادها'])) + '</label><textarea class="tin" id="ci-t" rows="6" dir="auto" placeholder="' + esc(A.ar() ? 'البناء الضوئي = تحويل الضوء إلى غذاء في النبات\nالانقسام المتساوي = انقسام الخلية إلى خليتين متطابقتين' : 'Photosynthesis = Plants turning light into glucose\nMitosis = Cell division producing two identical cells') + '"></textarea><button class="btn pri wide" id="ci-go">' + esc(L(['Import cards', 'استيراد البطاقات'])) + '</button></div>', function (sh) {
       var fi = $('#ci-f', sh), ta = $('#ci-t', sh);
       $('#ci-fb', sh).onclick = function () { fi.click(); };
       fi.onchange = function () {
@@ -295,7 +273,7 @@
       $('#ci-go', sh).onclick = function () {
         var r = A.Cards.importText(ta.value, $('#ci-dk', sh).value);
         if (r.tooLarge) { A.toast(L(['That text is too large (max 2 MB)', 'هذا النص كبير جدًا (الحد ٢ ميغابايت)'])); return; }
-        if (!r.added) { A.toast(L(r.skipped ? ['All those cards are already in your deck', 'كل هذه البطاقات موجودة بالفعل'] : ['No cards found. Use question = answer on each line.', 'لم يُعثر على بطاقات. استعمل سؤال = جواب في كل سطر.'])); return; }
+        if (!r.added) { A.toast(L(r.skipped ? ['All of those cards are already in your deck.', 'كل هذه البطاقات موجودة بالفعل.'] : ['No cards found. Write one on each line, like this: question = answer.', 'لم يُعثر على بطاقات صالحة. اكتب بطاقة في كل سطر بصيغة سؤال = جواب.'])); return; }
         A.closeSheet(); A.toast(L(['Added ', 'أُضيف ']) + N(r.added) + L([' cards', ' بطاقة']) + (r.skipped ? ' · ' + N(r.skipped) + ' ' + L(['skipped', 'تم تخطيها']) : '')); A.rerender();
       };
     });
@@ -319,7 +297,7 @@
     v.mount = function (el) {
       m0(el);
       var x = $('#t-w-x', el); if (x) twoTap(x, function () { gone = true; var d = A.D(); d.deletedWork = d.deletedWork || {}; d.deletedWork[A.Sync.workId(w)] = A.now().getTime(); d.work.splice(+id, 1); A.saveNow(); A.go('write'); });
-      var vb = $('#t-w-v', el); if (vb) vb.onclick = function () { A.picker(L(['Versions', 'النسخ']), w.versions.map(function (q, i) { return { v: String(i), t: new Date(q.t).toLocaleDateString(A.ar() ? 'ar-u-nu-arab' : 'en', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }) + ' · ' + N(words(q.text)) + ' ' + L(['words', 'كلمة']) }; }).reverse(), '', function (i) { var q = w.versions[+i]; w.versions.push({ t: A.now().getTime(), text: w.text }); w.text = q.text; w.t = A.now().getTime(); A.saveNow(); gone = true; A.rerender(); }); };
+      var vb = $('#t-w-v', el); if (vb) vb.onclick = function () { A.picker(L(['Versions', 'النسخ']), w.versions.map(function (q, i) { return { v: String(i), t: new Date(q.t).toLocaleDateString(A.ar() ? 'ar-u-nu-arab' : 'en', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }) + ' · ' + A.count(words(q.text), 'word', 'words', ['كلمة واحدة', 'كلمتان', 'كلمات', 'كلمة']) }; }).reverse(), '', function (i) { var q = w.versions[+i]; w.versions.push({ t: A.now().getTime(), text: w.text }); w.text = q.text; w.t = A.now().getTime(); A.saveNow(); gone = true; A.rerender(); }); };
     };
     return v;
   };
@@ -328,12 +306,13 @@
     if (!A.P()) return { redirect: 'home' };
     var room = args[0], list = C.rooms[room] ? forgedIn(room) : [];
     if (list.length < 4) return { redirect: 'study' };
-    var tm = 0, left = 20 * 60, t0 = A.now().getTime();
+    var tm = 0, left = 20 * 60, t0 = 0, last = (A.D().papers || []).filter(function (x) { return x.r === room; }).slice(-1)[0], qn = Math.min(15, list.length);
     return {
-      bare: true, html: '<div id="t-paper"></div>', unmount: function () { clearInterval(tm); Player.stop(); Voice.stop(); },
-      mount: function (v) {
+      bare: true, html: '<div id="t-paper"><div class="t-lob">' + photo(room, true) + '<div class="t-lob-t"><a class="backp" href="#/study">' + A.icon('back', 18) + '<span>' + esc(L(['Study', 'الدراسة'])) + '</span></a><h1>' + esc(L(['Timed paper: ', 'اختبار موقوت: '])) + esc(L(C.rooms[room].name)) + '</h1><p>' + esc(L([(qn > 14 ? 'Up to ' : '') + qn + ' mixed questions in 20 minutes, from lessons you have finished.', (qn > 14 ? 'حتى ' : '') + N(qn) + ' سؤالًا متنوعًا في ٢٠ دقيقة، من دروس أكملتها.'])) + '</p><p>' + esc(L(['There are no hints in a paper. Anything you miss comes back for review.', 'لا تتوفر تلميحات أثناء الاختبار، وأي موضوع تخطئ فيه يعود إلى قائمة مراجعتك.'])) + '</p>' + (last ? '<p class="t-lob-l">' + esc(L(['Last score: ', 'آخر نتيجة: '])) + '<b>' + N(last.p) + '%</b></p>' : '') + '<button class="btn pri big" id="t-paper-go">' + esc(L(['Start timed paper', 'ابدأ الاختبار الموقوت'])) + '</button></div></div></div>', unmount: function () { clearInterval(tm); Player.stop(); Voice.stop(); },
+      mount: function (v) { $('#t-paper-go', v).onclick = function () {
+        t0 = A.now().getTime(); $('#t-paper', v).innerHTML = '';
         var rng = A.rng(A.seed()), steps = [];
-        rng.shuffle(list).slice(0, 15).forEach(function (sk) { var st = sk.review(rng); (Array.isArray(st) ? st.slice(0, 1) : [st]).forEach(function (x) { steps.push(Object.assign({}, x, { ph: 'solo', skill: sk.id, hint: null, noHelp: true })); }); });
+        rng.shuffle(list).slice(0, 15).forEach(function (sk) { var st = Casework.review(sk, rng, true); (Array.isArray(st) ? st.slice(0, 1) : [st]).forEach(function (x) { steps.push(Object.assign({}, x, { ph: 'solo', skill: sk.id, hint: null, noHelp: true })); }); });
         Player.start($('#t-paper', v), {
           steps: steps, hue: C.rooms[room].hue, rng: rng, mode: 'review', exam: true, onExit: function () { A.go('study'); },
           onDone: function (res, host) {
@@ -341,7 +320,7 @@
             d.led.forEach(function (e) { if (e.t >= t0 && !e.ok && e.k !== 'forge') weak[e.s] = 1; });
             d.papers = (d.papers || []).concat([{ r: room, t: A.now().getTime(), p: pct, n: res.solo, s: 1200 - left }]).slice(-100); A.saveNow();
             var mm = Math.floor((1200 - left) / 60), wk = Object.keys(weak).map(C.skill).filter(Boolean).slice(0, 6);
-            host.innerHTML = '<div class="tres ' + (pct >= 70 ? 'ok' : 'no') + '"><small>' + esc(L(C.rooms[room].name)) + '</small><h2>' + N(pct) + '%</h2><div class="fl-k"><span><b>' + N(res.soloOk) + '/' + N(res.solo) + '</b>' + esc(L(['correct', 'صحيحة'])) + '</span><span><b>' + N(mm) + L([' min', ' د']) + '</b>' + esc(L(['taken', 'استغرق'])) + '</span></div>' + (wk.length ? '<div class="card" style="margin:6px 0 12px"><h3>' + esc(L(['To strengthen', 'لتقويته'])) + '</h3>' + wk.map(function (k) { return '<a class="act" href="#/lesson/' + k.id + '"><span class="grow"><b>' + esc(L(k.title)) + '</b></span>' + A.icon('next', 16) + '</a>'; }).join('') + '</div>' : '') + '<a class="btn pri wide" href="#/study">' + esc(L(['Done', 'تم'])) + '</a></div>';
+            host.innerHTML = '<div class="t-res"><small>' + esc(L(C.rooms[room].name)) + '</small><h1 tabindex="-1">' + N(pct) + '%</h1>' + (Chart && res.solo ? Chart.steps(res.soloOk, res.solo, { cls: 't-res-ch' }) : '') + '<p>' + esc(L([res.soloOk + ' of ' + res.solo + ' correct, in ' + Math.max(1, mm) + ' min', N(res.soloOk) + ' من ' + N(res.solo) + ' صحيحة، في ' + N(Math.max(1, mm)) + ' د'])) + '</p>' + (last ? '<p class="t-fine">' + esc(L(['Last score: ', 'آخر نتيجة: '])) + N(last.p) + '%</p>' : '') + (wk.length ? '<section class="t-sec"><div class="t-h"><h2>' + esc(L(['Topics to review', 'موضوعات للمراجعة'])) + '</h2></div><div class="t-links">' + wk.map(function (k) { return '<a class="t-link" href="#/lesson/' + k.id + '"><span class="grow"><b dir="auto">' + esc(L(k.title)) + '</b></span>' + A.icon('next', 18) + '</a>'; }).join('') + '</div></section>' : '') + '<a class="btn pri wide" href="#/study">' + esc(L(['Done', 'تم'])) + '</a></div>';
           }
         });
         var clock = document.createElement('div'); clock.className = 'pclock'; clock.setAttribute('role', 'timer'); clock.dir = 'ltr';
@@ -349,89 +328,51 @@
         var paint = function () { clock.textContent = N(Math.floor(left / 60)) + ':' + A.num(('0' + (left % 60)).slice(-2)); clock.classList.toggle('hot', left <= 120); };
         paint();
         tm = setInterval(function () { left = Math.max(0, left - 1); paint(); if (left <= 0) { clearInterval(tm); Player.finishNow(); } }, 1000);
-      }
+      }; }
     };
   };
-  /* ---------- the record ---------- */
+  /* ---------- the record: what was learnt, how much of it is still there, and what to do about it ---------- */
   var keys0 = A.V.keys;
   A.V.keys = function (a, r) {
     if (!teen()) return keys0(a, r);
-    var p = A.P(), d = A.D(), st = A.stage(), tot = 0, strSum = 0, cnt = M.counts();
-    var dueList = M.due().filter(function (x) { return !(p.off || {})[C.skill(x.s).room]; });
-    var toneOf = function (pct) { return pct >= 75 ? 'ok' : pct >= 45 ? 'warn' : 'bad'; };
-    var rows = C.order.filter(function (id) { return id !== 'quran' && !(p.off || {})[id]; }).map(function (id) {
-      var R = C.rooms[id], n = 0, str = 0, all = 0, yMet = 0, yAll = 0;
+    var p = A.P(), d = A.D(), st = A.stage(), off = p.off || {}, tot = 0, strSum = 0, cnt = M.counts(), dueList = TN.fading();
+    var rows = C.order.filter(function (id) { return id !== 'quran' && !off[id] && TN.roomStats(C.rooms[id], p.id).all > 0; }).map(function (id) {
+      var R = C.rooms[id], n = 0, str = 0, yMet = 0, yAll = 0;
       var mine = R.units.filter(function (u) { return u.band <= st && u.skills.length; });
       var nx = C.next(id), unit = nx && mine.filter(function (u) { return u.skills.indexOf(nx) >= 0; })[0];
-      var y = unit ? unit.y : (window.Flow ? Flow.yearOf(p) : 1);
+      var y = unit ? unit.y : Flow.yearOf(p);
       if (mine.length && !mine.some(function (u) { return u.y === y; })) {
-        var ys = mine.map(function (u) { return u.y; }).sort(function (a, b) { return a - b; });
-        var below = ys.filter(function (v) { return v <= y; });
+        var ys = mine.map(function (u) { return u.y; }).sort(function (a, b) { return a - b; }), below = ys.filter(function (v) { return v <= y; });
         y = below.length ? below[below.length - 1] : ys[0];
       }
-      mine.forEach(function (u) {
-        u.skills.forEach(function (s) {
-          all++;
-          var met = !!(d.keys[s.id] && d.keys[s.id].forged);
-          if (met) { n++; str += M.light(s.id); }
-          if (u.y === y) { yAll++; if (met) yMet++; }
-        });
-      });
+      mine.forEach(function (u) { u.skills.forEach(function (s) { var met = !!(d.keys[s.id] && d.keys[s.id].forged); /* only what was really done here, never what a starting place assumed */ if (met) { n++; var lv = M.light(s.id); str += isFinite(lv) ? lv : 0; } if (u.y === y) { yAll++; if (met) yMet++; } }); });
       tot += n; strSum += str;
-      var kept = n ? Math.round(str / n * 100) : null;
-      var barPct = (yAll && yMet > 0) ? Math.round(yMet / yAll * 100) : (all ? Math.round(n / all * 100) : 0);
-      var hasAny = yMet > 0 || n > 0;
-      var countLbl = yAll
-        ? N(yMet) + '/' + N(yAll) + (n > yMet ? ' · ' + N(n) + ' ' + esc(L(['total', 'إجمالًا'])) : '')
-        : N(n) + '/' + N(all);
-      return '<a class="sr h-' + R.hue + '" href="#/room/' + id + '">' +
-        A.subjectMark(id, 'sm') +
-        '<span class="sr-top"><span class="sr-n">' + esc(L(R.name)) + '</span><span class="sr-yr">' + esc(L(C.yearName(y))) + '</span></span>' +
-        '<span class="sr-pills">' + (kept != null ? '<span class="rec-pill ' + toneOf(kept) + '">' + N(kept) + '% ' + esc(L(['recall', 'تذكّر'])) + '</span>' : '') + '</span>' +
-        '<span class="sr-b"><i class="' + (hasAny ? 'has-any' : '') + '" style="width:' + barPct + '%"></i></span>' +
-        '<span class="sr-meta">' + countLbl + '</span></a>';
+      return '<a class="t-sr" href="#/room/' + id + '">' + photo(id) + '<span class="grow"><b>' + esc(L(R.name)) + '</b><small>' + esc(L(C.yearName(y))) + ': ' + esc(L([yMet + ' of ' + yAll, N(yMet) + ' من ' + N(yAll)])) + (n > yMet ? ' · ' + esc(L([n + ' across all years', N(n) + ' في كل السنوات'])) : '') + '</small>' + (Chart ? Chart.year(id, p.id, y, { cls: 't-sr-ch' }) : '') + '</span><span class="num">' + (n ? N(Math.round(str / n * 100)) + '%' : '') + '</span></a>';
     }).join('');
-    var pp = d.papers || [], pAvg = pp.length ? Math.round(pp.slice(-10).reduce(function (s, x) { return s + x.p; }, 0) / Math.min(10, pp.length)) : null, certs = d.certs || [], h = Hifz.state();
-    var recallPct = tot ? Math.round(strSum / tot * 100) : null;
-    var onlyF = Math.max(0, cnt.forged - cnt.proven), onlyP = Math.max(0, cnt.proven - cnt.deep), onlyD = cnt.deep;
-    var tierBar = tot ? '<div class="rkpi-tiers" aria-hidden="true">' +
-      (onlyF ? '<i class="t-f" style="flex:' + onlyF + '"></i>' : '') +
-      (onlyP ? '<i class="t-p" style="flex:' + onlyP + '"></i>' : '') +
-      (onlyD ? '<i class="t-d" style="flex:' + onlyD + '"></i>' : '') + '</div>' : '';
-    var tierSub = tot
-      ? (cnt.proven ? N(cnt.proven) + ' ' + esc(L(['proven', 'مثبّت'])) + (cnt.deep ? ' · ' + N(cnt.deep) + ' ' + esc(L(['deep', 'راسخ'])) : '') : esc(L(['Forged · ready to prove', 'مُتقَن · جاهز للتثبيت'])))
-      : esc(L(['Complete your first topic', 'أنهِ أول موضوع']));
-    var curS = window.QURAN && window.QURAN.order[h.i];
-    var ayCount = Object.keys(h.u).length, surDone = (h.finished || []).length;
-    var kpiHtml = '<div class="rec-kpis">' +
-      '<div class="rkpi"><span class="rkpi-ic gold">' + A.icon('keys', 22) + '</span><div class="rkpi-body"><span class="rkpi-lbl">' + esc(L(['Mastered', 'المُتقَن'])) + '</span><strong class="rkpi-val">' + N(tot) + '</strong><span class="rkpi-sub">' + tierSub + '</span>' + tierBar + '</div></div>' +
-      '<div class="rkpi">' + (recallPct != null ? A.metricRing(recallPct, 58, N(recallPct) + '%', toneOf(recallPct)) : '<span class="rkpi-ic">' + A.icon('sparkle', 22) + '</span>') + '<div class="rkpi-body"><span class="rkpi-lbl">' + esc(L(['Remembered', 'التذكّر'])) + '</span>' + (recallPct == null ? '<strong class="rkpi-val">–</strong>' : '') + '<span class="rkpi-sub">' + (recallPct == null ? esc(L(['Tracked after first mastery', 'يظهر بعد أول إتقان'])) : dueList.length ? N(dueList.length) + ' ' + esc(L(['ready for recall', 'جاهز للمراجعة'])) : esc(L(['All mastered topics fresh', 'كل المواضيع المتقنة حاضرة'])) ) + '</span></div></div>' +
-      (pAvg != null
-        ? '<a class="rkpi" href="#/study">' + A.metricRing(pAvg, 58, N(pAvg) + '%', toneOf(pAvg)) + '<div class="rkpi-body"><span class="rkpi-lbl">' + esc(L(['Papers', 'الاختبارات'])) + '</span><span class="rkpi-sub">' + N(pp.length) + ' ' + esc(L([pp.length === 1 ? 'timed paper' : 'timed papers', 'اختبار موقّت'])) + '</span></div></a>'
-        : '<a class="rkpi" href="#/study"><span class="rkpi-ic">' + A.icon('target', 22) + '</span><div class="rkpi-body"><span class="rkpi-lbl">' + esc(L(['Papers', 'الاختبارات'])) + '</span><strong class="rkpi-val">' + N(0) + '</strong><span class="rkpi-cta">' + esc(L(['Try a timed paper', 'جرّب اختبارًا موقّتًا'])) + ' →</span></div></a>') +
-      '<a class="rkpi" href="#/room/quran"><span class="rkpi-ic">' + A.icon('book', 22) + '</span><div class="rkpi-body"><span class="rkpi-lbl">' + esc(L(['Qurʾān', 'القرآن'])) + '</span><strong class="rkpi-val">' + N(ayCount) + '</strong><span class="rkpi-sub">' + (surDone ? N(surDone) + ' ' + esc(L(['sūrahs', 'سور'])) + ' · ' : '') + esc(curS ? A.surahName(curS) : L(['Āyāt memorised', 'آيات محفوظة'])) + '</span></div></a>' +
-      '</div>';
-    var dd = function (t) { return new Date(t).toLocaleDateString(A.ar() ? 'ar-u-nu-arab' : 'en', { day: 'numeric', month: 'short' }); };
-    var focusCard = dueList.length ? '<div class="card"><h3>' + esc(L(['Ready to strengthen', 'جاهز لتقوية التذكّر'])) + '</h3><p class="rs-sub" style="margin:4px 0 0">' + esc(L(['Topics whose memory is fading. A quick recall brings them back to 100%.', 'موضوعات بدأ تذكّرها يخبو؛ مراجعة سريعة تعيدها إلى ١٠٠٪.'])) + '</p><div class="rec-focus-list">' +
-      dueList.slice(0, 4).map(function (x) {
-        var sk = C.skill(x.s), R = C.rooms[sk.room], pct = Math.round(x.p * 100);
-        return '<button type="button" class="rec-focus-item h-' + R.hue + '" data-a="room-open" data-id="' + esc(sk.id) + '">' + A.subjectMark(R.id, 'sm') + '<span class="grow"><b>' + esc(L(sk.title)) + '</b><small>' + esc(L(R.name)) + '</small></span><span class="rec-pill ' + toneOf(pct) + '">' + N(pct) + '%</span></button>';
-      }).join('') + '</div></div>' : '';
-    var recent = pp.slice(-5).reverse().map(function (x) { return '<div class="ev2"><span class="grow"><b>' + esc(L(C.rooms[x.r].name)) + '</b><small>' + dd(x.t) + '</small></span><span class="cnt">' + N(x.p) + '%</span></div>'; }).join('');
-    var cs = certs.map(function (c) { return '<button class="ev2 wide" data-a="c-cert" data-r="' + c.r + '" data-y="' + c.y + '">' + A.icon('star', 18) + '<span class="grow"><b>' + esc(L(C.rooms[c.r].name)) + ' · ' + esc(L(C.yearName(c.y))) + '</b><small>' + N(c.p) + '%</small></span>' + A.icon('print', 18) + '</button>'; }).join('');
+    var pp = d.papers || [], ten = pp.slice(-10), pAvg = ten.length ? Math.round(ten.reduce(function (s, x) { return s + x.p; }, 0) / ten.length) : null, certs = d.certs || [], h = Hifz.state(), ay = Object.keys(h.u).length, su = window.QURAN && window.QURAN.order ? window.QURAN.order[h.i] : null, recall = tot ? Math.round(strSum / tot * 100) : null;
+    var hasTime = Object.keys(d.time || {}).some(function (k) { return d.time[k] > 0; }) || Object.keys(d.screen || {}).some(function (k) { return d.screen[k] > 0; });
+    var big = function (v, t, sub, href) { return '<' + (href ? 'a href="' + href + '"' : 'div') + ' class="t-big"><b>' + v + '</b><span>' + esc(L(t)) + '</span>' + (sub ? '<small>' + esc(sub) + '</small>' : '') + '</' + (href ? 'a' : 'div') + '>'; };
+    var nums = tot || ay || pp.length ? '<div class="t-bigs">' + big(N(tot), ['lessons finished', 'دروس مكتملة'], cnt.proven ? L([cnt.proven + ' remembered later', N(cnt.proven) + ' أُعيد تذكّرها لاحقًا']) : '') +
+      (recall == null ? '' : big(N(recall) + '%', ['remembered today', 'تقدير التذكّر'], L(['our guess, over all finished lessons', 'في الدروس المكتملة']))) +
+      (pAvg == null ? '' : big(N(pAvg) + '%', ['timed paper average', 'متوسط الاختبارات الموقوتة'], ten.length > 1 ? L(['last ' + ten.length + ' papers', 'آخر ' + N(ten.length) + ' أوراق']) : L(['1 paper so far', 'ورقة واحدة حتى الآن']), '#/study')) +
+      big(N(ay), ay === 1 ? ['āyah memorised', 'آية محفوظة'] : ['āyāt memorised', 'آيات محفوظة'], (h.finished || []).length ? count(h.finished.length, ['sūrah finished', 'sūrahs finished', 'سورة مكتملة', 'سورتان مكتملتان', 'سور مكتملة', 'سورة مكتملة']) : '', '#/room/quran') + '</div>' :
+      '<p class="t-none t-lead">' + esc(L(['Your record begins as soon as you finish your first lesson.', 'يبدأ سجلك فور إنهائك أول درس.'])) + '</p><a class="btn pri" href="#/home">' + esc(L(['Go to today’s plan', 'انتقل إلى خطة اليوم'])) + '</a>';
+    var dd = function (t) { return new Date(t).toLocaleDateString(A.ar() ? 'ar-u-nu-arab' : 'en-GB', { day: 'numeric', month: 'short' }); };
+    var sec = function (t, note, body) { return '<section class="t-sec"><div class="t-h"><h2>' + esc(L(t)) + '</h2></div>' + (note ? '<p class="t-fine first">' + esc(note) + '</p>' : '') + body + '</section>'; };
+    var focus = dueList.length ? sec(['Due for review', 'مستحقة للمراجعة'], L([(dueList.length === 1 ? '1 lesson is' : dueList.length + ' lessons are') + ' starting to fade. Begin with these. Your daily plan brings back the rest, a few at a time.', 'بدأ تذكّرك يضعف في ' + count(dueList.length, ['', '', 'درس واحد', 'درسين', 'دروس', 'درسًا', 'درس']) + '. هذه أولاها بالمراجعة، وتعيد خطتك اليومية الباقي تدريجيًا.']), '<div class="tl">' + dueList.slice().sort(function (x, y) { return x.p - y.p; }).slice(0, 5).map(function (x) {
+      var sk = C.skill(x.s); return '<button type="button" class="ti" data-a="room-open" data-id="' + esc(sk.id) + '">' + photo(sk.room) + '<span class="grow"><b dir="auto">' + esc(L(sk.title)) + '</b><small>' + esc(L(C.rooms[sk.room].name)) + '</small></span><span class="num low">' + N(Math.round(x.p * 100)) + '%</span></button>'; }).join('') + '</div>') : '';
+    var daysSec = Chart && (tot || hasTime) ? sec(['Study days', 'أيام الدراسة'], '', Chart.days(p.id)) : '';
+    var paperTrend = Chart && pp.length >= 2 ? Chart.trend(pp.map(function (x) { return { t: x.t, p: x.p, name: L(C.rooms[x.r].name) }; })) : '';
+    var papers = pp.length ? sec(['Timed papers', 'اختبارات موقوتة'], '', paperTrend + '<div class="t-marks">' + pp.slice(-6).reverse().map(function (x) { return '<div class="t-mark"><span class="grow"><b>' + esc(L(C.rooms[x.r].name)) + '</b><small>' + esc(dd(x.t)) + '</small></span>' + (Chart ? Chart.steps(x.p, 100, { cls: 't-mk-ch' }) : '') + '<span class="num">' + N(x.p) + '%</span></div>'; }).join('') + '</div>') : '';
+    var cs = certs.length ? sec(['Certificates', 'الشهادات'], '', '<div class="tl">' + certs.map(function (c) { return '<button class="ti" data-a="c-cert" data-r="' + c.r + '" data-y="' + c.y + '"><span class="t-seal">' + A.icon('star', 18) + '</span><span class="grow"><b>' + esc(L(C.rooms[c.r].name)) + ', ' + esc(L(C.yearName(c.y))) + '</b><small>' + N(c.p) + '%</small></span><span class="t-act">' + A.icon('print', 18) + esc(L(['Print', 'اطبع'])) + '</span></button>'; }).join('') + '</div>') : '';
+    var qSec = Chart && ay > 0 && su != null && window.QURAN && window.QURAN.q[su] ? sec(['Qurʾān', 'القرآن'], L(['Current sūrah: ', 'السورة الحالية: ']) + A.surahName(su), '<a class="t-qrec" href="#/room/quran">' + Chart.ayat(su, p.id) + '</a>' + Chart.ayatKey()) : '';
+    var leftCol = focus + (tot ? A.practiceWeek(p.id) : '') + daysSec + papers + cs;
+    var rightCol = sec(['Subjects', 'المواد'], tot ? L(['Each doorway is a unit from your year. The more you remember, the brighter it is. The number shows how much you remember today, on average.', 'كل باب يمثّل وحدة في سنتك الحالية ويضيء بما تتذكره، والنسبة هي متوسط تذكّرك اليوم.']) : '', '<div class="t-srs">' + rows + '</div>' + (tot && Chart ? Chart.key() : '')) +
+      qSec +
+      '<div class="t-links">' + link('#/sky', 'star', ['My sky', 'سمائي'], L(['Every lesson is a star that gets brighter as you remember it', 'كل درس نجمة في سمائك، يزداد نورها كلما تذكّرته'])) + '</div>' +
+      (tot || ay ? '<button class="btn sec wide" data-a="t-transcript">' + A.icon('print', 18) + '<span>' + esc(L(['Print learning record', 'اطبع سجل التعلم'])) + '</span></button>' : '');
     return {
-      html: head(L(['Record', 'السجل']), L(['Your mastery, memory strength, and weekly practice in one place.', 'إتقانك وقوة تذكّرك وتدريبك الأسبوعي في مكان واحد.'])) +
-        '<div class="tw student-record">' + kpiHtml +
-        '<div class="rec-grid">' +
-          '<div class="rec-left">' +
-            A.practiceWeek(p.id) +
-            focusCard +
-            (cs ? '<div class="card"><h3>' + esc(L(['Certificates', 'الشهادات'])) + '</h3>' + cs + '</div>' : '') +
-            (recent ? '<div class="card"><h3>' + esc(L(['Recent papers', 'آخر الاختبارات'])) + '</h3>' + recent + '</div>' : '') +
-            '<div class="card"><div class="rs-head"><h3>' + esc(L(['Official record', 'السجل الرسمي'])) + '</h3></div><p class="rs-sub">' + esc(L(['Print or save a clean transcript of every mastered topic and Qurʾān āyah.', 'اطبع أو احفظ كشفًا منظمًا بكل ما أتقنته وحفظته من القرآن.'])) + '</p><button class="btn sec wide" data-a="t-transcript">' + A.icon('print', 18) + '<span>' + esc(L(['Print transcript', 'طباعة كشف الدرجات'])) + '</span></button></div>' +
-          '</div>' +
-          '<div class="rec-right"><div class="card record-subjects"><div class="rs-head"><h3>' + esc(L(['Subjects', 'المواد'])) + '</h3></div><p class="rs-sub">' + esc(L(['Progress bar tracks your current year; pill shows memory recall of mastered topics.', 'الشريط يقيس تقدّم سنتك الحالية؛ والشارة تعرض قوة تذكّر ما أتقنته.'])) + '</p>' + rows + '</div></div>' +
-        '</div></div>' + nav('keys')
+      html: head(L(['Record', 'السجل']), '') + '<div class="tw t-page student-record">' + nums + '<div class="t-two' + (leftCol ? '' : ' t-two-full') + '">' + (leftCol ? '<div>' + leftCol + '</div>' : '') + '<div>' + rightCol + '</div></div></div>' + nav('keys')
     };
   };
   /* ---------- real maths: 7^6 reads as a power ---------- */

@@ -44,10 +44,10 @@
     text(x, range(), W / 2, 356, 34, DIM, 600);
     text(x, who(p, showName), W / 2, 430, 40, GOLD, 700);
     var s1 = A.ar() ? 560 : 100, s2 = A.ar() ? 100 : 560;
-    stat(x, s1, 490, 420, N(wk.list.length), L(['lessons mastered', 'دروس أُتقنت']));
+    stat(x, s1, 490, 420, N(wk.list.length), L(['lessons learned', 'دروس أُتقنت']));
     if (wk.mins >= 1) stat(x, s2, 490, 420, N(wk.mins), L(['minutes learning', 'دقيقة تعلّم'])); else stat(x, s2, 490, 420, N(wk.rooms), L(['subjects', 'مواد']));
     var y0 = 770, R = A.ar(), lx = R ? W - 120 : 120;
-    if (!wk.list.length) text(x, L(['A gentle week. Learning carries on.', 'أسبوع هادئ، والتعلم مستمر.']), W / 2, y0 + 60, 36, DIM, 600);
+    if (!wk.list.length) text(x, L(['A quiet week. Steady learning continues.', 'أسبوع هادئ، والتعلم مستمر.']), W / 2, y0 + 60, 36, DIM, 600);
     else {
       text(x, L(['Mastered', 'أُتقن'])  , lx, y0, 32, GOLD, 700, R ? 'right' : 'left');
       wk.list.slice(0, 5).forEach(function (sk, i) {
@@ -66,7 +66,7 @@
     text(x, L(R.name) + ' · ' + L(C.yearName(ch.y)), W / 2, 360, 38, GOLD, 700);
     x.fillStyle = 'rgba(255,255,255,.07)'; round(x, 240, 450, 600, 380, 200); x.fill();
     text(x, N(res.ok) + ' / ' + N(res.n), W / 2, 690, 150, INK, 700);
-    text(x, L(['right, first try, no hints', 'صحيحة من أول مرة بلا تلميح']), W / 2, 770, 32, DIM, 600);
+    text(x, L(['correct on the first try, no hints', 'صحيحة من أول مرة بلا تلميح']), W / 2, 770, 32, DIM, 600);
     text(x, who(p, showName), W / 2, 920, 42, GOLD, 700);
     text(x, L(['Same questions for every child in the group', 'الأسئلة نفسها لكل أطفال المجموعة']), W / 2, 990, 30, DIM, 600);
     footer(x); return c;
@@ -84,7 +84,7 @@
   };
   function preview(canvas, title, caption, name) {
     var img = canvas.toDataURL('image/png');
-    A.sheet(title, '<div class="grp-prev"><img src="' + img + '" alt=""><p>' + esc(L(['This is exactly what the group will see.', 'هذا بالضبط ما ستراه المجموعة.'])) + '</p><button class="btn pri wide" id="grp-send">' + esc(L(['Share to my group', 'شارك مع مجموعتي'])) + '</button></div>', function (sh) {
+    A.sheet(title, '<div class="grp-prev"><img src="' + img + '" alt=""><p>' + esc(L(['Preview: this is exactly what your group will see.', 'هذا بالضبط ما ستراه المجموعة.'])) + '</p><button class="btn pri wide" id="grp-send">' + esc(L(['Share to my group', 'شارك مع مجموعتي'])) + '</button></div>', function (sh) {
       $('#grp-send', sh).onclick = function () { A.closeSheet(); G.shareCanvas(canvas, caption, name); };
     });
   }
@@ -99,7 +99,7 @@
   G.weekly = function () {
     pickChild(L(['Whose week?', 'أسبوع من؟']), function (pid) {
       var showName = !!A.S.cardNames;
-      A.sheet(L(['Weekly card', 'بطاقة الأسبوع']), '<div class="grp-opt"><button class="li" id="grp-name" role="switch" aria-checked="' + (showName ? 'true' : 'false') + '"><span class="grow"><b>' + esc(L(['Show their first name', 'أظهر الاسم الأول'])) + '</b><small>' + esc(L(['Off: the card says only their year.', 'عند الإيقاف لا تذكر البطاقة إلا السنة الدراسية.'])) + '</small></span><span class="switch' + (showName ? ' on' : '') + '"></span></button><button class="btn pri wide" id="grp-make">' + esc(L(['Make the card', 'اصنع البطاقة'])) + '</button></div>', function (sh) {
+      A.sheet(L(['Weekly card', 'بطاقة الأسبوع']), '<div class="grp-opt"><button class="li" id="grp-name" role="switch" aria-checked="' + (showName ? 'true' : 'false') + '"><span class="grow"><b>' + esc(L(['Show their first name', 'أظهر الاسم الأول'])) + '</b><small>' + esc(L(['When off, the card only shows their school year.', 'عند الإيقاف لا تذكر البطاقة إلا السنة الدراسية.'])) + '</small></span><span class="switch' + (showName ? ' on' : '') + '"></span></button><button class="btn pri wide" id="grp-make">' + esc(L(['Make the card', 'اصنع البطاقة'])) + '</button></div>', function (sh) {
         $('#grp-name', sh).onclick = function () { showName = !showName; A.S.cardNames = showName; A.saveNow(); this.setAttribute('aria-checked', showName ? 'true' : 'false'); $('.switch', sh).classList.toggle('on', showName); };
         $('#grp-make', sh).onclick = function () { fontsReady().then(function () { preview(G.weekCanvas(pid, showName), L(['Weekly card', 'بطاقة الأسبوع']), L(['Our week of learning, made with Miftāḥ.', 'أسبوع تعلّمنا، مع مفتاح.']), 'Miftah-week.png'); }); };
       });
@@ -115,7 +115,7 @@
     pool.sort(function (a, b) { return a.id < b.id ? -1 : 1; });
     var list = rng.shuffle(pool), steps = [], seen = {};
     for (var t = 0; t < list.length * 2 && steps.length < ch.n; t++) {
-      var sk = list[t % list.length], q = sk.review(rng), one = Array.isArray(q) ? q[0] : q, sig = one && JSON.stringify([one.p, one.eq, one.a]);
+      var sk = list[t % list.length], q = Casework.review(sk, rng, true), one = Array.isArray(q) ? q[0] : q, sig = one && JSON.stringify([one.p, one.eq, one.a]);
       if (one && !seen[sig]) { seen[sig] = 1; steps.push(Object.assign({}, one, { ph: 'solo', skill: sk.id, hint: null, noHelp: true })); }
     }
     return steps;
@@ -147,7 +147,7 @@
   G.arrived = function (o) {
     var open = function () {
       G.keep(o);
-      A.sheet(L(['A challenge from your group', 'تحدٍّ من مجموعتك']), '<div class="grp-in"><b>' + esc(L(C.rooms[o.room].name)) + ' · ' + esc(L(C.yearName(+o.y))) + '</b><p>' + esc(L(['Each learner gets one attempt. Leaving early ends it.', 'لكل متعلّم محاولة واحدة، والخروج مبكرًا ينهيها.'])) + '</p><small>' + esc(L(['Who will take it?', 'من سيأخذه؟'])) + '</small><div class="lst">' + A.S.profiles.map(function (p) { return '<button class="li" data-pid="' + esc(p.id) + '"><span class="grow"><b>' + esc(p.name) + '</b><small>' + esc(who(p, false)) + '</small></span>' + A.icon('next', 16) + '</button>'; }).join('') + '</div></div>', function (sh) {
+      A.sheet(L(['A challenge from your group', 'تحدٍّ من مجموعتك']), '<div class="grp-in"><b>' + esc(L(C.rooms[o.room].name)) + ' · ' + esc(L(C.yearName(+o.y))) + '</b><p>' + esc(L(['Each learner gets one try. Leaving early finishes the attempt.', 'لكل متعلّم محاولة واحدة، والخروج مبكرًا ينهيها.'])) + '</p><small>' + esc(L(['Who will take it?', 'من سيأخذه؟'])) + '</small><div class="lst">' + A.S.profiles.map(function (p) { return '<button class="li" data-pid="' + esc(p.id) + '"><span class="grow"><b>' + esc(p.name) + '</b><small>' + esc(who(p, false)) + '</small></span>' + A.icon('next', 16) + '</button>'; }).join('') + '</div></div>', function (sh) {
         $$('[data-pid]', sh).forEach(function (b) { b.onclick = function () { A.closeSheet(); A.S.cur = b.dataset.pid; A.saveNow(); A.go('challenge/' + (+o.seed)); }; });
       });
     };
@@ -166,7 +166,7 @@
           host.innerHTML = '<div class="tres"><h2>' + esc(L(['Attempt ended early', 'انتهت المحاولة مبكرًا'])) + '</h2><a class="btn ghost wide" href="#/home">' + esc(L(['Done', 'تم'])) + '</a></div>';
           return;
         }
-        host.innerHTML = '<div class="tres ok challenge-result"><div class="tres-top"><span class="tres-art">' + A.art('star', 56) + '</span><span class="tres-sc"><b>' + N(r.ok) + '<i>/' + N(r.n) + '</i></b><small>' + esc(L(['right, first try', 'صحيحة من أول مرة'])) + '</small></span></div><div class="challenge-result-body"><small class="tres-k">' + esc(L(['Group challenge', 'تحدي المجموعة'])) + '</small><h2>' + esc(L(R.name)) + ' · ' + esc(L(C.yearName(ch.y))) + '</h2><p>' + esc(L(['A grown-up can share this result with your group.', 'يستطيع أحد الكبار مشاركة هذه النتيجة مع مجموعتك.'])) + '</p><div class="challenge-actions"><button class="btn pri wide" id="ch-share">' + esc(L(['Share the result', 'شارك النتيجة'])) + '</button><button class="btn ghost wide" id="ch-done">' + esc(L(['Done', 'تم'])) + '</button></div></div></div>';
+        host.innerHTML = '<div class="tres ok challenge-result"><div class="tres-top"><span class="tres-art">' + A.art('star', 56) + '</span><span class="tres-sc"><b>' + N(r.ok) + '<i>/' + N(r.n) + '</i></b><small>' + esc(L(['correct, first try', 'صحيحة من أول مرة'])) + '</small></span></div><div class="challenge-result-body"><small class="tres-k">' + esc(L(['Group challenge', 'تحدي المجموعة'])) + '</small><h2>' + esc(L(R.name)) + ' · ' + esc(L(C.yearName(ch.y))) + '</h2><p>' + esc(L(['A parent can share this result card with your group.', 'يستطيع أحد الكبار مشاركة هذه النتيجة مع مجموعتك.'])) + '</p><div class="challenge-actions"><button class="btn pri wide" id="ch-share">' + esc(L(['Share result card', 'شارك النتيجة'])) + '</button><button class="btn ghost wide" id="ch-done">' + esc(L(['Done', 'تم'])) + '</button></div></div></div>';
         $('#ch-done', host).onclick = function () { A.go('home'); };
         $('#ch-share', host).onclick = function () { A.askGrown(function () { fontsReady().then(function () { preview(G.resultCanvas(ch, p.id, r, !!A.S.cardNames), L(['Result card', 'بطاقة النتيجة']), L(['Our result in the group challenge.', 'نتيجتنا في تحدي المجموعة.']), 'Miftah-challenge.png'); }); }); };
       }
@@ -188,8 +188,8 @@
       return '<button class="li" data-seed="' + esc(ch.seed) + '"><span class="grow"><b>' + esc(L(C.rooms[ch.room].name)) + ' · ' + esc(L(C.yearName(ch.y))) + '</b><small>' + (done || esc(L(['Not taken yet', 'لم يُؤخذ بعد']))) + '</small></span>' + A.icon('next', 16) + '</button>';
     }).join('');
     A.sheet(L(['Your homeschool group', 'مجموعتك المنزلية']), '<div class="grp' + (rows ? ' grp-with-history' : '') + '"><div class="grp-launch"><p>' + esc(window.MIFTAH_DESKTOP
-      ? L(['Share with a WhatsApp or Telegram group you already belong to. No account, and nothing leaves this computer unless you send it.', 'شارك مع مجموعة واتساب أو تيليجرام تنتمي إليها. بلا حساب، ولا يخرج شيء من هذا الحاسوب إلا ما ترسله أنت.'])
-      : L(['Share with a WhatsApp or Telegram group you already belong to. No account, and nothing leaves this phone unless you send it.', 'شارك مع مجموعة واتساب أو تيليجرام تنتمي إليها. بلا حساب، ولا يخرج شيء من هذا الهاتف إلا ما ترسله أنت.'])) + '</p><div class="grp-b"><button class="tl-b" id="grp-week">' + A.icon('star', 24) + '<span>' + esc(L(['Weekly card', 'بطاقة الأسبوع'])) + '</span></button><button class="tl-b" id="grp-ch">' + A.icon('target', 24) + '<span>' + esc(L(['Send a challenge', 'أرسل تحديًا'])) + '</span></button></div></div>' + (rows ? '<div class="grp-history"><h4>' + esc(L(['Challenges', 'التحديات'])) + '</h4><div class="lst">' + rows + '</div></div>' : '<small class="grp-hint">' + esc(L(['When someone sends a challenge, tap the file in the chat and open it with Miftāḥ.', 'حين يرسل أحدهم تحديًا، انقر الملف في المحادثة وافتحه بتطبيق مفتاح.'])) + '</small>') + '</div>', function (sh) {
+      ? L(['Share with a WhatsApp or Telegram group you are already in. There is no account, and nothing leaves this computer until you send it.', 'شارك مع مجموعة واتساب أو تيليجرام تنتمي إليها. بلا حساب، ولا يخرج شيء من هذا الحاسوب إلا ما ترسله أنت.'])
+      : L(['Share with a WhatsApp or Telegram group you are already in. There is no account, and nothing leaves this phone until you send it.', 'شارك مع مجموعة واتساب أو تيليجرام تنتمي إليها. بلا حساب، ولا يخرج شيء من هذا الهاتف إلا ما ترسله أنت.'])) + '</p><div class="grp-b"><button class="tl-b" id="grp-week">' + A.icon('star', 24) + '<span>' + esc(L(['Weekly card', 'بطاقة الأسبوع'])) + '</span></button><button class="tl-b" id="grp-ch">' + A.icon('target', 24) + '<span>' + esc(L(['Send a challenge', 'أرسل تحديًا'])) + '</span></button></div></div>' + (rows ? '<div class="grp-history"><h4>' + esc(L(['Challenges', 'التحديات'])) + '</h4><div class="lst">' + rows + '</div></div>' : '<small class="grp-hint">' + esc(L(['When someone shares a challenge in your chat, tap the file and open it with Miftāḥ.', 'حين يرسل أحدهم تحديًا، انقر الملف في المحادثة وافتحه بتطبيق مفتاح.'])) + '</small>') + '</div>', function (sh) {
       $('#grp-week', sh).onclick = function () { G.weekly(); };
       $('#grp-ch', sh).onclick = function () { G.make(); };
       $$('[data-seed]', sh).forEach(function (b) { b.onclick = function () { var ch = list.filter(function (x) { return String(x.seed) === b.dataset.seed; })[0]; G.arrived(ch); }; });

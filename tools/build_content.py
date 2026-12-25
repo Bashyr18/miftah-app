@@ -163,7 +163,7 @@ DUA_SPEC = [
     (12, 'wudu-before', 'Before wuḍūʾ', 'قبل الوضوء'),
     (13, 'wudu-after', 'After wuḍūʾ', 'بعد الوضوء'),
     (16, 'out', 'Leaving home', 'عند الخروج من البيت'),
-    (18, 'in', 'Coming home', 'عند دخول البيت'),
+    # Entry is taught as an action from Muslim 2018a. Do not recite the weak report in Abu Dawud 5096.
     (178, 'eat', 'Before I eat', 'قبل الطعام'),
     (180, 'ate', 'After I eat', 'بعد الطعام'),
     (188, 'sneeze', 'When I sneeze', 'عند العطاس'),
@@ -184,18 +184,16 @@ def strip_br(t):
 DUA = {}
 for hid, key, en_w, ar_w in DUA_SPEC:
     r = HK[str(hid)]
+    if hid == 10:
+        # Bukhari 142 covers the main prayer. Hisn marks a separate addition in brackets.
+        r = {**r, **{field: r[field].split(']', 1)[1].lstrip('. ') for field in ('ar', 'tr', 'en')}}
     ar = strip_br(r['ar'])
-    if hid == 18:   # the record continues with an instruction, kept out of the words said
-        ar = ar[:find(ar, 'تَوَكَّلْنَا')[1]]
-    if hid == 10:   # the bracketed Bismillāh is an addition reported beside the record; the words said include it
-        ar = ar.replace(']', '')
     item = {'id': hid, 'when': [en_w, ar_w], 'ar': ar, 'tr': r['tr'].replace('[', '').replace(']', '').replace(' ,', ',').replace(' :', ':'), 'en': r['en'].replace('[', '').replace(']', '').replace(' ,', ',').replace(' :', ':'), 'ref': 'Ḥiṣn al-Muslim %d' % hid, 'url': 'https://sunnah.com/hisn:%d' % hid}
     if hid in SAY_SLICE:
         item['say'] = SAY_SLICE[hid][0]
         assert item['say'] in ar or find(ar, item['say']), hid
-    if hid == 18:
-        item['en'] = item['en'][:item['en'].index('then say')].strip().rstrip('.') + '.'
-        item['tr'] = item['tr'].strip()
+    if hid == 10:
+        item['audio'] = False  # the full clip does not match the excerpt
     DUA[key] = item
     assert os.path.exists(os.path.join(ROOT, '..', 'web', 'audio', 'd', '%d.ogg' % hid)), hid   # the recording that ships
 
@@ -211,6 +209,36 @@ sal = ADH['a-salawat']; SAY['a-salawat'] = {'ar': sal['ar'], 'tr': sal['tr'], 'e
 _t = clean(json.load(io.open(os.path.join(HS, 'ara-abudawud-996.json'), encoding='utf-8-sig'))['hadiths'][0]['text'])
 _q = take(_t, 'q1').rstrip('.'); _j = find(_q, 'وَرَحْمَةُ اللَّهِ')[1]
 SAY['taslim'] = {'ar': _q[:_j], 'tr': 'As-salāmu ʿalaykum wa raḥmatullāh.', 'en': 'Peace be upon you, and mercy of Allah.', 'ref': 'Sunan Abī Dāwūd 996'}
+
+# Primary sources for the particular words used, not a grade for the whole compilation.
+REF['abudawud'], REF_AR['abudawud'] = 'Sunan Abī Dāwūd', 'سنن أبي داود'
+REF['ibnmajah'], REF_AR['ibnmajah'] = 'Sunan Ibn Mājah', 'سنن ابن ماجه'
+primary = {1:'bukhari:6324', 5:'abudawud:4023', 10:'bukhari:142', 11:'abudawud:30',
+           12:'abudawud:101', 13:'muslim:234b', 16:'abudawud:5095', 178:'tirmidhi:1858',
+           180:'tirmidhi:3458', 188:'bukhari:6224', 105:'bukhari:6324', 172:'bukhari:1032', 193:'bukhari:6115'}
+grades = {'abudawud:4023':'Ḥasan (al-Albānī)', 'tirmidhi:3458':'Ḥasan (Darussalam)',
+          'tirmidhi:1858':'Ṣaḥīḥ (Darussalam)', 'ibnmajah:897':'Ṣaḥīḥ (Darussalam)'}
+for number in (30, 101, 5095, 871, 996):
+    grades['abudawud:' + str(number)] = 'Ṣaḥīḥ (al-Albānī)'
+# Use the report about standing to pray for the opening takbir.
+# Muslim 597a covers the remembrances after prayer.
+SAY['t-akbar']['ref'] = REF['bukhari'] + ' 789'
+for item in list(DUA.values()) + list(SAY.values()):
+    if 'id' in item:
+        ref = primary[item['id']]
+    else:
+        label, number = item['ref'].rsplit(' ', 1)
+        ref = next(k for k, name in REF.items() if name == label) + ':' + number
+    if ref == 'muslim:597':
+        ref = 'muslim:597a'
+    book, number = ref.split(':')
+    item['primary'] = 'https://sunnah.com/' + ref
+    item['ref'] = REF[book] + ' ' + number
+    item['refa'] = REF_AR[book] + ' ' + number
+    if 'id' in item:
+        item['ref'] += ' · Ḥiṣn al-Muslim ' + str(item['id'])
+        item['refa'] += ' · حصن المسلم ' + str(item['id'])
+    item['g'] = 'Ṣaḥīḥ' if book in ('bukhari','muslim') else grades[ref]
 
 out = {'order': HIFZ_ORDER, 'bsm': BSM, 'q': Q}
 with io.open(OUT, 'w', encoding='utf-8', newline='\n') as f:

@@ -130,7 +130,7 @@
       [['What was the actual percentage increase from 2.00 to 2.10?', 'ما نسبة الزيادة الحقيقية من ٢٫٠٠ إلى ٢٫١٠؟'], ['5%', '٥٪'], ['50%', '٥٠٪'], ['300%', '٣٠٠٪']],
       [['What does “truncated” mean in this passage?', 'ما معنى “truncated” في النص؟'], ['Cut short', 'مبتور أو مقطوع'], ['Coloured brightly', 'ملون بسطوع'], ['Verified twice', 'متحقق منه مرتين']]
     ],
-    ['Explain in a short paragraph how an honest chart can be turned into a misleading one without changing any numbers, and give one rule readers should apply.', 'اشرح في فقرة قصيرة كيف يمكن تحويل رسم بياني صادق إلى مضلِّل دون تغيير الأرقام، واذكر قاعدة واحدة يجب أن يطبقها القارئ.'],
+    ['In a short paragraph, explain how an honest chart can be made to mislead without changing any numbers. Then give one rule that readers should follow.', 'اشرح في فقرة قصيرة كيف يمكن تحويل رسم بياني صادق إلى مضلِّل دون تغيير الأرقام، واذكر قاعدة واحدة يجب أن يطبقها القارئ.'],
     [['Explained axis truncation or scale distortion clearly', 'شرحت بتر المحور أو تشويه المقياس بوضوح'], ['Noted that raw numbers remained unchanged', 'أشرت إلى بقاء الأرقام نفسها'], ['Stated a practical check for readers', 'ذكرت قاعدة عملية للقارئ']]);
 
   U('english', 'e10-read', ['Perspectives and measurement (Y10)', 'وجهات النظر والقياس'], 3, 10, true);

@@ -55,6 +55,11 @@ for (const k of Object.keys(HAD)) {
   ok(/^(Ṣaḥīḥ|Ḥasan)/.test(h.g), k + ' authentic grade');
   ok(!/veil/i.test(h.en), k + ' no "veil"');
 }
+ok(SAY['t-akbar'].primary === 'https://sunnah.com/bukhari:789', 'opening takbir context');
+ok(!DUA.in && DUA['toilet-in'].audio === false, 'no unverified home formula or mismatched recording');
+for (const d of [...Object.values(SAY), ...Object.values(DUA)]) {
+  ok(/^https:\/\/sunnah\.com\/\w+:\d+[a-z]?$/.test(d.primary) && d.refa && /^(Ṣaḥīḥ|Ḥasan)/.test(d.g), 'graded primary reference ' + d.ref);
+}
 for (const k of Object.keys(DUA)) {
   const d = DUA[k];
   ok(d.ar && d.tr && d.en && d.ref, k + ' fields');
@@ -75,6 +80,22 @@ for (const f of files) {
   ok(!/\bKareem\b|Jumu.ah Mub|\bveil\b/i.test(s), f + ' no forbidden wording');
   ok(!/\bMeaning\b/.test(s), f + ' no "Meaning" label');
   ok(!/\bchime|melody/i.test(s.replace(/\/\*[\s\S]*?\*\//g, '')), f + ' no musical sounds');
+}
+/* a formula inside an Arabic sentence is set left to right; the words around it and plain numbers are left alone */
+{
+  const core = fs.readFileSync(jsPaths['core.js'], 'utf8').replace(/\r/g, ''), A = {};
+  new Function('A', core.match(/var EQ = [\s\S]*?\}\)\(\);/)[0] + core.match(/A\.eq = function[\s\S]*?\n  \};/)[0])(A);
+  const seen = t => A.eq(t).replace(/\u2066/g, '<').replace(/\u2069/g, '>').replace(/\u200e/g, '').replace(/\u00a0/g, ' ');
+  const same = (t, want) => ok(seen(t) === want, 'Arabic formula: ' + t + ' gave ' + seen(t));
+  same('f(x) = 2x + 1 تعني: ضاعف ثم أضف ١. f(3) = 7.', '<f(x) = 2x + 1> تعني: ضاعف ثم أضف ١. <f(3) = 7>.');
+  same('هل f(x + 1) هي f(x) + 1؟', 'هل <f(x + 1)> هي <f(x) + 1>؟');
+  same('المستقلة: P(A و B) = P(A) × P(B). والعملة', 'المستقلة: <P(A و B) = P(A) × P(B)>. والعملة');
+  same('الفرق ٥ − ٣ = ٢ والدرجة −٤ اليوم', 'الفرق <٥ − ٣ = ٢> والدرجة <−٤> اليوم');
+  same('المساحة = الطول × ٤ = ٢٠', 'المساحة = الطول × ٤ = ٢٠');
+  same('سورة البلد ٩٠: ١٢-١٣، ص ٢١٠', 'سورة البلد ٩٠: ١٢-١٣، ص ٢١٠');
+  same('السطر ١: x = 5', 'السطر ١: <x = 5>');
+  ok(A.eq('x = 2 means two') === 'x = 2 means two', 'English formula lines are not touched');
+  ok(A.eq(A.eq('إذا كان y = 4')) === A.eq('إذا كان y = 4'), 'marking a formula twice changes nothing');
 }
 console.log(pass + ' passed, ' + fail + ' failed');
 process.exit(fail ? 1 : 0);

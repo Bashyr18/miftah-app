@@ -127,13 +127,13 @@
     if (p.pace === 'gentle') { news = Math.max(1, news - 1); why.push(['A gentle pace, as you chose.', 'وتيرة هادئة كما اخترت.']); }
     if (p.pace === 'strong') { news += 1; why.push(['A stronger pace, as you chose.', 'وتيرة أقوى كما اخترت.']); }
     if (due >= pr.reviewCap * 2) { news = Math.max(1, news - 1); why.push(['Fewer new lessons: ' + due + ' are due for review first.', 'دروس جديدة أقل: ' + A.num(due) + ' تحتاج مراجعة أولًا.']); }
-    if (r.of >= 8 && r.ok / r.of < .6) { news = Math.max(1, news - 1); why.push(['Fewer new lessons: older ones are slipping, so memory comes first.', 'دروس جديدة أقل: القديمة تضعف، فالذاكرة أولًا.']); }
+    if (r.of >= 8 && r.ok / r.of < .6) { news = Math.max(1, news - 1); why.push(['Fewer new lessons. Some older ones are being forgotten, so those come first.', 'دروس جديدة أقل: القديمة تضعف، فالذاكرة أولًا.']); }
     else if (r.of >= 8 && r.ok / r.of >= .88 && (fp == null || fp >= .8) && due < pr.reviewCap && p.pace !== 'gentle') { news += 1; why.push(['One more new lesson: what they learn is staying with them.', 'درس جديد إضافي: ما يتعلمه يبقى معه.']); }
     /* the calendar: a year's learning spread over a year. Enough new doors this week means the rest of the week strengthens them. */
-    if (fast === 'flying') { news += 2; why.push(['Two more new lessons: they are getting nearly everything right first time, and keeping it.', 'درسان جديدان إضافيان: يجيب صحيحًا من أول مرة تقريبًا ويحتفظ بما تعلّم.']); }
+    if (fast === 'flying') { news += 2; why.push(['Two more new lessons. They get nearly everything right the first time, and they remember it.', 'درسان جديدان إضافيان: يجيب صحيحًا من أول مرة تقريبًا ويحتفظ بما تعلّم.']); }
     else if (fast === 'quick') { news += 1; why.push(['One more new lesson: they are moving quickly and cleanly.', 'درس جديد إضافي: يتقدم بسرعة ودقة.']); }
     var d = A.D(pid), since = A.dayNum() - 7, fresh = (d.hist || []).filter(function (h) { return h.n > since && !h.again; }).length, cap = (fast === 'flying' ? 8 : fast === 'quick' ? 4 : 0) + pr.perWeek + (p.pace === 'strong' ? 4 : p.pace === 'gentle' ? -2 : 0);
-    if (cap && fresh >= cap) { news = 0; why.push(['Enough new lessons this week: the rest of it makes them last.', 'دروس جديدة كافية هذا الأسبوع: وبقيته تثبّتها.']); }
+    if (cap && fresh >= cap) { news = 0; why.push(['Enough new lessons for this week. The days left are for making them stick.', 'دروس جديدة كافية هذا الأسبوع: وبقيته تثبّتها.']); }
     return { news: news, why: why, fast: fast };
   };
 
@@ -201,7 +201,7 @@
     var rested = M.stuck(pid).filter(function (s) { var x = d.notyet[s]; return x && (A.now().getTime() - x.t) / DAY < 1.5; });
     var due = M.due(pid).filter(function (x) { return !off[C.skill(x.s).room]; }).map(function (x) { return x.s; });
     rested.forEach(function (s) { C.skill(s).needs.slice().reverse().forEach(function (n) { var x = C.skill(n); if (x && x.review && M.met(n, pid) && due.indexOf(n) < 0) due.unshift(n); }); });
-    if (rested.length) why.push(['Resting a hard lesson, and strengthening what it stands on.', 'نريح درسًا صعبًا، ونقوّي ما يقوم عليه.']);
+    if (rested.length) why.push(['A hard lesson is resting while we go over what comes before it.', 'نريح درسًا صعبًا، ونقوّي ما يقوم عليه.']);
     cap = kind === 'light' ? pr.reviewCap + 3 : Math.max(2, Math.min(pr.reviewCap, Math.round(budget / 5)));
     due = due.slice(0, cap);
     if (due.length) stops.push({ t: 'review', items: due, done: false });
@@ -210,8 +210,10 @@
     /* a finished unit gets its check before anything new */
     var ready = Flow.unitsReady(pid); if (ready.length) stops.push({ t: 'check', unit: ready[0], done: false });
 
-    var used = rested.slice(), assume = null, picked = [], extra = {};
-    if (kind === 'light') why.push(['A consolidating day: reviewing and making, no new lessons.', 'يوم تثبيت: مراجعة وصنع، دون دروس جديدة.']);
+    /* put away by the learner for a few days: the day goes round it */
+    var away = window.Tutor ? Object.keys(Tutor.box(pid).rest).filter(function (s) { return Tutor.resting(s, pid); }) : [];
+    var used = rested.concat(away), assume = null, picked = [], extra = {};
+    if (kind === 'light') why.push(['A day for review and making things. No new lessons.', 'يوم تثبيت: مراجعة وصنع، دون دروس جديدة.']);
     else {
       why.push.apply(why, pace.why);
       /* a lesson a parent asked for comes first */
@@ -227,7 +229,7 @@
       if (!picked.length && rested.length && pace.news > 0) { var back = C.skill(rested[0]); if (back && !off[back.room]) picked.push(back); }
       picked.sort(function (a, b) { return (LOAD[b.room] || 1) - (LOAD[a.room] || 1); });
       picked.forEach(function (s) { stops.push({ t: 'lesson', s: s.id, done: false }); });
-      if (pace.fast === 'flying' && picked.length) { var lr = picked[picked.length - 1].room; stops.push({ t: 'leap', room: lr, done: false }); why.push(['A leap ahead in ' + C.rooms[lr].name[0] + ': the next lessons, tested. Those already known are passed over.', 'قفزة للأمام في ' + C.rooms[lr].name[1] + ': تُختبر الدروس التالية، ويُتجاوز ما يعرفه.']); }
+      if (pace.fast === 'flying' && picked.length) { var lr = picked[picked.length - 1].room; stops.push({ t: 'leap', room: lr, done: false }); why.push(['A leap ahead in ' + C.rooms[lr].name[0] + ': a quick test on the next lessons, so they can skip what they know.', 'قفزة للأمام في ' + C.rooms[lr].name[1] + ': تُختبر الدروس التالية، ويُتجاوز ما يعرفه.']); }
     }
     /* no new door today? Then keep what they know sharp, in a mix they have not just seen */
     if (!stops.some(function (x) { return x.t === 'lesson' || x.t === 'review'; })) {

@@ -63,7 +63,7 @@
     [['What does اِقْتِصَاد mean?', 'ما معنى اقتصاد؟'], ['Economy', 'علم المال والإنتاج'], ['Army', 'جيش'], ['School', 'مدرسة']],
     [['In an Arabic news sentence, look first for:', 'في جملة الخبر ابحث أولًا عن:'], ['The verb, then its doer', 'الفعل ثم فاعله'], ['The last word', 'الكلمة الأخيرة'], ['The longest word', 'أطول كلمة']]
   ]);
-  Topic('a13a.dict', ['Using an Arabic dictionary', 'استعمال المعجم العربي'], 'book', [['Arabic dictionaries are ordered by root. For مَكْتَبَة, strip the extras to reach ك ت ب. Then scan for the form you want. Hans Wehr is the standard for students.', 'المعاجم مرتبة بالجذور. جرد مكتبة إلى ك ت ب ثم ابحث عن الصيغة. وهانز فير معجم الطلاب المعتاد.']], [
+  Topic('a13a.dict', ['Using an Arabic dictionary', 'استعمال المعجم العربي'], 'book', [['Some Arabic dictionaries are arranged by root. Check the introduction first. For مَكْتَبَة, strip the extras to reach ك ت ب. Then scan for the form you want. Hans Wehr is the standard for students.', 'تُرتَّب بعض المعاجم بالجذور. راجع المقدّمة أوّلًا. جرد مكتبة إلى ك ت ب ثم ابحث عن الصيغة. وهانز فير معجم الطلاب المعتاد.']], [
     [['Under which root would you find مَدْرَسَة?', 'تحت أي جذر تجد مدرسة؟'], ['د ر س', 'د ر س'], ['م د ر', 'م د ر'], ['ر س م', 'ر س م']],
     [['Under which root would you find مَسْجِد?', 'تحت أي جذر تجد مسجد؟'], ['س ج د', 'س ج د'], ['م س ج', 'م س ج'], ['ج د م', 'ج د م']]
   ]);

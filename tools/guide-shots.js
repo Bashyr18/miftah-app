@@ -144,7 +144,7 @@ module.exports = async (p) => {
     /* the deep end: further maths on the computer, the working beside the answer */
     if (want('d-adv')) { await who('s16'); await go('lesson/a13f.demoivre', 1800); for (let k = 0; k < 8 && !(await p.eval(`!!document.querySelector('.step .pad, .step .opt, .step input, .step .expr')`)); k++) { await p.eval(`var n=document.querySelector('.pl-next');n&&n.click();1`); await wait(700); } await shot('d-adv', ['.step', '.pl-foot, .pad']); }
     await family('en', 'light'); await unlock();
-    await shot('d-family', ['.fgrid', '.dk-chart', '.dk-fam .card:last-child']);
+    await shot('d-family', ['.fgrid', '.dk-fam', '.tl-grid']);
     await go('parent/u9/today', 1500); await shot('d-dash', ['.tabs', '.kpis', '.dcols']);
     await go('desk/print', 1300);
     await p.eval(`['practice-math','trace-ar','cards-ar'].forEach(function(k){var b=document.querySelector('.dk-tile[data-k="'+k+'"]');if(b&&!b.classList.contains('on'))b.click()});1`); await wait(700);

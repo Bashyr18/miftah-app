@@ -65,6 +65,35 @@
   A.powText = function (s) { var SU = { '0': '⁰', '1': '¹', '2': '²', '3': '³', '4': '⁴', '5': '⁵', '6': '⁶', '7': '⁷', '8': '⁸', '9': '⁹', '−': '⁻', '-': '⁻', 'n': 'ⁿ' };
     var up = function (x) { return /^[0-9−\-n]+$/.test(x) ? x.split('').map(function (c) { return SU[c]; }).join('') : '^(' + x + ')'; };
     return String(s).replace(/<sup>([^<]*)<\/sup>/g, function (m, x) { return up(x); }).replace(/\^([−\-]?[0-9]+|n)(?![0-9])/g, function (m, x) { return up(x); }); };
+  /* A formula inside an Arabic sentence reads left to right, like the same formula anywhere else in the app. Without this the
+     browser turns it back to front: f(x) = 2x + 1 showed as 1 + 2x = f(x). It is wrapped in invisible marks, so the words stay
+     the same. A formula with Arabic words as its terms (the area = the length × 4) is left to read with the words. */
+  var EQ = (function () {
+    var D = '0-9٠-٩', ch = "A-Za-z" + D + "α-ωΑ-Ω∆½⅓⅔¼¾√∛|∞∫∑", up = "²³¹⁰⁴-⁹⁺⁻⁼⁽⁾ⁿᵉᵗˣₐ-ₜ₀-₎'′°%_\u200E";
+    return new RegExp("(?:P\\((?:[^()،؛]|\\([^()]*\\))*\\)|\\[\"[^\"]*\"\\]|[(\\[−" + ch + "]|\\.(?=" + "[" + D + ch + "]))(?:P\\((?:[^()،؛]|\\([^()]*\\))*\\)|\\[\"[^\"]*\"\\]|[" + ch + up + " =+\\-−×÷·*\\/^()\\[\\]²³≈<>≤≥≠±∝→⇌↔٫٬]|[.,:](?=\\S)|,(?= [^\u0600-\u06ff\\s]))*", 'g');
+  })();
+  A.eq = function (t, alone) {
+    var s = String(t); if (!alone && !/[\u0621-\u064a]/.test(s) || /[\u2066-\u2069]/.test(s) || !/[=×÷+−<>≤≥≈→^([]/.test(s)) return s;
+    return s.replace(EQ, function (q, at) {
+      var lead = (/^[0-9٠-٩]+[.:] (?=\S)/.exec(q) || [''])[0], x = q.slice(lead.length), end = '', n = 0;
+      function trim() { var m = /[\s.,:=+×÷·−\-→<>]+$/.exec(x); if (m) { end = m[0] + end; x = x.slice(0, m.index); } }
+      function open() { return x.split('(').length - x.split(')').length; }
+      for (trim(); n < 6 && open(); n++) { var c = x.slice(-1); if (open() > 0 && c === '(' || open() < 0 && c === ')') { end = c + end; x = x.slice(0, -1); trim(); } else if (open() > 0 && x[0] === '(') { lead += '('; x = x.slice(1); } else break; }
+      var before = s.slice(0, at) + lead, word = /[\u0621-\u064a][^=،.؛:]*[×÷+−]\s*$/.test(before), latin = /[A-Za-zα-ωΑ-Ω∆]/.test(x) && /[=×÷+*^\[<>≤≥≈≠±∝→⇌−]|[A-Za-z]\(/.test(x),
+        sum = /[0-9٠-٩½⅓⅔¼¾)²³] [=×÷+−<>≤≥≈≠±] [(0-9٠-٩½⅓⅔¼¾−√]/.test(x), minus = /^−[0-9٠-٩]/.test(x) && /(^|[\s(،])$/.test(before) && !/[0-9٠-٩]\s*$/.test(before);
+      if (word || !(latin || sum || minus)) return q;
+      if (x.length < 23) x = x.replace(/ /g, '\u00a0'); /* a short formula stays on one line */
+      return lead + '\u2066' + x.replace(/[0-9٠-٩]+(?:[.,٫٬][0-9٠-٩]+)*/g, '\u200E$&\u200E') + '\u2069' + end;
+    });
+  };
+  /* the same for every Arabic page as it is drawn, before anyone sees it: lessons, answers, hints, notes and print */
+  A.eqWatch = function () {
+    if (!window.MutationObserver || !document.body) return;
+    var skip = 'svg,textarea,input,script,style,pre,code,.quran,.ayah,[contenteditable]';
+    function one(n) { var v = n.nodeValue, e = n.parentElement, w = v.length > 2 && e && A.eq(v, true); if (!w || w === v || e.closest(skip)) return; if (!/[\u0621-\u064a]/.test(v) && getComputedStyle(e).direction !== 'rtl') return; n.nodeValue = w; }
+    function all(n) { if (n.nodeType === 3) return one(n); if (n.nodeType !== 1 || n.ownerSVGElement || n.closest(skip)) return; var w = document.createTreeWalker(n, NodeFilter.SHOW_TEXT, null), l = [], x; while ((x = w.nextNode())) l.push(x); l.forEach(one); }
+    new MutationObserver(function (rs) { if (!A.ar()) return; rs.forEach(function (r) { if (r.type === 'characterData') one(r.target); else Array.prototype.forEach.call(r.addedNodes, all); }); }).observe(document.body, { childList: true, subtree: true, characterData: true });
+  };
   A.num = function (n) { var s = String(n); return A.ar() ? s.replace(/[0-9]/g, function (d) { return '٠١٢٣٤٥٦٧٨٩'[+d]; }) : s; };
 
   /* ---------- state ---------- */
@@ -453,6 +482,7 @@
     A.boot2();
   };
   A.boot2 = function () {
+    A.eqWatch();
     requestAnimationFrame(function () { requestAnimationFrame(function () { console.info('first frame ' + Math.round(performance.now()) + 'ms'); }); });
     /* with more than one child, ask who is learning each time the app opens */
     if (A.S.profiles.length > 1 && (A.route() === '' || A.route() === 'home')) history.replaceState(null, '', '#/who');

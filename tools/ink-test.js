@@ -62,7 +62,7 @@ module.exports = async (p) => {
   /* the parent */
   await p.eval(`(async function(){location.hash='#/parent';await new Promise(r=>setTimeout(r,600));var t=[...document.querySelectorAll('p')].map(e=>e.textContent).find(t=>/=\\s*\\?/.test(t));var m=t.match(/(\\d+)\\s*\\+\\s*(\\d+)/);var v=+m[1]+ +m[2];[...document.querySelectorAll('.numopt')].find(b=>+b.dataset.v===v).click();await new Promise(r=>setTimeout(r,300));return 1})()`);
   await p.go('parent/u9/today', 1200);
-  check('the parent\'s Today lists it as done on screen, to mark', await p.eval(`[...document.querySelectorAll('.pending .li')].some(e=>/on screen/i.test(e.textContent))`));
+  check('the parent\'s Today lists it, with a visible link to mark it', await p.eval(`[...document.querySelectorAll('a[href="#/parent/u9/mark/${code}"]')].some(e=>e.offsetHeight>=44&&/mark/i.test(e.textContent))`));
   await p.go('parent/u9/mark/' + code, 1600);
   check('the marking page shows their writing', await p.eval(`!!document.querySelector('#mk-ink .ink-cv')`));
   await stroke('#mk-ink .ink-cv', .2, .2);

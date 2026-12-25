@@ -132,7 +132,7 @@
       if (out[s]) return; var x = (ka || {})[s], y = (kb || {})[s];
       if (!discarded[s] && (!x || !y)) { var only = x || y; if (only) { out[s] = JSON.parse(JSON.stringify(only)); return; } }
       var k = M.blank(); (bySkill[s] || []).forEach(function (e) { M.apply(k, e); });
-      [x, y].forEach(function (o) { if (!o) return; ['forged', 'proven', 'deep', 'first'].forEach(function (f) { if (o[f]) k[f] = k[f] ? Math.min(k[f], o[f]) : o[f]; }); if (!discarded[s]) ['lastOk', 'h'].forEach(function (f) { k[f] = Math.max(k[f] || 0, o[f] || 0); }); });
+      [x, y].forEach(function (o) { if (!o) return; ['forged', 'proven', 'deep', 'first', 'guided', 'retrieved'].forEach(function (f) { if (o[f]) k[f] = k[f] ? Math.min(k[f], o[f]) : o[f]; }); if (!discarded[s]) ['lastOk', 'h'].forEach(function (f) { k[f] = Math.max(k[f] || 0, o[f] || 0); }); });
       out[s] = k;
     });
     return Object.assign({}, out);
@@ -154,9 +154,13 @@
     var o = Object.assign({}, b, a, {
       led: led, keys: mergeKeys(led, a.keys, b.keys, discarded), hifz: mergeHifz(a.hifz, b.hifz), path: a.path || null, resume: a.resume || null,
       time: maxMap(a.time, b.time), screen: maxMap(a.screen, b.screen), extra: maxMap(a.extra, b.extra), recs: maxMap(a.recs, b.recs),
+      investigations: unionBy(Array.isArray(a.investigations)?a.investigations:[], Array.isArray(b.investigations)?b.investigations:[], function (r) { return r.id; })
+        .sort(function (x,y) { return x.t-y.t || String(x.id).localeCompare(String(y.id)); }).slice(-120),
       lab: maxMap(a.lab, b.lab), read: maxMap(a.read, b.read), rounds: maxMap(a.rounds, b.rounds), watched: maxMap(a.watched, b.watched),
       placed: fill(a.placed, b.placed), notyet: fill(a.notyet, b.notyet), units: mergeUnits(a.units, b.units), obs: unionBy(a.obs, b.obs, JSON.stringify),
-      pending: unionBy(a.pending, b.pending, JSON.stringify), pin: unionBy(a.pin, b.pin, String),
+      pending: unionBy(a.pending, b.pending, JSON.stringify).filter(function (claim) {
+        return String(claim.id).indexOf('transfer:')!==0 || !(a.obs||[]).concat(b.obs||[]).some(function(x){return x.id===claim.id;});
+      }), pin: unionBy(a.pin, b.pin, String),
       hist: unionBy(a.hist, b.hist, JSON.stringify),
       sheets: Print.limitSheets(sheets),
       exams: unionBy(a.exams, b.exams, function (x) { return x.r + x.y + x.t; }), papers: unionBy(a.papers, b.papers, function (x) { return x.r + x.t; }),
@@ -169,6 +173,17 @@
     ['hist', 'sheets', 'exams', 'papers', 'certs', 'cards', 'books', 'work', 'obs', 'pending', 'pin'].forEach(function (k) { if (!a[k] && !b[k]) delete o[k]; });
     if (!a.pin && !b.pin) o.pin = undefined;
     mergeActivity(a, b, o);
+    if (a.wb || b.wb) o.wb = Book.merge(a.wb, b.wb);
+    if (a.labNotes || b.labNotes) o.labNotes = window.LAB && LAB.merge ? LAB.merge(a.labNotes, b.labNotes) : Object.assign({}, b.labNotes || {}, a.labNotes || {});
+    if (a.mexam || b.mexam) o.mexam = window.ExamMath ? ExamMath.merge(a.mexam, b.mexam) : a.mexam || b.mexam;
+    /* the tutor's notes: this device's mode and week stand; what was put away, dismissed or reported on either is kept */
+    if (a.tut || b.tut) {
+      var ta = a.tut || {}, tb = b.tut || {};
+      o.tut = Object.assign({}, tb, ta, { hide: maxMap(ta.hide, tb.hide), rest: maxMap(ta.rest, tb.rest), ways: maxMap(ta.ways, tb.ways), seen: maxMap(ta.seen, tb.seen),
+        flags: unionBy(ta.flags, tb.flags, function (f) { return f.id + '|' + f.s; }, function (p, q) { return q.done && !p.done ? q : p; }).slice(-40) });
+      /* the newer choice of how the days are chosen wins whole, its week with it */
+      var tn = (tb.at || 0) > (ta.at || 0) ? tb : ta; ['mode', 'at', 'week'].forEach(function (k) { if (tn[k] != null) o.tut[k] = tn[k]; else delete o.tut[k]; });
+    }
     var sources = {}, takes = {};
     Object.keys(o.recs).forEach(function (verse) {
       if (!/^\d{1,3}:\d{1,3}$/.test(verse)) return;
@@ -281,12 +296,12 @@
   Sync.stateOut = function () { return JSON.stringify(Object.assign(Sync.recordOut(), { familyFile: 1 })); };
   Sync.lanNow = function (quiet) { var b = B(), i = Sync.lan(); if (!b || !i || !i.paired || Sync.busy || pendingLan || !Sync.canJoin()) return false; Sync.busy = true; b.lanSync(Sync.stateOut(), !!quiet); return true; };
   var WHY = {
-    away: ['Your computer was not found. Is Miftāḥ open on it, on the same Wi-Fi?', 'لم يُعثر على حاسوبك. هل مفتاح مفتوح عليه، على الشبكة نفسها؟'],
-    forgotten: ['The computer no longer knows this phone. Pair them again.', 'لم يعد الحاسوب يعرف هذا الهاتف. اقرنهما من جديد.'],
-    code: ['That code is not right, or it has run out. Make a new one on the computer.', 'الرمز غير صحيح أو انتهى. أنشئ رمزًا جديدًا على الحاسوب.'],
-    locked: ['Too many tries. Make a new code on the computer.', 'محاولات كثيرة. أنشئ رمزًا جديدًا على الحاسوب.'],
-    home: ['Only computers on your home network can be paired.', 'لا يُقرن إلا حاسوب على شبكة بيتك.'],
-    fail: ['That did not work. Try again in a moment.', 'لم ينجح ذلك. حاول بعد لحظة.']
+    away: ['Could not find your computer. Make sure Miftāḥ is open on it and both devices are on the same Wi-Fi.', 'لم يُعثر على حاسوبك. هل مفتاح مفتوح عليه، على الشبكة نفسها؟'],
+    forgotten: ['Your computer no longer recognises this phone. Pair them again.', 'لم يعد الحاسوب يعرف هذا الهاتف. اقرنهما من جديد.'],
+    code: ['That code is wrong or expired. Create a new one on your computer.', 'الرمز غير صحيح أو انتهى. أنشئ رمزًا جديدًا على الحاسوب.'],
+    locked: ['Too many attempts. Create a new code on your computer.', 'محاولات كثيرة. أنشئ رمزًا جديدًا على الحاسوب.'],
+    home: ['Only computers on your home Wi-Fi network can be paired.', 'لا يُقرن إلا حاسوب على شبكة بيتك.'],
+    fail: ['Something went wrong. Please try again in a moment.', 'لم ينجح ذلك. حاول بعد لحظة.']
   };
   var pendingLan = null, ignoreLan = false;
   Sync.resetPending = function () { pendingLan = null; ignoreLan = Sync.busy; };
@@ -303,8 +318,8 @@
       A.saveNow();
       if (render) A.rerender();
       var gotL = r.report.reduce(function (n, x) { return n + Math.max(0, x.lessons) + Math.max(0, x.ayat); }, 0);
-      if (!payload.quiet || gotL || payload.got) A.toast(L(['Joined with', 'تم الدمج مع']) + ' ' + payload.name +
-        (gotL ? ' · +' + A.num(gotL) : '') + (payload.got ? ' · ' + A.num(payload.got) + ' ' + L(['files', 'ملفات']) : ''));
+      if (!payload.quiet || gotL || payload.got) A.toast(L(['Synced with', 'تم الدمج مع']) + ' ' + payload.name +
+        (gotL ? ' · +' + A.num(gotL) : '') + (payload.got ? ' · ' + A.count(payload.got, 'file', 'files', ['ملف واحد', 'ملفان', 'ملفات', 'ملفًا']) : ''));
     } catch (e) { if (!payload.quiet) A.toast(L(WHY.fail)); }
   }
   Sync.applyPending = function (navigating) {
@@ -330,7 +345,7 @@
   };
   window.__native.onLanFound = function (list) {
     var box = $('#sy-found'); if (!box) return;
-    var st = $('#sy-st'); if (st) st.textContent = list.length ? '' : L(['Nothing found. Is Miftāḥ open on the computer, with “Let my phone find this computer” on?', 'لم يُعثر على شيء. هل مفتاح مفتوح على الحاسوب، مع تفعيل «دع هاتفي يجد هذا الحاسوب»؟']);
+    var st = $('#sy-st'); if (st) st.textContent = list.length ? '' : L(['No computer found. Make sure Miftāḥ is open on your PC with “Let my phone find this computer” turned on.', 'لم يُعثر على شيء. هل مفتاح مفتوح على الحاسوب، مع تفعيل «دع هاتفي يجد هذا الحاسوب»؟']);
     box.innerHTML = list.map(function (c, i) { return '<button class="li sy-pc" data-i="' + i + '">' + A.icon('grown', 22) + '<span class="grow"><b>' + esc(c.name) + '</b><small>' + esc(c.ip) + (c.pairing ? ' · ' + esc(L(['showing a code', 'يعرض رمزًا'])) : '') + '</small></span>' + A.icon('next', 18) + '</button>'; }).join('');
     A.$$('.sy-pc', box).forEach(function (b) { b.onclick = function () { askCode(list[+b.dataset.i]); }; });
   };
@@ -343,17 +358,17 @@
   }
   function lanBlock() {
     var i = Sync.lan(); if (!i) return '';
-    if (i.paired) return '<div class="sy-lan" id="sy-lan"><div class="li sy-pc on">' + A.icon('grown', 22) + '<span class="grow"><b>' + esc(i.name) + '</b><small>' + esc(L(['Joins by itself at home', 'يندمج وحده في البيت'])) + (i.last ? ' · ' + esc(new Date(i.last).toLocaleString(A.ar() ? 'ar-u-nu-arab' : 'en', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })) : '') + '</small></span></div><button class="btn pri wide" id="sy-now">' + esc(L(['Join with my computer now', 'ادمج مع حاسوبي الآن'])) + '</button><button class="btn ghost sm" id="sy-forget">' + esc(L(['Forget this computer', 'انسَ هذا الحاسوب'])) + '</button></div>';
-    return '<div class="sy-lan" id="sy-lan"><button class="btn pri wide" id="sy-find">' + esc(L(['Find my computer', 'ابحث عن حاسوبي'])) + '</button><small class="sy-st" id="sy-st">' + esc(L(['Miftāḥ for Windows, on the same Wi-Fi', 'مفتاح لويندوز على الشبكة نفسها'])) + '</small><div id="sy-found"></div><button class="sy-manual" id="sy-man">' + esc(L(['Type its address instead', 'اكتب عنوانه بدلًا من ذلك'])) + '</button></div>';
+    if (i.paired) return '<div class="sy-lan" id="sy-lan"><div class="li sy-pc on">' + A.icon('grown', 22) + '<span class="grow"><b>' + esc(i.name) + '</b><small>' + esc(L(['Syncs automatically on home Wi-Fi', 'يندمج وحده في البيت'])) + (i.last ? ' · ' + esc(new Date(i.last).toLocaleString(A.ar() ? 'ar-u-nu-arab' : 'en', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })) : '') + '</small></span></div><button class="btn pri wide" id="sy-now">' + esc(L(['Sync with my computer now', 'ادمج مع حاسوبي الآن'])) + '</button><button class="btn ghost sm" id="sy-forget">' + esc(L(['Forget this computer', 'انسَ هذا الحاسوب'])) + '</button></div>';
+    return '<div class="sy-lan" id="sy-lan"><button class="btn pri wide" id="sy-find">' + esc(L(['Find my computer', 'ابحث عن حاسوبي'])) + '</button><small class="sy-st" id="sy-st">' + esc(L(['Miftāḥ for Windows, on the same Wi-Fi', 'مفتاح لويندوز على الشبكة نفسها'])) + '</small><div id="sy-found"></div><button class="sy-manual" id="sy-man">' + esc(L(['Enter IP address manually', 'اكتب عنوانه بدلًا من ذلك'])) + '</button></div>';
   }
   function bindLan(sh) {
-    var f = $('#sy-find', sh); if (f) f.onclick = function () { f.disabled = true; $('#sy-st', sh).textContent = L(['Looking on your Wi-Fi…', 'يبحث في شبكتك…']); B().lanFind(); setTimeout(function () { f.disabled = false; }, 2600); };
+    var f = $('#sy-find', sh); if (f) f.onclick = function () { f.disabled = true; $('#sy-st', sh).textContent = L(['Searching your Wi-Fi…', 'يبحث في شبكتك…']); B().lanFind(); setTimeout(function () { f.disabled = false; }, 2600); };
     var m = $('#sy-man', sh); if (m) m.onclick = function () {
       var box = $('#sy-lan', sh);
-      box.innerHTML = '<p class="sy-p">' + esc(L(['The address and code are on the computer, in Phone and computer.', 'العنوان والرمز على الحاسوب في «الهاتف والحاسوب».'])) + '</p><input class="tin" id="sy-ip" inputmode="decimal" placeholder="192.168.1.20" dir="ltr"><button class="btn ghost wide" id="sy-ipgo" style="margin-top:8px">' + esc(L(['Continue', 'متابعة'])) + '</button><small class="sy-st" id="sy-st"></small><div id="sy-found"></div>';
-      $('#sy-ipgo', box).onclick = function () { var ip = $('#sy-ip', box).value.trim(); if (!/^\d{1,3}(\.\d{1,3}){3}$/.test(ip)) { Fx.shake($('#sy-ip', box)); return; } $('#sy-st', box).textContent = L(['Asking that computer…', 'يسأل ذلك الحاسوب…']); B().lanProbe(ip); };
+      box.innerHTML = '<p class="sy-p">' + esc(L(['You can find the IP address and code on your PC under Phone and computer.', 'العنوان والرمز على الحاسوب في «الهاتف والحاسوب».'])) + '</p><input class="tin" id="sy-ip" inputmode="decimal" placeholder="192.168.1.20" dir="ltr"><button class="btn ghost wide" id="sy-ipgo" style="margin-top:8px">' + esc(L(['Continue', 'متابعة'])) + '</button><small class="sy-st" id="sy-st"></small><div id="sy-found"></div>';
+      $('#sy-ipgo', box).onclick = function () { var ip = $('#sy-ip', box).value.trim(); if (!/^\d{1,3}(\.\d{1,3}){3}$/.test(ip)) { Fx.shake($('#sy-ip', box)); return; } $('#sy-st', box).textContent = L(['Connecting to that computer…', 'يسأل ذلك الحاسوب…']); B().lanProbe(ip); };
     };
-    var n = $('#sy-now', sh); if (n) n.onclick = function () { A.closeSheet(); if (Sync.lanNow(false)) A.toast(L(['Joining…', 'جارٍ الدمج…'])); };
+    var n = $('#sy-now', sh); if (n) n.onclick = function () { A.closeSheet(); if (Sync.lanNow(false)) A.toast(L(['Syncing…', 'جارٍ الدمج…'])); };
     var g = $('#sy-forget', sh); if (g) g.onclick = function () { B().lanForget(); A.closeSheet(); A.toast(L(['Forgotten', 'نُسي'])); };
   }
   /* at home, a paired phone joins quietly when Miftāḥ opens or comes back, at most every ten minutes */
@@ -369,7 +384,7 @@
   /* ---------- the sheet ---------- */
   Sync.open = function () {
     var last = A.S.lastSync, when = last ? new Date(last).toLocaleDateString(A.ar() ? 'ar-u-nu-arab' : 'en', { day: 'numeric', month: 'short' }) : '';
-    A.sheet(L(['Your other device', 'جهازك الآخر']), '<div class="sy">' + (B() ? '<h4 class="sy-h">' + esc(L(['My computer', 'حاسوبي'])) + '</h4>' + lanBlock() + '<h4 class="sy-h">' + esc(L(['Or with a file', 'أو بملف'])) + '</h4>' : '') + '<button class="btn pri wide" id="sy-out">' + esc(L(['Send to my other device', 'أرسل إلى جهازي الآخر'])) + '</button><ol class="sy-how"><li>' + esc(L(['Choose Quick Share, Bluetooth or WhatsApp', 'اختر المشاركة السريعة أو البلوتوث أو واتساب'])) + '</li><li>' + esc(L(['On the other device, open the file with Miftāḥ', 'في الجهاز الآخر افتح الملف بتطبيق مفتاح'])) + '</li></ol><button class="btn ghost wide" id="sy-in">' + esc(L(['Open a file I have', 'افتح ملفًا لدي'])) + '</button>' + (when ? '<small class="sy-last">' + esc(L(['Last joined', 'آخر دمج'])) + ' · ' + esc(when) + '</small>' : '') + '</div>', function (sh) {
+    A.sheet(L(['Sync with another device', 'جهازك الآخر']), '<div class="sy">' + (B() ? '<h4 class="sy-h">' + esc(L(['My computer', 'حاسوبي'])) + '</h4>' + lanBlock() + '<h4 class="sy-h">' + esc(L(['Or share a file', 'أو بملف'])) + '</h4>' : '') + '<button class="btn pri wide" id="sy-out">' + esc(L(['Export to another device', 'أرسل إلى جهازي الآخر'])) + '</button><ol class="sy-how"><li>' + esc(L(['Send using Quick Share, Bluetooth, or WhatsApp', 'اختر المشاركة السريعة أو البلوتوث أو واتساب'])) + '</li><li>' + esc(L(['Open the file with Miftāḥ on the other device', 'في الجهاز الآخر افتح الملف بتطبيق مفتاح'])) + '</li></ol><button class="btn ghost wide" id="sy-in">' + esc(L(['Import a family file', 'افتح ملفًا لدي'])) + '</button>' + (when ? '<small class="sy-last">' + esc(L(['Last synced', 'آخر دمج'])) + ' · ' + esc(when) + '</small>' : '') + '</div>', function (sh) {
       bindLan(sh);
       $('#sy-out', sh).onclick = function () {
         var json = Sync.stateOut(); A.closeSheet();
@@ -396,8 +411,8 @@
       var attachments = withFiles ?
         L([A.num(files || 0) + ' new attachment(s) ready to copy', A.num(files || 0) + ' من المرفقات الجديدة جاهزة للنسخ']) :
         L(['This file contains learning records only.', 'يحتوي هذا الملف على سجلات التعلّم فقط.']);
-      A.sheet(L(['Join family records?', 'هل تدمج سجلات الأسرة؟']), '<p>' + esc(names) + '</p><p>' + esc(attachments) +
-        '</p><button class="btn pri wide" id="family-join-confirm">' + esc(L(['Join records', 'ادمج السجلات'])) + '</button>', function (sheet) {
+      A.sheet(L(['Merge family records?', 'هل تدمج سجلات الأسرة؟']), '<p>' + esc(names) + '</p><p>' + esc(attachments) +
+        '</p><button class="btn pri wide" id="family-join-confirm">' + esc(L(['Merge records', 'ادمج السجلات'])) + '</button>', function (sheet) {
         $('#family-join-confirm', sheet).onclick = function () {
           if (!A.grownOpen()) { A.closeSheet(); return; }
           try {
@@ -411,10 +426,10 @@
             A.closeSheet();
             A.saveNow(function (ok) {
               if (!ok) { A.toast(A.T('Not saved')); return; }
-              A.toast(L(['Family records joined.', 'دُمجت سجلات الأسرة.']));
+              A.toast(L(['Family records merged.', 'دُمجت سجلات الأسرة.']));
             });
             A.go('parent', {replace:true});
-          } catch (e) { A.closeSheet(); A.toast(L(['That file could not be joined', 'تعذّر دمج الملف'])); }
+          } catch (e) { A.closeSheet(); A.toast(L(['Could not merge that file.', 'تعذّر دمج الملف'])); }
         };
       }, { onClose: discard });
     }

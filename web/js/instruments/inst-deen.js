@@ -4,9 +4,14 @@
   'use strict';
   var A = window.A, $ = A.$, $$ = A.$$, esc = A.esc, L = A.L, T = A.T, I = window.I;
 
+  I.sourceLabel = function (d) {
+    var grade = d.g || '';
+    if (A.ar()) grade = grade.replace('Ṣaḥīḥ','صحيح').replace('Ḥasan','حسن').replace('al-Albānī','الألباني').replace('Darussalam','دار السلام');
+    return (A.ar() && d.refa || d.ref) + (grade && !/^(Ṣaḥīḥ |صحيح )/.test(d.ref) ? ' · ' + grade : '');
+  };
   function evidenceHtml(h) {
     if (!h) return '';
-    return '<div class="ev"><div class="ev-ar" lang="ar" dir="rtl">' + h.ar + '</div>' + (A.ar() ? '' : '<div class="tx-l">' + esc(T('Translation')) + '</div><div class="ev-en" dir="ltr">' + esc(h.en) + '</div>') + '<div class="ref" dir="' + (A.ar() ? 'rtl' : 'ltr') + '">' + esc(A.ar() ? h.refa || h.ref : h.ref) + (h.g ? ' · ' + esc(h.g) : '') + '</div></div>';
+    return '<div class="ev"><div class="ev-ar" lang="ar" dir="rtl">' + h.ar + '</div>' + (A.ar() ? '' : '<div class="tx-l">' + esc(T('Translation')) + '</div><div class="ev-en" dir="ltr">' + esc(h.en) + '</div>') + '<div class="ref" dir="' + (A.ar() ? 'rtl' : 'ltr') + '">' + esc(I.sourceLabel(h)) + '</div></div>';
   }
   I.evidenceHtml = evidenceHtml;
 
@@ -14,7 +19,11 @@
   I.ayahHtml = function (s, from, to) {
     var q = window.QURAN.q[s], h = '<div class="ev"><div class="ev-ar" lang="ar" dir="rtl" style="font-family:var(--f-q)">';
     var vs = q.v.filter(function (v) { return v[0] >= from && v[0] <= to; });
-    h += vs.map(function (v) { return v[1] + ' <span>﴿' + A.num(v[0]).replace(/[0-9]/g, function (d) { return '٠١٢٣٤٥٦٧٨٩'[+d]; }) + '﴾</span>'; }).join(' ') + '</div>';
+    h += vs.map(function (v) {
+      var number = A.num(v[0]).replace(/[0-9]/g, function (d) { return '٠١٢٣٤٥٦٧٨٩'[+d]; });
+      var verse = v[1] + ' <span>﴿' + number + '﴾</span>';
+      return +s === 1 && v[0] === 1 ? '<span class="bsm" style="display:block">' + verse + '</span>' : verse;
+    }).join(' ') + '</div>';
     if (!A.ar()) h += '<div class="tx-l">' + esc(T('Translation')) + '</div><div class="ev-en" dir="ltr">' + esc(vs.map(function (v) { return v[2]; }).join(' ')) + '</div>';
     h += '<div class="ref">' + esc(A.surahName ? A.surahName(s) : q.name) + ' ' + A.num(s) + ':' + A.num(from === to ? from : from + '-' + to) + '</div></div>';
     return h;
@@ -48,14 +57,19 @@
     if (!d) { c.done(); return; }
     var words = d.ar.split(' ');
     var main = '<div class="dua-ar" lang="ar" dir="rtl">' + words.map(function (w, i) { return '<span class="dw" data-i="' + i + '">' + w + '</span>'; }).join(' ') + '</div>';
-    var hasAudio = s.dua && Voice.available();
+    var hasAudio = s.dua && d.audio !== false && Voice.available();
     c.el.innerHTML = '<div class="tx">' + (d.when ? '<div class="hf-tier">' + esc(L(d.when)) + '</div>' : '') + (d.say ? '<div class="sc-big ar" lang="ar" dir="rtl" style="font-size:46px">' + d.say + '</div>' : '') + main +
       '<div class="rec-row">' + (hasAudio ? '<button class="round" id="tx-play" aria-label="' + esc(T('Listen')) + '">' + A.icon('play', 30) + '</button>' : '') + (s.memo ? '<button class="round off" id="tx-hide" aria-label="' + esc(T('Hide some words')) + '">' + A.icon('eye', 28) + '</button>' : '') + '</div>' +
       (d.tr && !A.ar() ? '<div class="tx-p"><div class="tx-l">' + esc(T('Transliteration')) + '</div><div class="tx-t" dir="ltr">' + esc(d.tr) + '</div></div>' : '') +
       (!A.ar() ? '<div class="tx-p"><div class="tx-l">' + esc(T('Translation')) + '</div><div class="tx-t" dir="ltr">' + esc(d.en) + '</div></div>' : '') +
-      '<div class="ref">' + esc(A.ar() && d.refa ? d.refa : d.ref) + (d.g ? ' · ' + esc(d.g) : '') + '</div>' + (!hasAudio && s.dua ? '' : '') + '</div>';
+      '<div class="ref">' + esc(I.sourceLabel(d)) + '</div>' + (!hasAudio && s.dua ? '' : '') + '</div>';
     var pb = $('#tx-play', c.el);
-    if (pb) { pb.onclick = function () { Voice.dua(d.id); }; if (s.auto !== false) setTimeout(function () { Voice.dua(d.id); }, 500); }
+    if (pb) {
+      var timer;
+      pb.onclick = function () { clearTimeout(timer); Voice.dua(d.id); };
+      if (s.auto !== false) timer = setTimeout(function () { if (pb.isConnected) Voice.dua(d.id); }, 500);
+      c.setCleanup(function () { clearTimeout(timer); });
+    }
     var hb = $('#tx-hide', c.el), lvl = 0;
     if (hb) hb.onclick = function () {
       lvl = (lvl + 1) % 4;
@@ -99,7 +113,7 @@
     var s = c.step, g = (A.P() || {}).g === 'f' ? 'f' : 'm';
     var src = A.asset('img/pose/' + g + '/' + s.pose + '.webp');
     var d = s.say ? window.SAY[s.say] : null;
-    c.el.innerHTML = '<div class="pose"><img src="' + src + '" alt=""></div><h3 style="text-align:center;font-size:22px">' + esc(L(s.title)) + '</h3>' + (d ? '<div class="dua-ar" lang="ar" dir="rtl">' + d.ar + '</div>' + (!A.ar() ? '<div class="tx-p"><div class="tx-l">' + esc(T('Transliteration')) + '</div><div class="tx-t" dir="ltr">' + esc(d.tr) + '</div></div><div class="tx-p"><div class="tx-l">' + esc(T('Translation')) + '</div><div class="tx-t" dir="ltr">' + esc(d.en) + '</div></div>' : '') : '') + (s.note ? '<p class="sc-t">' + esc(L(s.note)) + '</p>' : '');
+    c.el.innerHTML = '<div class="pose"><img src="' + src + '" alt=""></div><h3 style="text-align:center;font-size:22px">' + esc(L(s.title)) + '</h3>' + (d ? '<div class="dua-ar" lang="ar" dir="rtl">' + d.ar + '</div>' + (!A.ar() ? '<div class="tx-p"><div class="tx-l">' + esc(T('Transliteration')) + '</div><div class="tx-t" dir="ltr">' + esc(d.tr) + '</div></div><div class="tx-p"><div class="tx-l">' + esc(T('Translation')) + '</div><div class="tx-t" dir="ltr">' + esc(d.en) + '</div></div>' : '') + '<div class="ref">' + esc(I.sourceLabel(d)) + '</div>' : '') + (s.note ? '<p class="sc-t">' + esc(L(s.note)) + '</p>' : '');
     c.done();
   };
 })();

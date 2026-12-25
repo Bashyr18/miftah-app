@@ -1,83 +1,158 @@
-/* The door. Two carved wooden leaves in a stone arch with volumetric warm light pouring
-   through the parting seam as you glide seamlessly into the destination room.
-   GPU-composited transform & opacity only; snappy (~780ms quick / ~940ms full); tap skips. */
+/* The door. One real pair of doors: Cairo, about 1325, rosewood and carved ivory (credits in tools/door_prep.py and the family's sources page).
+   It stands closed on the first screen, ajar on the home page with the light of the next room behind it, and swings open on the way in.
+   The same drawing does all three, so what was tapped is what opens, and the page being entered is what is seen between the leaves.
+   Door.play(hue, full, {route, sound, done, from})   the way in; a tap skips it
+   Door.still(host, {hue, open, live})                a door standing in the page; returns {off, set}
+   No picture card, no motion or an older device: the two leaves turn as plain pictures instead, or the page simply changes. */
 (function () {
   'use strict';
-  var A = window.A;
-  var Door = window.Door = {};
-  var IMGS = ['door-left', 'door-right', 'door-frame', 'lock-hero', 'key-front'], kept = [];
-  var GLOW = { gold: '255,218,152', emerald: '152,238,204', rose: '255,198,214', teal: '164,234,242', sapphire: '182,210,255', violet: '214,196,255', amber: '255,204,142' };
-  Door.prepare = function () { IMGS.forEach(function (n) { if (!A.hasImg(n)) return; var im = new Image(); im.src = A.imgUrl(n); kept.push(im); if (im.decode) im.decode().catch(function () { }); }); };
-  Door.ready = function () { return IMGS.every(function (n) { return A.hasImg(n); }); };
+  var A = window.A, Door = window.Door = {};
+  var GLOW = { gold: [1, .80, .50], emerald: [.60, .95, .74], rose: [1, .70, .74], teal: [.56, .93, .94], sapphire: [.62, .80, 1], violet: [.80, .72, 1], amber: [1, .72, .42] };
+  /* what is behind the door is the light outside at this hour: first light, day, the low sun before Maghrib, a lamp at night.
+     [hour, colour of the light in the gap, colour and strength of the light on the carving, light in the wood] */
+  var OUT = [[0, [1, .66, .32], [1, .74, .46], .72, .045], [4.6, [.72, .74, 1], [.84, .84, 1], .85, .06], [6.2, [1, .76, .66], [1, .86, .80], 1.5, .11], [8.5, [1, .95, .84], [1, .965, .90], 2.6, .21], [12.5, [1, .985, .94], [1, .975, .93], 2.85, .24], [15.5, [1, .90, .68], [1, .93, .80], 2.6, .21], [17.4, [1, .62, .30], [1, .78, .52], 1.55, .10], [18.8, [.80, .58, .86], [1, .76, .60], .95, .06], [20.5, [1, .66, .32], [1, .74, .46], .72, .045], [24, [1, .66, .32], [1, .74, .46], .72, .045]];
+  function outside() {
+    var d = A.now ? A.now() : new Date(), h = d.getHours() + d.getMinutes() / 60, i = 1; while (OUT[i][0] < h) i++;
+    var a = OUT[i - 1], b = OUT[i], x = (h - a[0]) / (b[0] - a[0]), m = function (p, q) { return p + (q - p) * x; }, m3 = function (n) { return a[n].map(function (v, j) { return m(v, b[n][j]); }); };
+    return { c: m3(1), on: m3(2), key: m(a[3], b[3]), amb: m(a[4], b[4]) };
+  }
+  Door.outside = outside;
+  function glow(hue) { var g = GLOW[hue] || GLOW.gold, o = outside().c; return g.map(function (v, i) { return v * .38 + o[i] * .62; }); }
+  var TALL = 2.207, SEAM = .5028, STAR = .441;            /* height over width; where the leaves meet; the upper star */
+  var cv = null, gl = null, pr = null, dust = null, img = null, dead = false, waiting = [], loading = false, playing = false;
+  function url(s) { return A.asset('img/door/leaves' + (s ? '-s' : '') + '.webp'); }
+  Door.url = url;
 
-  /* the doorway cutout in the frame's own coordinates; everything outside it is shaded wall */
-  var HOLE = 'M138 591C138 380 330 300 512 181C694 300 887 380 887 591L887 1466L138 1466Z';
-  var wall = '<svg class="dr-wall" viewBox="-3000 -3000 7024 7536" aria-hidden="true"><defs><radialGradient id="drw" gradientUnits="userSpaceOnUse" cx="512" cy="800" r="1500"><stop offset="0" stop-color="#3a2a1a"/><stop offset=".55" stop-color="#1e150c"/><stop offset="1" stop-color="#0b0805"/></radialGradient></defs><path fill="url(#drw)" fill-rule="evenodd" d="M-3000 -3000H4024V4536H-3000Z' + HOLE + '"/><rect x="-3000" y="1466" width="7024" height="3070" fill="#100a05"/></svg>';
+  var VS = 'attribute vec2 p;varying vec2 v;varying vec3 w;uniform mat4 m;uniform vec4 l;uniform vec3 g;' +
+    'void main(){v=p;float s=p.x*g.x;float x=l.x+l.y*s*l.z;w=vec3(x,(p.y-.5)*g.y,-s*l.w);gl_Position=m*vec4(w,1.);}';
+  var FS = 'precision highp float;varying vec2 v;varying vec3 w;uniform sampler2D t;uniform vec4 l;uniform vec3 g;uniform vec2 px;uniform vec3 key;uniform vec3 eye;uniform vec3 glow;uniform vec3 on;uniform vec4 k;uniform vec4 vp;uniform float vg;' +
+    'float L(vec2 q){return dot(texture2D(t,q).rgb,vec3(.34,.5,.16));}' +
+    'void main(){vec2 q=vec2(g.z+l.y*v.x*g.x,1.-v.y);vec3 c=texture2D(t,q).rgb;float h0=L(q),dx=L(q+vec2(px.x,0.))-L(q-vec2(px.x,0.)),dy=L(q+vec2(0.,px.y))-L(q-vec2(0.,px.y));' +
+    'vec3 T=vec3(l.z,0.,-l.w*l.y),N=vec3(l.w*l.y,0.,l.z);vec3 n=normalize(N*1.-T*dx*2.4+vec3(0.,1.,0.)*dy*2.4);' +
+    'float sat=max(c.r,max(c.g,c.b))-min(c.r,min(c.g,c.b)),iv=smoothstep(.45,.75,h0)*(1.-smoothstep(.30,.52,sat));' +
+    'vec3 al=pow(c,vec3(2.1));vec3 d=key-w;float r=length(d);d/=r;float df=max(dot(n,d),0.),at=1./(1.+r*r*.85);vec3 e=normalize(eye-w),h=normalize(e+d);' +
+    'float sp=pow(max(dot(n,h),0.),mix(26.,58.,iv))*mix(.16,.55,iv);' +
+    'vec3 o=al*(k.x+df*at*k.y)*on+on*vec3(1.,.97,.91)*sp*at*k.y*.42;' +
+    /* the light of the room: along the seam while closed, over the faces as they turn into it */
+    'float s=v.x;float sm=exp(-(1.-s)*(1.-s)*90.)*k.z;o+=glow*al*sm*2.6+glow*sm*.05;o+=glow*al*l.w*k.w*(.35+.9*s)*(.55+.45*max(dot(n,normalize(vec3(-l.y*.4,.2,-.2))),0.));' +
+    'o*=1.-.42*l.w*(1.-s);vec2 q2=(gl_FragCoord.xy-vp.xy)/vp.zw-vec2(.5,.56);o*=1.-vg*smoothstep(.12,.78,length(q2*vec2(1.05,.95)));o=o/(o+vec3(.62))*1.62;gl_FragColor=vec4(pow(max(o,0.),vec3(.476)),1.);}';
+  var LV = 'attribute vec2 p;varying vec2 v;void main(){v=p*2.-1.;gl_Position=vec4(v,0.,1.);}';
+  /* the light standing in the opening: it hides the page until the leaves part, then thins to nothing */
+  var LF = 'precision highp float;varying vec2 v;uniform vec3 glow;uniform vec4 k;void main(){vec2 q=vec2(v.x*k.z,v.y-.1);float r=length(q);float b=exp(-r*r*1.5);vec3 c=mix(glow*glow*.42,mix(glow,vec3(1.,.985,.95),.74),b);c=mix(vec3(1.,.992,.975),c,smoothstep(.15,.95,k.x));float a=k.x*mix(1.,.72+.28*b,1.-k.x);gl_FragColor=vec4(c*a,a);}';
+  var DV = 'attribute vec4 p;uniform mat4 m;uniform vec4 k;varying float a;void main(){float z=p.z-k.x*.05*p.w;vec3 q=vec3(p.x+sin(k.x*.6*p.w+p.y*9.)*.05,p.y+sin(k.x*.4+p.w*20.)*.03+k.x*.012,z);gl_Position=m*vec4(q,1.);a=smoothstep(.02,.4,gl_Position.w)*(.35+.65*p.w);gl_PointSize=clamp(k.y*(.0022+.0034*p.w)/max(gl_Position.w,.12),1.,k.y*.018);}';
+  var DF = 'precision highp float;varying float a;uniform vec3 glow;uniform vec4 k;void main(){float r=length(gl_PointCoord-.5)*2.;float f=max(0.,1.-r);f=f*f*a*k.z;gl_FragColor=vec4(mix(glow,vec3(1.),.45)*f,0.);}';
 
-  Door.play = function (hue, full, hooks) {
-    if (!Door.ready() || A.reduced()) return false;
-    var d = document.createElement('div'); d.className = 'dr'; d.style.setProperty('--glow', GLOW[hue] || GLOW.gold);
-    d.innerHTML = '<div class="dr-box">' + wall +
-      '<div class="dr-rays" aria-hidden="true"></div>' +
-      '<div class="dr-pers">' +
-        '<div class="dr-leaf l"><img src="' + A.imgUrl('door-left') + '" alt="" draggable="false"><i></i></div>' +
-        '<div class="dr-leaf r"><img src="' + A.imgUrl('door-right') + '" alt="" draggable="false"><i></i></div>' +
-      '</div>' +
-      '<div class="dr-gap" aria-hidden="true"></div>' +
-      '<img class="dr-frame" src="' + A.imgUrl('door-frame') + '" alt="" draggable="false"></div>';
-    document.body.appendChild(d);
-    var Q = function (s) { return A.$(s, d); }, L = Q('.dr-leaf.l'), R = Q('.dr-leaf.r'), B = Q('.dr-box'), G = Q('.dr-gap'), RY = Q('.dr-rays');
-    [['l', 'door-left'], ['r', 'door-right']].forEach(function (x) {
-      var i = Q('.dr-leaf.' + x[0] + ' i'), u = 'url("' + A.imgUrl(x[1]) + '")';
-      i.style.webkitMaskImage = u; i.style.maskImage = u;
-    });
-    var over = false, routed = false, anims = [];
-    function go() { if (!routed) { routed = true; hooks.route(); } }
-    function an(el, kf, o) { var a = el.animate(kf, Object.assign({ fill: 'forwards' }, o)); anims.push(a); return a; }
-    function wait(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
-    function end() { if (over) return; over = true; go(); anims.forEach(function (a) { try { a.cancel(); } catch (e) { } }); if (d.parentNode) d.remove(); if (hooks.done) hooks.done(); }
-    d.onclick = end; setTimeout(end, 4000);
-    var snd = function (k, x) { if (hooks.sound) hooks.sound(k, x); };
-
-    /* 1. Crisp arrival (140ms) with subtle scale settle */
-    an(B, [{ transform: 'translate(-50%,-50%) scale(.96)' }, { transform: 'translate(-50%,-50%) scale(1)' }], { duration: 150, easing: 'cubic-bezier(.16,1,.3,1)' });
-    an(d, [{ opacity: 0 }, { opacity: 1 }], { duration: 140, easing: 'ease-out' }).finished.then(function () {
-      if (over) return;
-      /* Route settles invisibly behind the closed leaves */
-      go();
-      /* 2. Warm latch pulse at the seam (75ms) */
-      snd('latch');
-      an(G, [{ opacity: 0, transform: 'scaleX(.6)' }, { opacity: .95, transform: 'scaleX(1.6)' }], { duration: 110, easing: 'ease-out' });
-      return wait(full ? 120 : 75);
-    }).then(function () {
-      if (over) return;
-      /* 3. Weighty, fluid 3D double-leaf swing + volumetric golden courtyard light wash */
-      var dur = full ? 720 : 580;
-      snd('swing', dur / 1000);
-      var swing = { duration: dur, easing: 'cubic-bezier(.22,1,.36,1)' };
-      an(L, [{ transform: 'rotateY(0deg)' }, { transform: 'rotateY(88deg)' }], swing);
-      an(R, [{ transform: 'rotateY(0deg)' }, { transform: 'rotateY(-88deg)' }], swing);
-      an(Q('.dr-leaf.l i'), [{ opacity: 0 }, { opacity: .56 }], swing);
-      an(Q('.dr-leaf.r i'), [{ opacity: 0 }, { opacity: .56 }], swing);
-      an(G, [{ opacity: .95, transform: 'scaleX(1.6)' }, { opacity: 0, transform: 'scaleX(3.2)' }], { duration: dur * .5, easing: 'ease-out' });
-      an(RY, [
-        { opacity: 0, transform: 'scale(.14,.86)' },
-        { opacity: .88, offset: .38, transform: 'scale(1.08,1.02)' },
-        { opacity: 0, transform: 'scale(1.65,1.18)' }
-      ], { duration: dur * .95, easing: 'cubic-bezier(.2,.8,.2,1)' });
-
-      /* 4. Seamless forward walk-through into the newly lit room */
-      var walk = Math.round(dur * .74), delay = Math.round(dur * .26);
-      an(B, [
-        { transform: 'translate(-50%,-50%) scale(1)' },
-        { transform: 'translate(-50%,-50%) scale(2.18)' }
-      ], { duration: walk, delay: delay, easing: 'cubic-bezier(.42,0,.18,1)' });
-      return an(d, [
-        { opacity: 1 },
-        { opacity: 1, offset: .42 },
-        { opacity: 0 }
-      ], { duration: walk, delay: delay, easing: 'cubic-bezier(.4,0,.2,1)' }).finished;
-    }).then(end, end);
-    return true;
+  function prog(vs, fs) {
+    var P = gl.createProgram(); [[gl.VERTEX_SHADER, vs], [gl.FRAGMENT_SHADER, fs]].forEach(function (x) { var s = gl.createShader(x[0]); gl.shaderSource(s, x[1]); gl.compileShader(s); if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s) || 'shader'); gl.attachShader(P, s); });
+    gl.bindAttribLocation(P, 0, 'p'); gl.linkProgram(P); if (!gl.getProgramParameter(P, gl.LINK_STATUS)) throw new Error('link');
+    var u = {}, n = gl.getProgramParameter(P, gl.ACTIVE_UNIFORMS); for (var i = 0; i < n; i++) { var a = gl.getActiveUniform(P, i); u[a.name] = gl.getUniformLocation(P, a.name); } return { p: P, u: u };
+  }
+  function setup() {
+    if (gl || dead) return !!gl;
+    try {
+      cv = document.createElement('canvas'); cv.width = cv.height = 4;
+      var want = { alpha: true, premultipliedAlpha: true, antialias: true, preserveDrawingBuffer: true }, two = true; gl = cv.getContext('webgl2', want); if (!gl) { two = false; gl = cv.getContext('webgl', want); }
+      if (!gl || !gl.createProgram || typeof gl.getParameter(gl.MAX_TEXTURE_SIZE) !== 'number') throw new Error('no picture card');
+      var max = gl.getParameter(gl.MAX_TEXTURE_SIZE), src = img;
+      if (max < img.naturalHeight) { src = document.createElement('canvas'); var f = max / img.naturalHeight; src.width = Math.floor(img.naturalWidth * f); src.height = max; src.getContext('2d').drawImage(img, 0, 0, src.width, src.height); }
+      pr = { d: prog(VS, FS), l: prog(LV, LF), m: prog(DV, DF) };
+      var t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t); gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, gl.RGB, gl.UNSIGNED_BYTE, src);
+      [[gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE], [gl.TEXTURE_MIN_FILTER, two ? gl.LINEAR_MIPMAP_LINEAR : gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR]].forEach(function (x) { gl.texParameteri(gl.TEXTURE_2D, x[0], x[1]); });
+      if (two) gl.generateMipmap(gl.TEXTURE_2D); pr.size = [src.naturalWidth || src.width, src.naturalHeight || src.height];
+      pr.q = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, pr.q); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([0, 0, 1, 0, 0, 1, 1, 1]), gl.STATIC_DRAW);
+      dust = []; var r = 7; var rnd = function () { r = (r * 16807) % 2147483647; return r / 2147483647; }; for (var i = 0; i < 90; i++) dust.push((rnd() - .5) * .9, (rnd() - .5) * 2, -.5 + rnd() * 1.1, rnd());
+      pr.dn = 90; pr.dq = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, pr.dq); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(dust), gl.STATIC_DRAW);
+      gl.enableVertexAttribArray(0); gl.disable(gl.DEPTH_TEST); gl.enable(gl.BLEND);
+      cv.addEventListener('webglcontextlost', function (e) { e.preventDefault(); gl = null; pr = null; dead = true; });
+      return true;
+    } catch (e) { Door.why = String(e && e.message || e); gl = null; pr = null; dead = true; return false; }
+  }
+  Door.prepare = function (then) {
+    if (then) { if (img) { then(); return; } waiting.push(then); } if (img || loading) return; loading = true;
+    var im = new Image(); im.src = url(); var ok = function () { img = im; loading = false; setup(); waiting.splice(0).forEach(function (f) { f(); }); };
+    if (im.decode) im.decode().then(ok, function () { loading = false; dead = true; }); else im.onload = ok;
   };
+  Door.ready = function () { return !!img; };
+
+  /* where to stand: the door always fills the view. A phone is the shape of the pair itself; a wide window looks into the star. */
+  function view(W, H, walk) {
+    var a = W / H, vw = Math.min(1, TALL * a) * .985, vh = vw / a, far = 1.12 * Math.max(vw, vh), y = vh > 1.5 ? 0 : Math.max(-1, Math.min(STAR, TALL / 2 - vh / 2)), z = far + (.16 - far) * walk, f = far / (vh / 2);
+    var n = .02, m = new Float32Array([f / a, 0, 0, 0, 0, f, 0, 0, 0, 0, -1.01, -1, 0, -y * f, 1.01 * z - 2 * n, z]);
+    return { m: m, eye: [0, y, z], vh: vh, vw: vw, y: y };
+  }
+  /* s: {w, h in real pixels, x, y, open 0 to 1, walk 0 to 1, lamp [x, y, z] in half views, key, amb, seam, room, haze, dust, t, hue} */
+  function draw(s) {
+    var V = view(s.w, s.h, s.walk || 0), G = s.glow || glow(s.hue), th = (s.open || 0) * 1.82, st = Math.sin(th), ct = Math.cos(th);
+    gl.viewport(s.x || 0, s.y || 0, s.w, s.h); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+    gl.bindBuffer(gl.ARRAY_BUFFER, pr.q); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
+    if (s.haze > .002) { gl.useProgram(pr.l.p); gl.uniform3fv(pr.l.u.glow, G); gl.uniform4f(pr.l.u.k, s.haze, 0, s.w / s.h, 0); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); }
+    var u = pr.d.u; gl.useProgram(pr.d.p); gl.uniformMatrix4fv(u.m, false, V.m); gl.uniform2f(u.px, 1.1 / pr.size[0], 1.1 / pr.size[1]);
+    gl.uniform3f(u.key, s.lamp[0] * V.vw, V.y + s.lamp[1] * V.vh * .5, s.lamp[2]); gl.uniform3fv(u.eye, V.eye); gl.uniform3fv(u.glow, G); gl.uniform3fv(u.on, s.on || [1, .955, .88]); gl.uniform4f(u.k, s.amb, s.key, s.seam, s.room); gl.uniform4f(u.vp, s.x || 0, s.y || 0, s.w, s.h); gl.uniform1f(u.vg, s.dim || 0);
+    [[-.5, 1, SEAM, 0], [.5, -1, 1 - SEAM, 1]].forEach(function (f) { gl.uniform4f(u.l, f[0], f[1], ct, st); gl.uniform3f(u.g, f[2], TALL, f[3]); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); });
+    if (s.dust > .01) { gl.blendFunc(gl.ONE, gl.ONE); gl.bindBuffer(gl.ARRAY_BUFFER, pr.dq); gl.vertexAttribPointer(0, 4, gl.FLOAT, false, 0, 0); gl.useProgram(pr.m.p); gl.uniformMatrix4fv(pr.m.u.m, false, V.m); gl.uniform4f(pr.m.u.k, s.t || 0, s.h, s.dust, 0); gl.uniform3fv(pr.m.u.glow, G); gl.drawArrays(gl.POINTS, 0, pr.dn); }
+  }
+  function rest(hue, open) { var o = outside(); return { hue: hue, glow: glow(hue), on: o.on, open: open, walk: 0, lamp: [-.42, .62, .62], key: o.key, amb: o.amb, seam: open > 0 ? 1.15 : .28, room: 1.5, haze: 1, dust: open > 0 ? .35 : 0, t: 0 }; }
+  function dpr(w, h) { return Math.min(window.devicePixelRatio || 1, 2, Math.sqrt(2.6e6 / (w * h))); }
+
+  /* ---------- a door standing in the page ---------- */
+  Door.still = function (host, o) {
+    var c = document.createElement('canvas'), g = null, off = false, st = rest(o.hue || 'gold', o.open || 0), ro = null, raf = 0; c.className = 'door-c'; c.setAttribute('aria-hidden', 'true');
+    host.classList.add('door-h'); host.insertBefore(c, host.firstChild); host.style.backgroundImage = 'url("' + url(true) + '")';
+    function paint() {
+      raf = 0; if (off || playing || !gl) return; var w = host.clientWidth, h = host.clientHeight; if (!w || !h) return; var k = dpr(w, h); st.w = Math.round(w * k); st.h = Math.round(h * k); st.x = st.y = 0;
+      if (cv.width !== st.w || cv.height !== st.h) { cv.width = st.w; cv.height = st.h; } gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT); draw(st); if (c.width !== st.w || c.height !== st.h) { c.width = st.w; c.height = st.h; }
+      g = g || c.getContext('2d'); if (!g) return; g.clearRect(0, 0, st.w, st.h); g.drawImage(cv, 0, 0); host.classList.add('on');
+    }
+    function ask() { if (!raf) raf = requestAnimationFrame(paint); }
+    /* the light follows the hand or the pointer, and otherwise stands still */
+    function move(e) { var r = host.getBoundingClientRect(); st.lamp[0] = ((e.clientX - r.left) / r.width - .5) * 1.5; st.lamp[1] = -((e.clientY - r.top) / r.height - .5) * 1.7; ask(); }
+    Door.prepare(function () {
+      if (off || !gl) return; paint(); if (window.ResizeObserver) { ro = new ResizeObserver(ask); ro.observe(host); }
+      if (!A.reduced() && o.live !== false) {
+        host.addEventListener('pointermove', move, { passive: true });
+        /* on arrival a lamp is carried once across the carving, and the leaves settle */
+        var t0 = 0, to = st.open, D = 1300; (function step(t) { if (off || playing) return; t0 = t0 || t; var x = Math.min(1, (t - t0) / D), e = 1 - Math.pow(1 - x, 3); st.lamp[0] = .55 - e * .97; st.lamp[1] = .1 + e * .52; st.open = to * e; paint(); if (x < 1) requestAnimationFrame(step); })(performance.now());
+      }
+    });
+    return host.__door = { off: function () { off = true; if (ro) ro.disconnect(); host.removeEventListener('pointermove', move); }, set: function (k) { Object.assign(st, k); if (k.hue && !k.glow) st.glow = glow(k.hue); ask(); }, state: function () { return st; } };
+  };
+
+  /* the door under the finger is the one that opens */
+  var tap = null; document.addEventListener('click', function (e) { var h = e.target.closest && e.target.closest('[data-door]'); tap = h ? { el: h.querySelector('.door-h'), t: Date.now() } : null; }, true);
+  function under() { if (!tap || !tap.el || Date.now() - tap.t > 900 || !tap.el.isConnected || !tap.el.classList.contains('on')) return null; var r = tap.el.getBoundingClientRect(); return r.width > 40 && r.bottom > 40 && r.top < window.innerHeight - 40 ? { r: r, s: tap.el.__door.state() } : null; }
+
+  /* ---------- the way in ---------- */
+  var ease = function (x) { return x < 0 ? 0 : x > 1 ? 1 : x * x * (3 - 2 * x); }, out3 = function (x) { x = Math.max(0, Math.min(1, x)); return 1 - Math.pow(1 - x, 3); }, mix = function (a, b, x) { return a + (b - a) * x; };
+  /* a leaf of rosewood takes a moment to get going, and a moment to stop */
+  var heavy = function (x) { x = Math.max(0, Math.min(1, x)); return x < .4 ? 2.6 * x * x * (1 - x * .25) / 1 * .97 : 1 - Math.pow((1 - x) / .6, 2.4) * (1 - 2.6 * .16 * .9 * .97); };
+  Door.play = function (hue, full, hooks) {
+    if (!img || A.reduced() || playing) return false; if (!setup()) return plain(hooks);
+    var d = document.createElement('div'), W = window.innerWidth, H = window.innerHeight, k = dpr(W, H), at = under(), from = at && at.r, s = rest(hue, at ? at.s.open : 0), open0 = s.open, L0 = at ? at.s.lamp.slice() : [.5, .1, .62], over = false, routed = false, t0 = 0, held = 0;
+    d.className = 'dr'; d.appendChild(cv); cv.className = 'dr-c'; cv.width = Math.round(W * k); cv.height = Math.round(H * k); document.body.appendChild(d); playing = true;
+    var FW = cv.width, FH = cv.height, IN = from ? 300 : full ? 360 : 190, HOLD = full ? 260 : 60, SW = full ? 1250 : 820, seen = hooks.sound || function () { };
+    function go() { if (!routed) { routed = true; hooks.route(); } }
+    function end() { if (over) return; over = true; go(); playing = false; cv.className = ''; if (d.parentNode) d.remove(); if (hooks.done) hooks.done(); }
+    d.onclick = end; var guard = setTimeout(end, 5000); void guard;
+    function frame(now) {
+      if (over) return; if (!gl) { end(); return; } t0 = t0 || now; var t = now - t0; s.t = t / 1000;
+      var a = out3(t / IN), x = 0, y = 0, w = FW, h = FH;
+      if (from && a < 1) { x = Math.round(mix(from.left * k, 0, a)); w = Math.round(mix(from.width * k, FW, a)); h = Math.round(mix(from.height * k, FH, a)); y = Math.round(mix(FH - (from.top + from.height) * k, 0, a)); }
+      gl.enable(gl.SCISSOR_TEST); gl.scissor(0, 0, FW, FH); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT); gl.scissor(x, y, w, h);
+      if (!from) d.style.opacity = a;
+      /* the page changes behind the closed leaves; the swing waits until it has been drawn */
+      if (a >= 1 && !routed) { go(); seen('latch'); held = 0; requestAnimationFrame(function () { requestAnimationFrame(function (n) { held = n; }); }); }
+      var b = held ? (now - held - HOLD) / SW : 0, sw = b <= 0 ? 0 : heavy(b * 1.06), wk = ease((b - .26) / .74), lit = held ? ease((now - held) / Math.max(120, HOLD)) : 0;
+      s.x = x; s.y = y; s.w = w; s.h = h; s.lamp = [mix(L0[0], -.42, a), mix(L0[1], .62, a), mix(.62, .9, wk)]; s.open = mix(open0, 1, sw); s.walk = wk * .93; s.seam = mix(open0 ? 1.15 : .28, 1.7, lit) * (1 - .6 * sw); s.room = 1.5 + .5 * sw; s.dim = .62 * (1 - .5 * sw); s.haze = 1 - ease((b - .18) / .46); s.dust = .35 * lit * (1 - ease((b - .55) / .4));
+      draw(s); gl.disable(gl.SCISSOR_TEST); if (b > .74) d.style.opacity = 1 - ease((b - .74) / .26);
+      if (b >= 1) { clearTimeout(guard); end(); return; } requestAnimationFrame(frame);
+    }
+    requestAnimationFrame(frame); return true;
+  };
+  /* two pictures on hinges, for a device that cannot draw the real thing */
+  function plain(hooks) {
+    var d = document.createElement('div'), over = false; d.className = 'dr dr-plain'; d.innerHTML = '<i style="background-image:url(' + url() + ')"></i><i style="background-image:url(' + url() + ')"></i>'; document.body.appendChild(d); playing = true;
+    function end() { if (over) return; over = true; playing = false; hooks.done && hooks.done(); d.remove(); }
+    d.onclick = end; if (d.animate) d.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 160 }); setTimeout(function () { hooks.route(); if (hooks.sound) hooks.sound('latch'); d.classList.add('go'); setTimeout(end, 760); }, 190); return true;
+  }
+  Door.busy = function () { return playing; };
 })();

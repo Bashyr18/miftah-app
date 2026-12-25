@@ -1,5 +1,7 @@
 # Documents
 
+Start with the [Miftāḥ school roadmap and contributor handoff](school-roadmap/README.md) for future work. It separates proposed milestones from verified delivery. The latest work is in [Build 1](school-roadmap/BUILD-1.md).
+
 | File | What it is | Status |
 |---|---|---|
 | [ARCHITECTURE.md](ARCHITECTURE.md) | Where the code lives, the rules it keeps, how to add a lesson | Current |

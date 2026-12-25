@@ -21,7 +21,7 @@ public class ShareProvider extends ContentProvider {
         return f;
     }
     @Override public boolean onCreate() { return true; }
-    @Override public String getType(Uri u) { String n = u.getLastPathSegment(); return n == null ? "application/zip" : n.endsWith(".png") ? "image/png" : n.endsWith(".apk") ? "application/vnd.android.package-archive" : "application/zip"; }
+    @Override public String getType(Uri u) { String n = u.getLastPathSegment(); return n == null ? "application/zip" : n.endsWith(".png") ? "image/png" : /* APK_ONLY */n.endsWith(".apk") ? "application/vnd.android.package-archive" : /* END_APK */"application/zip"; }
     @Override public ParcelFileDescriptor openFile(Uri u, String mode) throws FileNotFoundException { return ParcelFileDescriptor.open(file(u), ParcelFileDescriptor.MODE_READ_ONLY); }
     @Override public Cursor query(Uri u, String[] p, String s, String[] a, String o) {
         MatrixCursor c = new MatrixCursor(new String[]{OpenableColumns.DISPLAY_NAME, OpenableColumns.SIZE});

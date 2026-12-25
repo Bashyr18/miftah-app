@@ -446,22 +446,22 @@ public class MainActivity extends Activity {
             return new WebResourceResponse(mime, mime.startsWith("text") || ext.equals("js") || ext.equals("json") ? "utf-8" : null, 200, "OK", h, is);
         } catch (IOException e) { return blocked(); }
     }
-    private boolean canSideloadUpdate() {
+    /* APK_ONLY */private boolean canSideloadUpdate() {
         try {
             String[] permissions = getPackageManager().getPackageInfo(getPackageName(), PackageManager.GET_PERMISSIONS).requestedPermissions;
             return permissions != null && java.util.Arrays.asList(permissions).contains(Manifest.permission.REQUEST_INSTALL_PACKAGES);
         } catch (PackageManager.NameNotFoundException e) { return false; }
     }
-    private String buildAndroidBridgeShim() {
+    /* END_APK */private String buildAndroidBridgeShim() {
         return "(function(){'use strict';"
             + "if(window.top!==window||location.origin!=='https://" + HOST + "'||!window.__miftahGate)return;"
             + "var tok=" + JSONObject.quote(bridgeToken) + ",g=window.__miftahGate;try{delete window.__miftahGate;}catch(e){}"
-            + "var names=['ready','saveState','loadState','saveRestorePoint','loadRestorePoint','updateCheck','updateInstall','version','haptic','lastTheme','rememberTheme','setSystemBars',"
+            + "var names=['ready','saveState','loadState','saveRestorePoint','loadRestorePoint'," /* APK_ONLY */ + "'updateCheck','updateInstall'," /* END_APK */ + "'version','haptic','lastTheme','rememberTheme','setSystemBars',"
             + "'speak','speakLangs','openVoiceSettings','speakStop','recStart','micAllowed','openAppSettings','recStop','audioKeep','audioStats','audioClear',"
             + "'voiceList','sync','requestNotifications','pinWidget','exportFile','shareFamily','shareImage','shareChallenge','exportFamily','printPage',"
             + "'mediaPickType','mediaPick','mediaDelete','importFile','finishImport','lanInfo','lanFind','lanPair','lanSync','lanForget','lanProbe','openUrl'];"
             + "var B={};names.forEach(function(n){B[n]=function(){try{var o=JSON.parse(g.call(tok,n,JSON.stringify(Array.prototype.slice.call(arguments))));return 'r' in o?o.r:undefined;}catch(e){return undefined;}};});"
-            + (canSideloadUpdate() ? "" : "window.MIFTAH_PLAY=true;delete B.updateCheck;delete B.updateInstall;")
+            + (/* APK_ONLY */canSideloadUpdate() ? "" : /* END_APK */"window.MIFTAH_PLAY=true;" /* APK_ONLY */ + "delete B.updateCheck;delete B.updateInstall;" /* END_APK */)
             + "window.AndroidBridge=B;})();";
     }
     private WebResourceResponse blocked() {
@@ -482,7 +482,7 @@ public class MainActivity extends Activity {
         super.onPause();
     }
     @Override protected void onSaveInstanceState(Bundle out) { super.onSaveInstanceState(out); if (web != null) web.saveState(out); }
-    @Override protected void onDestroy() { if (pendingFileCb != null) { pendingFileCb.onReceiveValue(null); pendingFileCb = null; } unwatchFold(); stopRecording(); synchronized (importLock) { if (stagedFamily != null) { stagedFamily.clear(); stagedFamily = null; } } audioPool.shutdownNow(); updPool.shutdownNow(); if (tts != null) { tts.shutdown(); tts = null; } if (web != null) { web.destroy(); web = null; } super.onDestroy(); }
+    @Override protected void onDestroy() { if (pendingFileCb != null) { pendingFileCb.onReceiveValue(null); pendingFileCb = null; } unwatchFold(); stopRecording(); synchronized (importLock) { if (stagedFamily != null) { stagedFamily.clear(); stagedFamily = null; } } audioPool.shutdownNow(); /* APK_ONLY */updPool.shutdownNow();/* END_APK */ if (tts != null) { tts.shutdown(); tts = null; } if (web != null) { web.destroy(); web = null; } super.onDestroy(); }
 
     @Override
     @SuppressWarnings("deprecation")
@@ -495,7 +495,7 @@ public class MainActivity extends Activity {
         if (web == null) return;
         ui.post(() -> { if (web != null) web.evaluateJavascript("try{" + code + "}catch(e){}", null); });
     }
-    /* ---------- updates ---------- */
+    /* APK_ONLY *//* ---------- updates ---------- */
     private static final String UPD_FROM = "https://github.com/Bashyr18/miftah-app/releases/";
     private static final String UPD_INFO = UPD_FROM + "latest/download/version.json";
     private static final long MAX_UPD_BYTES = 256L * 1024 * 1024;
@@ -619,7 +619,7 @@ public class MainActivity extends Activity {
             js("window.Upd&&Upd.onDone('ok')");
         } catch (Exception e) { js("window.Upd&&Upd.onDone('failed')"); }
     }
-    private void toast(String s) { ui.post(() -> Toast.makeText(this, s, Toast.LENGTH_SHORT).show()); }
+    /* END_APK */private void toast(String s) { ui.post(() -> Toast.makeText(this, s, Toast.LENGTH_SHORT).show()); }
 
     /* ---------- the device voice ---------- */
     private void ensureTts(Runnable then) {
@@ -983,9 +983,9 @@ public class MainActivity extends Activity {
                 case "saveRestorePoint": return wrap(bridgeImpl.saveRestorePoint(s0));
                 case "loadRestorePoint": return wrap(bridgeImpl.loadRecord("before-restore.json"));
                 case "loadState": return wrap(bridgeImpl.loadState());
-                case "updateCheck": return wrap(bridgeImpl.updateCheck());
+                /* APK_ONLY */case "updateCheck": return wrap(bridgeImpl.updateCheck());
                 case "updateInstall": return wrap(bridgeImpl.updateInstall(s0, s1));
-                case "version": return wrap(bridgeImpl.version());
+                /* END_APK */case "version": return wrap(bridgeImpl.version());
                 case "haptic": bridgeImpl.haptic(s0); return "{}";
                 case "lastTheme": return wrap(bridgeImpl.lastTheme());
                 case "rememberTheme": bridgeImpl.rememberTheme(s0); return "{}";
@@ -1055,12 +1055,12 @@ public class MainActivity extends Activity {
             } catch (Exception e) { return null; }
         }
         /* ---------- updates: only when a grown-up asks (web/js/core/update.js) ---------- */
-        boolean updateCheck() { if (!canSideloadUpdate()) return false; updPool.execute(MainActivity.this::updCheck); return true; }
+        /* APK_ONLY */boolean updateCheck() { if (!canSideloadUpdate()) return false; updPool.execute(MainActivity.this::updCheck); return true; }
         boolean updateInstall(String url, String sha) {
             if (!canSideloadUpdate() || !updBusy.compareAndSet(false, true)) return false;
             updPool.execute(MainActivity.this::updInstall); return true;
         }
-        String version() { try { return getPackageManager().getPackageInfo(getPackageName(), 0).versionName; } catch (Exception e) { return "android"; } }
+        /* END_APK */String version() { try { return getPackageManager().getPackageInfo(getPackageName(), 0).versionName; } catch (Exception e) { return "android"; } }
         void haptic(String k) {
             Vibrator vb = getSystemService(Vibrator.class);
             if (vb == null || !vb.hasVibrator()) return;

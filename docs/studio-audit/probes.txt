@@ -1,0 +1,78 @@
+﻿Skills, labs, investigations 1980 44 104
+all 1980 {
+  'early-short': 133,
+  'choice-screen': 833,
+  'inspect-scaffolding': 357,
+  short: 239,
+  'one-choice': 103,
+  'self-check': 67,
+  'guided-only': 14
+}
+older 1647 {
+  'choice-screen': 621,
+  'inspect-scaffolding': 357,
+  short: 239,
+  'one-choice': 78,
+  'self-check': 67
+}
+olderShort 239 {
+  short: 239,
+  'choice-screen': 187,
+  'one-choice': 78,
+  'inspect-scaffolding': 106,
+  'self-check': 48
+}
+first step sit
+Later {
+  solo: 0,
+  soloOk: 0,
+  passed: true,
+  clean: false,
+  ms: 204,
+  stretch: 0,
+  stretchOk: 0
+}
+blank after comparison, synthetic resume at 2/3 {
+  solo: 4,
+  soloOk: 3,
+  passed: true,
+  clean: false,
+  ms: 68,
+  stretch: 0,
+  stretchOk: 0
+} saved length 0
+recognition replay {
+  seen: 4,
+  n: {
+    exposure: 0,
+    recognition: 3,
+    recall: 0,
+    production: 0,
+    observed: 0
+  },
+  okInd: 3,
+  fail: 0,
+  first: 86400000,
+  lastOk: 1468800000,
+  h: 47.68466384427986,
+  forged: 86400000,
+  proven: 1468800000,
+  deep: 1468800000,
+  delayed: 2,
+  e: {}
+}
+jsdom errors []
+en 44 accepted with no experiment input [
+  'area',       'numberline',
+  'bayes',      'girih',
+  'projectile', 'density',
+  'atom',       'punnett',
+  'gears',      'shadow'
+] errors []
+ar 44 accepted with no experiment input [
+  'area',       'numberline',
+  'bayes',      'girih',
+  'projectile', 'density',
+  'atom',       'punnett',
+  'gears',      'shadow'
+] errors []

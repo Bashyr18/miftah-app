@@ -17,7 +17,10 @@
     if (!key.first) key.first = ev.t;
     if (ev.k === 'forge') { if (!key.forged) { key.forged = ev.t; key.h = Math.max(key.h, 1); key.lastOk = key.lastOk || ev.t; } return key; }
     /* seeing or claiming something is not knowing it */
-    if (ev.k === 'exposure' && ev.ok) return key;
+    if (ev.k === 'exposure' && ev.ok) {
+      if (ev.by === 'guided') key.guided = ev.t;
+      return key;
+    }
     if (ev.ok && !ev.a) {
       key.okInd++;
       if (key.n[ev.k] != null) key.n[ev.k]++;
@@ -27,7 +30,10 @@
         /* spacing effect: recalling when it had faded strengthens most */
         var p = Math.pow(2, -gap / Math.max(key.h, .5));
         key.h = Math.min(120, Math.max(key.h, gap) * (1.6 + (1 - p) * 1.6));
-        if (gap >= 14) key.deep = key.deep || ev.t;
+        if (RANK[ev.k] >= RANK.recall && ev.k !== 'observed') {
+          key.retrieved = ev.t;
+          if (gap >= 14 && (key.n.production || key.n.observed)) key.deep = key.deep || ev.t;
+        }
       } else if (!key.h) key.h = .8;
       key.lastOk = Math.max(key.lastOk || 0, ev.t);
     } else if (!ev.ok) {
@@ -36,7 +42,7 @@
       if (ev.rv && key.forged) key.h = Math.max(.5, key.h * .55);
     }
     /* the evidence gate: production or observed work, and successful recall after a real delay */
-    if (key.forged && !key.proven && key.okInd >= 3 && (key.delayed >= 2 || (key.delayed >= 1 && (key.n.production + key.n.observed) >= 1))) key.proven = ev.t;
+    if (key.forged && !key.proven && key.okInd >= 3 && key.retrieved && (key.n.production || key.n.observed)) key.proven = ev.t;
     return key;
   }
   M.apply = apply; M.blank = blank;
@@ -64,6 +70,13 @@
   M.rebuild = function (pid) {
     var d = A.D(pid), keys = {};
     d.led.forEach(function (e) { apply(keys[e.s] || (keys[e.s] = blank()), e); });
+    // Historical achievements survive stricter evidence rules and ledger truncation.
+    Object.keys(d.keys).forEach(function (id) {
+      var old = d.keys[id];
+      ['forged','proven','deep','guided'].forEach(function (k) {
+        if (old[k]) (keys[id] || (keys[id] = blank()))[k] = old[k];
+      });
+    });
     d.keys = keys; return keys;
   };
 
@@ -81,7 +94,7 @@
     if (k.forged) return 'forged';
     return 'started';
   };
-  M.met = function (s, pid) { var d = A.D(pid); return !!(d.placed[s] || (d.keys[s] && d.keys[s].forged)); };
+  M.met = function (s, pid) { var d = A.D(pid); return !!(d.placed[s] || (d.keys[s] && (d.keys[s].forged || d.keys[s].guided))); };
   M.due = function (pid) {
     var d = A.D(pid), out = [];
     Object.keys(d.keys).forEach(function (s) {
@@ -104,7 +117,7 @@
   M.confirm = function (id, yes, pid) {
     var d = A.D(pid), c = (d.pending || []).filter(function (x) { return x.id === id; })[0]; if (!c) return;
     d.pending = d.pending.filter(function (x) { return x.id !== id; });
-    if (yes) { d.obs.push({ t: A.now().getTime(), kind: 'mission', id: id, title: c.title, by: 'parent' }); if (c.skill) M.log(c.skill, { k: 'observed', ok: true, by: 'parent' }, pid); }
+    if (yes && !(String(id).indexOf('transfer:')===0 && d.obs.some(function(x){return x.id===id;}))) { d.obs.push({ t: A.now().getTime(), kind: 'mission', id: id, title: c.title, by: 'parent' }); if (c.skill) M.log(c.skill, { k: 'observed', ok: true, by: 'parent' }, pid); }
     A.saveNow();
   };
   /* a lesson not yet passed: twice in a row, and the path goes back to what it builds on */
@@ -142,22 +155,22 @@
   M.ERR = {
     'count-skip': { t: ['Skips or double-counts objects', 'يتخطى العدّ أو يكرره'], fix: ['Count real things together, touching each one.', 'عُدّوا أشياء حقيقية معًا مع لمس كل واحد.'] },
     'numeral': { t: ['Mixes up written numbers', 'يخلط بين الأرقام المكتوبة'], fix: ['Trace the numeral, then build it with objects.', 'تتبعوا الرقم ثم كوّنوه بالأشياء.'] },
-    'compare': { t: ['Compares numbers the wrong way', 'يخطئ في مقارنة الأعداد'], fix: ['Line two rows of objects side by side.', 'صفّوا صفين من الأشياء جنبًا إلى جنب.'] },
+    'compare': { t: ['Mixes up bigger and smaller', 'يخطئ في مقارنة الأعداد'], fix: ['Line two rows of objects side by side.', 'صفّوا صفين من الأشياء جنبًا إلى جنب.'] },
     'add-count': { t: ['Off by one when adding', 'يخطئ بواحد عند الجمع'], fix: ['Count on from the bigger number, on fingers.', 'عدّوا من العدد الأكبر على الأصابع.'] },
     'sub-add': { t: ['Added instead of taking away', 'جمع بدل أن يطرح'], fix: ['Act it out: take the objects away by hand.', 'مثّلوها: أبعدوا الأشياء باليد.'] },
     'place-value': { t: ['Mixes tens and ones', 'يخلط بين العشرات والآحاد'], fix: ['Bundle ten sticks, then count bundles and singles.', 'اربطوا عشرة أعواد ثم عدّوا الحزم والآحاد.'] },
-    'times': { t: ['Times facts are not secure', 'حقائق الضرب غير ثابتة'], fix: ['Build the rows and columns, then say the fact.', 'كوّنوا الصفوف والأعمدة ثم قولوا الحقيقة.'] },
-    'fraction-parts': { t: ['Sees fractions without equal parts', 'يرى الكسور دون أجزاء متساوية'], fix: ['Fold paper into equal parts and shade.', 'اطووا ورقة أجزاء متساوية وظلّلوا.'] },
-    'fraction-size': { t: ['Thinks a bigger bottom means bigger', 'يظن أن المقام الأكبر يعني كسرًا أكبر'], fix: ['Share one date among 2, then among 4.', 'اقسموا تمرة على ٢ ثم على ٤.'] },
+    'times': { t: ['Does not know the times tables yet', 'حقائق الضرب غير ثابتة'], fix: ['Build the rows and columns, then say the fact.', 'كوّنوا الصفوف والأعمدة ثم قولوا الحقيقة.'] },
+    'fraction-parts': { t: ['Forgets that the parts must be equal', 'يرى الكسور دون أجزاء متساوية'], fix: ['Fold paper into equal parts and shade.', 'اطووا ورقة أجزاء متساوية وظلّلوا.'] },
+    'fraction-size': { t: ['Thinks a bigger bottom number means a bigger fraction', 'يظن أن المقام الأكبر يعني كسرًا أكبر'], fix: ['Share one date among 2, then among 4.', 'اقسموا تمرة على ٢ ثم على ٤.'] },
     'letter-shape': { t: ['Confuses letters that look alike', 'يخلط بين الحروف المتشابهة'], fix: ['Compare dots: where are they, and how many?', 'قارنوا النقاط: أين هي وكم عددها؟'] },
     'letter-sound': { t: ['Confuses letter sounds', 'يخلط بين أصوات الحروف'], fix: ['Say the sound while touching the letter, then hear it in a word.', 'انطقوا الصوت مع لمس الحرف ثم اسمعوه في كلمة.'] },
     'haraka': { t: ['Confuses the short vowels', 'يخلط بين الحركات'], fix: ['Move the mouth: open for fatḥah, smile for kasrah, round for ḍammah.', 'حرّكوا الفم: فتح للفتحة، وابتسامة للكسرة، واستدارة للضمة.'] },
     'phoneme': { t: ['Confuses English sounds', 'يخلط بين الأصوات الإنجليزية'], fix: ['Say the sound slowly and find it in things at home.', 'انطقوا الصوت ببطء وابحثوا عنه في أشياء البيت.'] },
-    'blend': { t: ['Sounds are right, blending is not yet', 'الأصوات صحيحة والمزج لم يثبت'], fix: ['Slide the sounds together slowly, then faster.', 'مدّوا الأصوات معًا ببطء ثم بسرعة.'] },
+    'blend': { t: ['Knows the sounds, but cannot join them yet', 'الأصوات صحيحة والمزج لم يثبت'], fix: ['Slide the sounds together slowly, then faster.', 'مدّوا الأصوات معًا ببطء ثم بسرعة.'] },
     'word-role': { t: ['Mixes up word roles', 'يخلط بين وظائف الكلمات'], fix: ['Ask: who or what is this about? What is said about it?', 'اسألوا: عمّن الجملة؟ وماذا قيل عنه؟'] },
-    'sequence': { t: ['Steps out of order', 'الخطوات غير مرتبة'], fix: ['Do the real steps together, saying each one aloud.', 'قوموا بالخطوات معًا وقولوا كل خطوة بصوت عالٍ.'] },
+    'sequence': { t: ['Gets the steps in the wrong order', 'الخطوات غير مرتبة'], fix: ['Do the real steps together, saying each one aloud.', 'قوموا بالخطوات معًا وقولوا كل خطوة بصوت عالٍ.'] },
     'memory': { t: ['Needs more repetition', 'يحتاج إلى مزيد من التكرار'], fix: ['Listen again together, then say it together at bedtime.', 'استمعوا معًا ثم قولوها معًا قبل النوم.'] },
-    'prediction': { t: ['Predictions and results differ: a good thing to talk about', 'التوقع يختلف عن النتيجة: وهذا يستحق الحديث'], fix: ['Ask why it happened, then try it with real things.', 'اسألوا لماذا حدث ذلك ثم جرّبوه بأشياء حقيقية.'] },
+    'prediction': { t: ['What they expected did not happen. A good thing to talk about', 'التوقع يختلف عن النتيجة: وهذا يستحق الحديث'], fix: ['Ask why it happened, then try it with real things.', 'اسألوا لماذا حدث ذلك ثم جرّبوه بأشياء حقيقية.'] },
     'understanding': { t: ['Needs another look at the idea', 'تحتاج الفكرة إلى نظرة أخرى'], fix: ['Talk about it with a real example from today.', 'تحدثوا عنها بمثال حقيقي من اليوم.'] }
   };
 

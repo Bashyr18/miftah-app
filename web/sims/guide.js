@@ -1,10 +1,121 @@
+/* Shared Lab helpers (numbers, units, fair-test check, trial table, SVG graph, and lossless two-device notebook merge),
+   loaded by both the main app and the sandboxed simulation frame so both agree on every reading and rule. */
+var LAB = window.LAB = {};
+(function (B) {
+  'use strict';
+  var UN = { m: 'م', cm: 'سم', mm: 'مم', km: 'كم', s: 'ث', min: 'د', h: 'س', 'm/s': 'م/ث', 'm/s²': 'م/ث²', 'cm/s': 'سم/ث', 'km/s': 'كم/ث', kg: 'كغ', g: 'غ', mg: 'ملغ', N: 'نيوتن', 'N/m': 'نيوتن/م', 'N m': 'نيوتن م', J: 'جول', kJ: 'ك.جول', W: 'واط', V: 'فولت', A: 'أمبير', 'Ω': 'أوم', 'kΩ': 'ك.أوم', 'µF': 'ميكروفاراد', Hz: 'هرتز', rpm: 'دورة/د', 'cm³': 'سم³', 'cm²': 'سم²', 'g/cm³': 'غ/سم³', kPa: 'ك.باسكال', MPa: 'م.باسكال', GPa: 'غ.باسكال', '°': '°', '°C': '°م', '%': '٪', 'mol/L': 'مول/ل', mL: 'مل', years: 'سنة', days: 'يومًا', '/min': 'في الدقيقة', '/s': 'في الثانية', words: 'كلمة' };
+  var L = function (x, ar) { return Array.isArray(x) ? x[ar ? 1 : 0] : String(x); };
+  var esc = function (s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); };
+  B.num = function (x, ar) { x = String(x); return ar ? x.replace(/(\d)\.(\d)/g, '$1٫$2').replace(/\d/g, function (d) { return '٠١٢٣٤٥٦٧٨٩'[+d]; }) : x; };
+  B.unit = function (u, ar) { return !u ? '' : ar && UN[u] ? UN[u] : u; };
+  B.units = UN;
+  B.trim = function (v) { return Math.abs(v) >= 1e5 || (v && Math.abs(v) < 1e-3) ? String(+v.toPrecision(3)) : String(+(+v).toFixed(4)); };
+  B.dp = function (step) { var s = String(step == null ? 1 : step), i = s.indexOf('.'); return i < 0 ? 0 : s.length - i - 1; };
+  B.nice = function (raw) { if (!isFinite(raw) || raw <= 0) return 1; var p = Math.pow(10, Math.floor(Math.log(raw) / Math.LN10)), k = raw / p; return (k <= 1 ? 1 : k <= 2 ? 2 : k <= 5 ? 5 : 10) * p; };
+  B.sig = function (v, n) { return v === 0 || !isFinite(v) ? '0' : String(+v.toPrecision(n || 3)); };
+  B.minus = function (s) { return String(s).replace(/^-/, '\u2212'); };
+  B.spec = function (id) { var G = typeof GUIDE !== 'undefined' && GUIDE[id]; return G && G.lab || null; };
+  B.cell = function (sp, side, k, v, ar, bare) { var d = sp[side][k]; if (v == null) return '–'; if (d[4]) return L(d[4][v] == null ? '–' : d[4][v], ar); return B.num(B.minus(side === 'r' ? (+v).toFixed(B.dp(d[3])) : B.trim(v)), ar) + (bare || !d[2] ? '' : (d[2] === '°' || d[2] === '%' ? '' : ' ') + B.unit(d[2], ar)); };
+  B.head = function (d, ar) { return L(d[1], ar) + (d[2] ? ' (' + B.unit(d[2], ar) + ')' : ''); };
+  B.valid = function (sp, t) {
+    if (!sp || !t || typeof t !== 'object' || !Array.isArray(t.c) || !Array.isArray(t.r) || t.c.length !== sp.c.length || t.r.length !== sp.r.length) return null;
+    var ok = function (v, d) { return typeof v === 'number' && isFinite(v) && Math.abs(v) < 1e9 && (!d[4] || (v % 1 === 0 && v >= 0 && v < d[4].length)); };
+    if (!t.c.every(function (v, k) { return ok(v, sp.c[k]); }) || !t.r.every(function (v, k) { return v === null || ok(v, sp.r[k]); }) || t.r.every(function (v) { return v === null; })) return null;
+    return { c: t.c.slice(), r: t.r.slice() };
+  };
+  B.changed = function (a, b) { var o = []; a.c.forEach(function (v, k) { if (Math.abs(v - b.c[k]) > 1e-9) o.push(k); }); return o; };
+  B.fair = function (sp, list, ar) {
+    if (list.length < 2) return null;
+    var b = list[list.length - 1], a = list[list.length - 2], d = B.changed(a, b), name = function (k) { return L(sp.c[k][1], ar); };
+    if (!d.length) return { k: 'same', t: ar ? 'أعدت التجربة نفسها. الفرق الصغير بين القراءتين يُظهر مقدار تذبذب القياس.' : 'You repeated the same trial. Any gap between the two readings shows how much a real measurement wanders.' };
+    if (d.length === 1) return { k: 'fair', t: ar ? 'تغيّر عامل واحد فقط: ' + name(d[0]) + '. هذه مقارنة عادلة واضحة.' : 'Only one thing changed: ' + name(d[0]) + '. That gives you a fair comparison.' };
+    return { k: 'two', t: ar ? 'غيّرت أكثر من عامل معًا: ' + d.map(name).join(' و') + '. جرّب تثبيت أحدها لترى أيهما أحدث الفرق.' : 'You changed more than one thing at once (' + d.map(name).join(' and ') + '). Try keeping one steady so you can see what caused the change.' };
+  };
+  B.compare = function (sp, a, b, ar) {
+    var d = B.changed(a, b), out = [], x = function (p, q) { return p && q && p > 0 && q > 0 ? ' (× ' + B.num(B.sig(q / p, 3), ar) + ')' : ''; };
+    d.forEach(function (k) { out.push(L(sp.c[k][1], ar) + ': ' + B.cell(sp, 'c', k, a.c[k], ar) + (ar ? ' ← ' : ' → ') + B.cell(sp, 'c', k, b.c[k], ar) + (sp.c[k][4] ? '' : x(a.c[k], b.c[k]))); });
+    if (!d.length) out.push(ar ? 'الإعدادات نفسها' : 'Same settings');
+    sp.r.forEach(function (r, k) { if (a.r[k] != null && b.r[k] != null) out.push(L(r[1], ar) + ': ' + B.cell(sp, 'r', k, a.r[k], ar) + (ar ? ' ← ' : ' → ') + B.cell(sp, 'r', k, b.r[k], ar) + (r[4] ? '' : x(a.r[k], b.r[k]))); });
+    return out;
+  };
+  B.TF = { x: ['', function (v) { return v; }], x2: ['²', function (v) { return v * v; }], inv: ['1/', function (v) { return v ? 1 / v : NaN; }], inv2: ['1/²', function (v) { return v ? 1 / v / v : NaN; }], rt: ['√', function (v) { return v < 0 ? NaN : Math.sqrt(v); }], ln: ['ln ', function (v) { return v > 0 ? Math.log(v) : NaN; }] };
+  function named(d, tf, ar) { var n = L(d[1], ar), u = B.unit(d[2], ar); if (!tf || tf === 'x') return B.head(d, ar); var w = tf === 'x2' ? n + '²' : tf === 'inv' ? '1 ÷ ' + n : tf === 'inv2' ? '1 ÷ ' + n + '²' : tf === 'rt' ? '√' + n : 'ln ' + n; return w + (u && tf !== 'ln' ? ' (' + (tf === 'x2' ? u + '²' : tf === 'inv' ? '1/' + u : tf === 'inv2' ? '1/' + u + '²' : '√' + u) + ')' : ''); }
+  B.named = named;
+  B.points = function (sp, list, o) {
+    var X = B.TF[o.xf || 'x'][1], Y = B.TF[o.yf || 'x'][1], g = {}, side = o.xr ? 'r' : 'c';
+    list.forEach(function (t) { var a = X(t[side][o.x]), b = t.r[o.y] == null ? NaN : Y(t.r[o.y]); if (!isFinite(a) || !isFinite(b)) return; var k = o.xr ? t.i || Math.random() : t.c.join('|'); (g[k] = g[k] || { x: a, rawX: t[side][o.x], v: [], c: t.c }).v.push(b); g[k].x = a; });
+    return Object.keys(g).map(function (k) { var v = g[k].v; return { x: g[k].x, rawX: g[k].rawX, y: v.reduce(function (s, q) { return s + q; }, 0) / v.length, lo: Math.min.apply(0, v), hi: Math.max.apply(0, v), n: v.length, v: v, c: g[k].c }; }).sort(function (a, b) { return a.x - b.x; });
+  };
+  B.line = function (p) { var n = p.length, mx = 0, my = 0, a = 0, b = 0, c = 0; if (n < 2) return null; p.forEach(function (q) { mx += q.x / n; my += q.y / n; }); p.forEach(function (q) { a += (q.x - mx) * (q.y - my); b += (q.x - mx) * (q.x - mx); c += (q.y - my) * (q.y - my); }); return b ? { m: a / b, c: my - a / b * mx, r: c ? a / Math.sqrt(b * c) : 0 } : null; };
+  B.graph = function (sp, list, o) {
+    o = Object.assign({ x: sp.x || 0, y: sp.y || 0, w: 560, h: 330, ink: '#2a3a40', dim: '#6b7d82', grid: '#d5dfe0', pt: '#b53d2a', ln: '#127a71' }, o || {});
+    var ar = o.ar, d = o.xr ? sp.r[o.x] : sp.c[o.x], e = sp.r[o.y], P = B.points(sp, list, o), cat = d[4], z = o.z || 16;
+    var lx = 68, r = 18, t = 22 + z, b = 42 + z * 1.4, W = o.w - lx - r, H = o.h - t - b, xs = P.map(function (p) { return p.x; }), hi = Math.max.apply(0, P.map(function (p) { return p.hi; }).concat(P.length ? [] : [1])), lo = Math.min.apply(0, P.map(function (p) { return p.lo; }).concat(P.length ? [] : [0]));
+    var x0, x1, sx;
+    if (cat) { x0 = -.5; x1 = cat.length - .5; sx = 1; } else { x0 = Math.min.apply(0, xs.concat(P.length ? [] : [0])); x1 = Math.max.apply(0, xs.concat(P.length ? [] : [10])); if ((x0 > 0 && x0 < x1 * .75) || (x0 === x1 && x0 > 0)) x0 = 0; if (x0 === x1) x1 = x0 + 1; sx = B.nice((x1 - x0) / 5); x0 = Math.floor(x0 / sx + 1e-9) * sx; x1 = Math.ceil(x1 / sx - 1e-9) * sx; if (x1 <= x0) x1 = x0 + sx; }
+    if (lo > 0 && (o.yf || 'x') !== 'ln') lo = 0; if (hi <= lo) hi = lo + 1; var sy = B.nice((hi - lo) / 4); lo = Math.floor(lo / sy + 1e-9) * sy; hi = Math.ceil(hi / sy - 1e-9) * sy; if (hi <= lo) hi = lo + sy;
+    var X = function (v) { return lx + (v - x0) / (x1 - x0) * W; }, Y = function (v) { return t + H - (v - lo) / (hi - lo) * H; }, q = function (v) { return Math.round(v * 10) / 10; };
+    var T = function (x, y, s, a, c, more) { return '<text x="' + q(x) + '" y="' + q(y) + '" text-anchor="' + a + '" font-size="' + z + '" font-weight="600" fill="' + c + '"' + (more || '') + '>' + esc(s) + '</text>'; }, h = '', i;
+    for (i = lo; i <= hi + sy * .01; i += sy) h += '<path d="M' + lx + ' ' + q(Y(i)) + 'h' + W + '" stroke="' + o.grid + '" stroke-width="1.4"/>' + T(lx - 9, Y(i) + z * .35, B.num(B.minus(B.trim(i)), ar), 'end', o.dim);
+    if (cat) cat.forEach(function (n, k) { h += T(X(k), t + H + z + 6, L(n, ar), 'middle', o.dim); });
+    else for (i = x0; i <= x1 + sx * .01; i += sx) h += '<path d="M' + q(X(i)) + ' ' + t + 'v' + q(H) + '" stroke="' + o.grid + '" stroke-width="1.4"/>' + T(X(i), t + H + z + 6, B.num(B.minus(B.trim(i)), ar), 'middle', o.dim);
+    h += '<path d="M' + lx + ' ' + t + 'v' + q(H) + 'h' + W + '" fill="none" stroke="' + o.ink + '" stroke-width="2.4"/>' + T(lx, z, '\u2191 ' + named(e, o.yf, ar), 'start', o.ink) + T(lx + W, o.h - 7, named(d, o.xf, ar) + ' \u2192', 'end', o.ink);
+    var f = o.fit && !cat ? B.line(P) : null;
+    if (f && P.length > 1) { var clip = function (x) { return Math.max(lo, Math.min(hi, f.m * x + f.c)); }, a0 = x0, a1 = x1; if (f.m) { var c1 = (lo - f.c) / f.m, c2 = (hi - f.c) / f.m; a0 = Math.max(x0, Math.min(c1, c2)); a1 = Math.min(x1, Math.max(c1, c2)); } h += '<path d="M' + q(X(a0)) + ' ' + q(Y(clip(a0))) + 'L' + q(X(a1)) + ' ' + q(Y(clip(a1))) + '" stroke="' + o.ln + '" stroke-width="3" stroke-linecap="round"/>'; }
+    P.forEach(function (p, idx) {
+      var x = q(X(p.x)), y = q(Y(p.y)), xl = cat ? L(cat[p.rawX] || '', ar) : B.num(B.minus(B.trim(p.x)), ar), yl = B.num(B.minus(B.trim(p.y)), ar);
+      var lbl = xl + ' , ' + yl + (p.n > 1 ? ' (' + B.num(p.n, ar) + ')' : '');
+      h += '<g class="lab-pt" data-pt="' + idx + '" data-tip="' + esc(lbl) + '">';
+      if (p.n > 1) h += '<path d="M' + x + ' ' + q(Y(p.lo)) + 'V' + q(Y(p.hi)) + 'M' + (x - 7) + ' ' + q(Y(p.lo)) + 'h14M' + (x - 7) + ' ' + q(Y(p.hi)) + 'h14" stroke="' + o.pt + '" stroke-width="2"/>' + p.v.map(function (v) { return '<circle cx="' + x + '" cy="' + q(Y(v)) + '" r="3.2" fill="' + o.pt + '" opacity=".55"/>'; }).join('') + '<circle cx="' + x + '" cy="' + y + '" r="7" fill="none" stroke="' + o.pt + '" stroke-width="3"/>';
+      else h += '<circle cx="' + x + '" cy="' + y + '" r="7" fill="' + o.pt + '" stroke="#fff" stroke-width="2"/>';
+      h += '<circle cx="' + x + '" cy="' + y + '" r="18" fill="transparent"/></g>';
+    });
+    var say = L(e[1], ar) + (ar ? ' مقابل ' : ' against ') + L(d[1], ar);
+    return { svg: '<svg class="lab-g" viewBox="0 0 ' + o.w + ' ' + o.h + '" direction="ltr" role="img" aria-label="' + esc(say) + '">' + h + '</svg>', fit: f, n: P.length, points: P };
+  };
+  B.fitLine = function (f, ar) { return f ? 'y = ' + B.num(B.minus(B.sig(f.m, 3)), ar) + ' x ' + (f.c < 0 ? '\u2212 ' : '+ ') + B.num(B.sig(Math.abs(f.c), 3), ar) + (isFinite(f.r) ? '  (r = ' + B.num(B.minus(B.sig(f.r, 3)), ar) + ')' : '') : ''; };
+  B.table = function (sp, list, o) {
+    o = o || {}; var ar = o.ar;
+    return '<table class="lab-t"><thead><tr><th scope="col">' + (ar ? 'رقم' : '#') + '</th>' + sp.c.map(function (d) { return '<th scope="col">' + esc(B.head(d, ar)) + '</th>'; }).join('') + sp.r.map(function (d) { return '<th scope="col" class="rd">' + esc(B.head(d, ar)) + '</th>'; }).join('') + (o.act ? '<th></th>' : '') + '</tr></thead><tbody>' +
+      list.map(function (t, i) { return '<tr' + (o.row ? o.row(t, i) : '') + '><th scope="row">' + B.num(i + 1, ar) + '</th>' + t.c.map(function (v, k) { return '<td><bdi>' + esc(B.cell(sp, 'c', k, v, ar, 1)) + '</bdi></td>'; }).join('') + t.r.map(function (v, k) { return '<td class="rd"><bdi>' + esc(B.cell(sp, 'r', k, v, ar, 1)) + '</bdi></td>'; }).join('') + (o.act ? '<td>' + o.act(t, i) + '</td>' : '') + '</tr>'; }).join('') + '</tbody></table>';
+  };
+  B.CAP = 80;
+  B.merge = function (a, b) {
+    var out = {};
+    [a || {}, b || {}].forEach(function (src) {
+      Object.keys(src).forEach(function (id) {
+        if (src[id] && typeof src[id] === 'object') out[id] = out[id] ? B.join(out[id], src[id]) : JSON.parse(JSON.stringify(src[id]));
+      });
+    });
+    return out;
+  };
+  B.join = function (x, y) {
+    var n = (y.t || 0) > (x.t || 0) ? y : x, o = n === x ? y : x, r = Object.assign({}, o, n), gone = Object.assign({}, x.rm, y.rm), by = {};
+    (x.tr || []).concat(y.tr || []).forEach(function (t) { if (t && t.i && !gone[t.i]) by[t.i] = t; });
+    r.tr = Object.keys(by).map(function (k) { return by[k]; }).sort(function (p, q) { return (p.t || 0) - (q.t || 0) || (p.i < q.i ? -1 : 1); }).slice(-B.CAP);
+    if (Object.keys(gone).length) r.rm = gone;
+    r.q = Object.assign({}, o.q, n.q);
+    Object.keys(r.q).forEach(function (k) { var p = (x.q || {})[k], s = (y.q || {})[k]; if (p && s) r.q[k] = (p[1] || 0) && !(s[1] || 0) ? p : (s[1] || 0) && !(p[1] || 0) ? s : r.q[k]; });
+    ['hy', 'say'].forEach(function (f) {
+      var p = x[f], s = y[f]; if (!p || !s) { if (p || s) r[f] = p || s; return; }
+      var w = (s.t || 0) > (p.t || 0) ? s : p, l = w === s ? p : s;
+      var alt = [].concat(w.alt || [], l.alt || [], l.x && l.x !== w.x && String(w.x).indexOf(l.x) < 0 ? [l.x] : []).filter(function (v, i, all) { return v && v !== w.x && all.indexOf(v) === i; }).slice(-4);
+      r[f] = { x: w.x, t: w.t }; if (alt.length) r[f].alt = alt;
+    });
+    var sn = (n.s || []).slice(), so = (o.s || []).filter(function (st) { return sn.indexOf(st) < 0; });
+    if (sn.length || so.length) { r.s = sn; if (so.length && (o.t || 0) !== (n.t || 0)) r.altS = so; }
+    r.t = Math.max(x.t || 0, y.t || 0);
+    return r;
+  };
+})(LAB);
+
 /* The Lab's guided investigations. Each simulation has the idea in plain words, then a few investigations:
    a prediction to commit to first, one precise thing to try (the simulation checks it was done, from its own sliders,
    buttons and readings), and what that showed and why. Free play stays: the guide sits beside it and never blocks it.
    s.v(label) a slider's value · s.o(label) the first number in a reading · s.ns(label) every number in it · s.t(label) its text
    s.b(label) how often a button was pressed · s.sel the chosen option · s.seen(label, test) a slider ever held such a value.
    Labels are the English ones in web/sims/index.html. A prediction's right answer is listed first; the page shuffles them. */
-var GUIDE = {};
+var GUIDE = window.GUIDE = {};
 (function (G) {
   var near = function (a, b, e) { return Math.abs(a - b) <= (e == null ? .001 : e); };
 
@@ -115,8 +226,8 @@ var GUIDE = {};
       { q: ['Where is cos negative?', 'أين يكون جيب التمام سالبًا؟'], o: [['Between 90° and 270°', 'بين ٩٠° و٢٧٠°'], ['Between 0° and 90°', 'بين ٠° و٩٠°'], ['Never', 'أبدًا']],
         go: ['Turn the angle to 150°.', 'أدر الزاوية إلى ١٥٠°.'], ok: function (s) { return near(s.v('angle'), 150, 2); },
         why: ['Past 90° you are left of the centre, so the distance across is negative: cos 150° ≈ −0.87, while sin is still positive.', 'بعد ٩٠° تكون يسار المركز، فالبعد الأفقي سالب: جتا ١٥٠° ≈ −٠٫٨٧، والجيب ما زال موجبًا.'] },
-      { q: ['What is tan 90°?', 'كم ظا ٩٠°؟'], o: [['It has no value: it is infinite', 'لا قيمة له: لا نهائي'], ['1', '١'], ['0', '٠']],
-        go: ['Go back to exactly 90° and read tan.', 'عد إلى ٩٠° تمامًا واقرأ الظل.'], ok: function (s) { return near(s.v('angle'), 90, .5) && s.seen('angle', function (x) { return x > 120; }); },
+      { q: ['What is tan 90°?', 'كم ظا ٩٠°؟'], o: [['It is undefined', 'غير معرّف'], ['1', '١'], ['0', '٠']],
+        go: ['Go back to exactly 90° and read tan.', 'عد إلى ٩٠° تمامًا واقرأ الظل.'], ok: function (s) { return near(s.v('angle'), 90, .5); },
         why: ['tan = sin ÷ cos, and at 90° cos is 0. Dividing by zero has no answer: the tangent line never meets the axis.', 'الظل = الجيب ÷ جيب التمام، وعند ٩٠° جيب التمام صفر، والقسمة على الصفر لا جواب لها.'] }
     ]
   };
@@ -533,7 +644,7 @@ var GUIDE = {};
     ]
   };
   G.pid = {
-    idea: ['A controller steers a system to a target. P reacts to the error now, I to the error that has built up, D to how fast the error is changing.', 'المتحكم يقود النظام إلى هدف: P يستجيب للخطأ الآن، وI للخطأ المتراكم، وD لسرعة تغير الخطأ.'],
+    idea: ['A controller brings something to a target and keeps it there. P looks at how far off it is now. I looks at how long it has been off. D looks at how fast that is changing.', 'المتحكم يقود النظام إلى هدف: P يستجيب للخطأ الآن، وI للخطأ المتراكم، وD لسرعة تغير الخطأ.'],
     real: ['Cruise control, ovens, drones and the autopilots of aircraft all run controllers like this.', 'مثبت السرعة والأفران والطائرات المسيّرة والطيار الآلي كلها تعمل بمتحكمات كهذه.'],
     steps: [
       { q: ['Turn Kp up high. The response will…', 'ارفع Kp كثيرًا. الاستجابة سوف…'], o: [['Overshoot the target and wobble', 'تتجاوز الهدف وتتذبذب'], ['Become smoother', 'تصبح أنعم'], ['Stop moving', 'تتوقف']],
@@ -597,56 +708,412 @@ var GUIDE = {};
         why: ['There is no real square root of a negative number: the curve never touches the x axis. Complex numbers were invented to answer exactly this.', 'لا جذر حقيقيًا لعدد سالب: المنحنى لا يلمس محور x. واختُرعت الأعداد المركبة لتجيب عن هذا بالذات.'] }
     ]
   };
+
+  /* ================= NEW BENCH SIMULATIONS ================= */
+  G.ramp = {
+    idea: ['A rolling ball speeds up steadily down a slope. Because it gets faster the whole way, going four times as far only takes twice as long.', 'تتسارع الكرة المتدحرجة بانتظام على المنحدر. ولأنها تسرع طول الطريق، فإن قطع أربعة أضعاف المسافة لا يحتاج إلا ضعف الزمن.'],
+    real: ['Galileo used gentle wooden ramps like this to slow gravity down enough to measure it with water drops and his pulse.', 'استعمل غاليليو منحدرات خشبية لطيفة كهذه ليبطئ السقوط بما يكفي لقياسه بقطرات الماء ونبضه.'],
+    steps: [
+      { q: ['Roll the ball four times as far (from 0.5 m to 2.0 m). The time becomes…', 'دحرج الكرة أربعة أضعاف المسافة (من ٠٫٥ م إلى ٢٫٠ م). يصبح الزمن…'], o: [['Twice as long', 'ضعف الزمن'], ['Four times as long', 'أربعة أضعاف'], ['The same', 'الزمن نفسه']],
+        go: ['Measure at 0.5 m, then set distance to 2.0 m and press Let go.', 'قِس عند ٠٫٥ م، ثم اجعل المسافة ٢٫٠ م واضغط أفلت الكرة.'], ok: function (s) { return s.v('distance') >= 1.95 && s.b('Let go') > 0; },
+        why: ['Distance grows with time squared (s = ½ a t²), so doubling the time covers four times the distance.', 'تزيد المسافة مع مربع الزمن، فمضاعفة الزمن تقطع أربعة أضعاف المسافة.'] },
+      { q: ['Make the slope steeper. The ball reaches the bottom…', 'اجعل الميل أشد. تصل الكرة إلى الأسفل…'], o: [['Faster, in less time', 'أسرع وفي زمن أقل'], ['In the same time', 'في الزمن نفسه'], ['Slower', 'أبطأ']],
+        go: ['Raise the slope to 12° or more and press Let go.', 'ارفع الميل إلى ١٢° أو أكثر واضغط أفلت الكرة.'], ok: function (s) { return s.v('slope') >= 12 && s.b('Let go') > 0; },
+        why: ['A steeper slope pulls a larger share of gravity along the ramp, so the acceleration grows with sin θ.', 'الميل الأشد يوجّه جزءًا أكبر من الجاذبية على طول المنحدر، فيزيد التسارع مع جا θ.'] }
+    ]
+  };
+  G.spring = {
+    idea: ['A spring stretches in direct proportion to the load you hang on it: double the force, double the stretch. That is Hooke’s law.', 'يستطيل النابض بالتناسب المباشر مع الحمل المعلّق به: ضاعف القوة فتتضاعف الاستطالة. هذا قانون هوك.'],
+    real: ['Spring balances, car suspension and mattresses all rely on this steady stretch.', 'الموازين النابضية وممتصات الصدمات في السيارات تعتمد كلها على هذه الاستطالة المنتظمة.'],
+    steps: [
+      { q: ['Hang 6 N instead of 3 N on one spring. The stretch…', 'علّق ٦ نيوتن بدل ٣ نيوتن على نابض واحد. الاستطالة…'], o: [['Doubles', 'تتضاعف'], ['Stays the same', 'تبقى كما هي'], ['Halves', 'تنتصف']],
+        go: ['Set load to 6 N on One spring.', 'اجعل الحمل ٦ نيوتن على نابض واحد.'], ok: function (s) { return s.v('load') === 6 && s.sel === 'One spring'; },
+        why: ['Extension = F ÷ k. Doubling F doubles the extension, while the stored energy grows fourfold.', 'الاستطالة = F ÷ k. مضاعفة الحمل تضاعف الاستطالة، بينما تزيد الطاقة المخزّنة أربعة أضعاف.'] },
+      { q: ['Put two springs side by side with the same load. The stretch…', 'ضع نابضين جنبًا إلى جنب بالحمل نفسه. الاستطالة…'], o: [['Halves, because they share the load', 'تنتصف لأنهما يتقاسمان الحمل'], ['Doubles', 'تتضاعف'], ['Stays the same', 'لا تتغير']],
+        go: ['Choose Side by side.', 'اختر جنبًا إلى جنب.'], ok: function (s) { return s.sel === 'Side by side'; },
+        why: ['Each spring carries half the weight, so the pair is twice as stiff. End to end, both feel the full weight and stretch twice as far.', 'يحمل كل نابض نصف الوزن فيصبحان أصلب مرتين. أما طرفًا بطرف فيتحمل كل منهما الحمل كاملًا فتتضاعف الاستطالة.'] }
+    ]
+  };
+  G.lens = {
+    idea: ['A convex lens bends parallel rays to a focus. Move the object closer and the sharp picture moves further back and grows larger.', 'تجمع العدسة المحدبة الأشعة المتوازية في بؤرة. كلما قرّبت الجسم ابتعدت الصورة الواضحة وكبرت.'],
+    real: ['Cameras focus by sliding their lens forward and back; your eye does it by changing the shape of its own soft lens.', 'تركّز الكاميرا بتحريك عدستها، بينما تغيّر عينك شكل عدستها اللينة لتوضح الصورة.'],
+    steps: [
+      { q: ['With focal length 10 cm and object at 20 cm (2F), where does the sharp image land?', 'ببعد بؤري ١٠ سم والجسم عند ٢٠ سم، أين تتضح الصورة؟'], o: [['At 20 cm, the exact same size', 'عند ٢٠ سم بالحجم نفسه تمامًا'], ['At 10 cm', 'عند ١٠ سم'], ['At 40 cm', 'عند ٤٠ سم']],
+        go: ['Set object distance to 20 cm, then slide the screen until the picture is sharp.', 'اجعل بعد الجسم ٢٠ سم، ثم حرّك الشاشة حتى تتضح الصورة.'], ok: function (s) { return s.v('object distance') === 20 && Math.abs(s.v('screen distance') - 20) <= 1; },
+        why: ['At 2F the lens formula 1/u + 1/v = 1/f gives v = 20 cm and magnification 1.', 'عند ضعف البعد البؤري يعطي القانون v = 20 سم وتكبيرًا يساوي ١.'] },
+      { q: ['Bring the candle inside the focal length (closer than 10 cm). On the screen…', 'قرّب الشمعة داخل البعد البؤري (أقرب من ١٠ سم). على الشاشة…'], o: [['No sharp image can form', 'لا تتكوّن صورة واضحة'], ['A giant sharp image appears', 'تظهر صورة واضحة عملاقة'], ['Nothing changes', 'لا يتغير شيء']],
+        go: ['Move object distance to 8 cm or less.', 'حرّك بعد الجسم إلى ٨ سم أو أقل.'], ok: function (s) { return s.v('object distance') <= 8; },
+        why: ['Rays spread apart instead of meeting: this is how a magnifying glass works when you look through it with your eye.', 'تتفرق الأشعة بدل أن تلتقي: وهكذا تعمل العدسة المكبّرة حين تنظر من خلالها بعينك.'] }
+    ]
+  };
+  G.charge = {
+    idea: ['A capacitor drains fast at first, then slower and slower, losing the same share in every equal slice of time. Its time constant is RC.', 'يفرغ المكثف سريعًا في البداية ثم أبطأ فأبطأ، فاقدًا النسبة نفسها في كل فترة متساوية. وثابت زمنه هو RC.'],
+    real: ['Camera flashes, heart defibrillators and touch screens all store charge in capacitors.', 'فلاش الكاميرا وأجهزة إنعاش القلب وشاشات اللمس كلها تخزن الشحنة في مكثفات.'],
+    steps: [
+      { q: ['Double the resistance before emptying the capacitor. It drains…', 'ضاعف المقاومة قبل تفريغ المكثف. يفرغ…'], o: [['Half as fast: RC doubles', 'بنصف السرعة لأن RC يتضاعف'], ['Twice as fast', 'بضعف السرعة'], ['At the same speed', 'بالسرعة نفسها']],
+        go: ['Set resistance to 20 kΩ and press Start emptying.', 'اجعل المقاومة ٢٠ ك.أوم واضغط ابدأ التفريغ.'], ok: function (s) { return s.v('resistance') >= 20 && s.b('Start emptying') > 0; },
+        why: ['More resistance lets less charge through each second, so it takes longer to empty.', 'المقاومة الأكبر تبطئ تدفق الشحنة، فتمدد منحنى التفريغ عبر الزمن.'] }
+    ]
+  };
+  G.heat = {
+    idea: ['Different materials need different amounts of energy to warm by one degree. Water holds more than ten times as much heat per kilogram as copper.', 'تحتاج المواد المختلفة كميات مختلفة من الطاقة لتسخن درجة واحدة. ويحفظ الماء حرارة أكثر بعشر مرات من النحاس لكل كيلوغرام.'],
+    real: ['Oceans warm and cool far more slowly than land, which keeps coastal cities milder through summer and winter.', 'تسخن المحيطات وتبرد أبطأ بكثير من اليابسة، مما يلطف طقس المدن الساحلية صيفًا وشتاءً.'],
+    steps: [
+      { q: ['Give 1 kg of copper and 1 kg of water the same heat for 5 minutes. Which gets much hotter?', 'أعطِ ١ كغ نحاسًا و١ كغ ماءً الحرارة نفسها ٥ دقائق. أيهما يسخن أكثر بكثير؟'], o: [['Copper', 'النحاس'], ['Water', 'الماء'], ['Both rise the same amount', 'يرتفعان بالقدر نفسه']],
+        go: ['Switch to Copper, then compare with Water at 5 minutes.', 'انتقل إلى النحاس ثم قارن بالماء عند ٥ دقائق.'], ok: function (s) { return s.sel === 'Water' && s.v('time') >= 5; },
+        why: ['Water’s specific heat capacity is 4186 J/(kg °C) compared with copper’s 385, so water rises barely a tenth as much.', 'السعة الحرارية النوعية للماء ٤١٨٦ مقابل ٣٨٥ للنحاس، فلا يرتفع الماء إلا نحو عُشر ارتفاع النحاس.'] }
+    ]
+  };
+  G.gas = {
+    idea: ['Gas pressure comes from fast molecules hitting the walls. Squeeze the gas into half the volume at steady temperature and the pressure doubles.', 'ينشأ ضغط الغاز من اصطدام الجزيئات السريعة بالجدران. اضغط الغاز إلى نصف حجمه بثبات الحرارة فيتضاعف الضغط.'],
+    real: ['Bicycle pumps, diving cylinders and car tyres all follow this link between pressure, volume and temperature.', 'مضخة الدراجة وأسطوانة الغوص وإطارات السيارة كلها تخضع لهذه العلاقة بين الضغط والحجم والحرارة.'],
+    steps: [
+      { q: ['Squeeze the syringe from 50 cm³ to 25 cm³ without heating it. Pressure…', 'اضغط المحقن من ٥٠ سم³ إلى ٢٥ سم³ دون تسخين. الضغط…'], o: [['Doubles (Boyle’s law)', 'يتضاعف (قانون بويل)'], ['Halves', 'ينتصف'], ['Stays the same', 'لا يتغير']],
+        go: ['Set volume to 24 or 26 cm³.', 'اجعل الحجم ٢٤ أو ٢٦ سم³.'], ok: function (s) { return s.v('volume') <= 26; },
+        why: ['The same molecules now hit the walls twice as often, so pressure × volume stays constant.', 'تصطدم الجزيئات نفسها بالجدران ضعف المرات، فيبقى حاصل ضرب الضغط في الحجم ثابتًا.'] },
+      { q: ['Now warm the gas to 100 °C at the same volume. Pressure…', 'الآن سخّن الغاز إلى ١٠٠°م بالحجم نفسه. الضغط…'], o: [['Rises because molecules move faster', 'يرتفع لأن الجزيئات تتحرك أسرع'], ['Falls', 'ينخفض'], ['Does not change', 'لا يتغير']],
+        go: ['Raise temperature to 100 °C or more.', 'ارفع الحرارة إلى ١٠٠°م أو أكثر.'], ok: function (s) { return s.v('temperature') >= 100; },
+        why: ['Hotter molecules hit the walls faster and harder. The pressure rises in step with the temperature in kelvin.', 'الجزيئات الأسخن تصطدم بالجدران أسرع وأقوى، فيزيد الضغط طرديًا مع الحرارة المطلقة بالكلفن.'] }
+    ]
+  };
+  G.halflife = {
+    idea: ['You can never say when one unstable atom will break down. But take hundreds of them, and half are gone after each half-life.', 'لا يمكن معرفة متى تتحلل ذرة غير مستقرة بعينها، لكن بين مئات الذرات ينخفض العدد إلى النصف في كل عمر نصف ثابت.'],
+    real: ['Archaeologists date old wood and cloth with carbon-14, whose half-life is 5,730 years.', 'يؤرخ علماء الآثار الخشب والمنسوجات القديمة بالكربون ١٤ الذي يبلغ عمر نصفه ٥٧٣٠ سنة.'],
+    steps: [
+      { q: ['Protactinium has a half-life of 70 s. After 140 s (two half-lives), about how much is left?', 'عمر نصف البروتكتينيوم ٧٠ ثانية. بعد ١٤٠ ثانية، كم يبقى تقريبًا؟'], o: [['One quarter (about 100 of 400)', 'الربع (نحو ١٠٠ من ٤٠٠)'], ['Half', 'النصف'], ['None', 'لا شيء']],
+        go: ['Move time to 140 s.', 'حرّك الزمن إلى ١٤٠ ثانية.'], ok: function (s) { return s.v('time') === 140; },
+        why: ['Half disappears in the first 70 s (leaving ~200), and half of that in the next 70 s (leaving ~100).', 'يختفي النصف في أول ٧٠ ثانية (يبقى نحو ٢٠٠)، ونصف الباقي في الـ٧٠ التالية (يبقى نحو ١٠٠).'] }
+    ]
+  };
+  G.season = {
+    idea: ['Earth’s axis leans by 23.4°. In June the northern hemisphere leans towards the Sun, giving longer days and higher midday sun.', 'يميل محور الأرض ٢٣٫٤°. في يونيو يميل النصف الشمالي نحو الشمس، فيطول النهار وترتفع الشمس ظهرًا.'],
+    real: ['At the equator days stay close to 12 hours all year, while near the Arctic circle summer brings almost endless daylight.', 'عند خط الاستواء يبقى النهار قريبًا من ١٢ ساعة طول العام، بينما يطول النهار جدًا صيفًا قرب الدائرة القطبية.'],
+    steps: [
+      { q: ['In June, compare latitude 0° (equator) with 55° north. Which has the longer day?', 'في يونيو، قارن خط العرض ٠° بـ٥٥° شمالًا. أيهما نهاره أطول؟'], o: [['55° north', '٥٥° شمالًا'], ['The equator', 'خط الاستواء'], ['They are equal', 'متساويان']],
+        go: ['Move latitude to 55° north or higher.', 'حرّك خط العرض إلى ٥٥° شمالًا أو أكثر.'], ok: function (s) { return s.v('latitude') >= 55; },
+        why: ['In June, places far to the north spend much more of each turn of the Earth in sunlight.', 'كلما ارتفعنا شمالًا في يونيو بقي المكان جزءًا أكبر من دورة الأرض في ضوء الشمس.'] },
+      { q: ['Now move to December (day 355) at 55° north. The day becomes…', 'انتقل الآن إلى ديسمبر (اليوم ٣٥٥) عند ٥٥° شمالًا. يصبح النهار…'], o: [['Much shorter, under 8 hours', 'أقصر بكثير، أقل من ٨ ساعات'], ['Still 17 hours', 'ما زال ١٧ ساعة'], ['Exactly 12 hours', '١٢ ساعة تمامًا']],
+        go: ['Set day of the year to 350 or higher.', 'اجعل يوم السنة ٣٥٠ أو أكثر.'], ok: function (s) { return s.v('day of the year') >= 350; },
+        why: ['Now the northern hemisphere leans away from the Sun, while the southern hemisphere enjoys its summer.', 'يميل النصف الشمالي الآن بعيدًا عن الشمس، بينما يعيش النصف الجنوبي صيفه.'] }
+    ]
+  };
+  G.osmosis = {
+    idea: ['Water moves across a cell membrane from a weaker sugar solution to a stronger one. Plant cells swell in pure water and shrink in salty or sugary water.', 'يتحرك الماء عبر غشاء الخلية من المحلول الأقل تركيزًا إلى الأعلى تركيزًا. فتنتفخ خلايا النبات في الماء النقي وتنكمش في الماء السكري أو المالح.'],
+    real: ['Crisp lettuce stays firm in cool water because its cells fill with water and push gently against their walls.', 'يبقى الخس مقرمشًا في الماء البارد لأن خلاياه تمتلئ بالماء وتدفع جدرانها بلطف.'],
+    steps: [
+      { q: ['Soak the potato strip in strong sugar water (0.8 mol/L). Its mass will…', 'انقع شريحة البطاطس في ماء سكري قوي (٠٫٨ مول/ل). كتلتها سوف…'], o: [['Drop, as water leaves the cells', 'تنقص لخروج الماء من الخلايا'], ['Rise', 'تزيد'], ['Stay unchanged', 'لا تتغير']],
+        go: ['Raise sugar concentration to 0.8 mol/L or higher.', 'ارفع تركيز السكر إلى ٠٫٨ مول/ل أو أكثر.'], ok: function (s) { return s.v('sugar concentration') >= .8; },
+        why: ['The water outside has more sugar in it than the cells do (about 0.3 mol/L). So water moves out, and the strip goes soft.', 'المحلول الخارجي أعلى تركيزًا من عصارة الخلية (نحو ٠٫٣ مول/ل)، فيخرج الماء وتذبل الشريحة.'] },
+      { q: ['At what concentration does the potato barely change mass at all?', 'عند أي تركيز لا تكاد تتغير كتلة البطاطس؟'], o: [['About 0.3 mol/L, matching cell sap', 'نحو ٠٫٣ مول/ل، مثل عصارة الخلية'], ['0 mol/L', '٠ مول/ل'], ['1.0 mol/L', '١٫٠ مول/ل']],
+        go: ['Find the concentration where mass change is within 1% of zero.', 'جد التركيز الذي يكون فيه تغيّر الكتلة قريبًا جدًا من الصفر.'], ok: function (s) { return Math.abs(s.v('sugar concentration') - .3) <= .06; },
+        why: ['When both sides are equally sugary, as much water moves in as out, so the strip stays the same.', 'حين يتساوى التركيزان يدخل الماء ويخرج بالقدر نفسه بلا تغيّر صافٍ.'] }
+    ]
+  };
+  G.photo = {
+    idea: ['A green leaf uses light and carbon dioxide to make sugar and release oxygen. Move a lamp twice as far away and light falls to a quarter.', 'تستعمل الورقة الخضراء الضوء وثاني أكسيد الكربون لصنع السكر وإطلاق الأكسجين. إبعاد المصباح ضعف المسافة يخفض الضوء إلى الربع.'],
+    real: ['Greenhouse growers warm the air and add extra carbon dioxide on bright days so light is not wasted.', 'يضيف مزارعو البيوت الزجاجية ثاني أكسيد الكربون في الأيام المشمسة كي لا يضيع الضوء المتوافر.'],
+    steps: [
+      { q: ['Move the lamp closer, from 30 cm to 14 cm. Oxygen bubbles will…', 'قرّب المصباح من ٣٠ سم إلى ١٤ سم. فقاعات الأكسجين سوف…'], o: [['Rise sharply', 'تزيد كثيرًا'], ['Slow down', 'تبطؤ'], ['Stay the same', 'لا تتغير']],
+        go: ['Set lamp distance to 14 cm or closer.', 'اجعل بعد المصباح ١٤ سم أو أقرب.'], ok: function (s) { return s.v('lamp distance') <= 14; },
+        why: ['Light follows the inverse-square law: halving the distance gives four times as much light intensity.', 'يتبع الضوء قانون التربيع العكسي: تقليص المسافة إلى النصف يضاعف شدة الضوء أربع مرات.'] },
+      { q: ['With the lamp close, raise carbon dioxide to 0.15%. Bubbles…', 'مع المصباح قريبًا، ارفع ثاني أكسيد الكربون إلى ٠٫١٥٪. الفقاعات…'], o: [['Climb higher still: CO₂ was limiting the leaf', 'تزيد أكثر لأن CO₂ كان يحدّ التفاعل'], ['Drop', 'تنقص'], ['Stop', 'تتوقف']],
+        go: ['Keep distance at 20 cm or less and raise CO₂ to 0.15% or more.', 'أبقِ المسافة ٢٠ سم أو أقل وارفع CO₂ إلى ٠٫١٥٪ أو أكثر.'], ok: function (s) { return s.v('lamp distance') <= 20 && s.v('CO₂ level') >= .15; },
+        why: ['With plenty of light, carbon dioxide is what holds the leaf back. Give it more and it works faster.', 'حين يتوافر الضوء يصبح ثاني أكسيد الكربون العامل المحدّد، فرفعه يفتح سرعة أعلى.'] }
+    ]
+  };
+
+  /* ---------- Kitchen-table offline versions + formal Inquiry Bench variable specs for all 54 simulations ---------- */
+  var META = {
+    pendulum: {
+      home: ['Tie a metal spoon or washer to a piece of string and tape the top to a table edge. Time 10 swings with a watch at 30 cm, then 120 cm. Then tape a second spoon on to check mass.', 'اربط ملعقة معدنية أو حلقة بخيط وثبّت طرفه بحافة طاولة. وقّت ١٠ تأرجحات بطول ٣٠ سم ثم ١٢٠ سم، ثم أضف ملعقة ثانية لتختبر الكتلة.'],
+      lab: { c: [['length', ['Length', 'الطول'], 'm', .1], ['mass', ['Mass', 'الكتلة'], 'kg', .5], ['start angle', ['Angle', 'الزاوية'], '°', 5]], r: [['period', ['Period', 'الدورة'], 's', .01]], x: 0, y: 0 }
+    },
+    projectile: {
+      home: ['Outdoors with a garden hose or a paper ball tossed gently from the same hand height, compare a low throw, a medium tilt near 45 degrees, and a high throw. Mark where each lands with a pebble.', 'في الفناء بخرطوم ماء أو كرة ورقية تُرمى برفق من الارتفاع نفسه، قارن رمية منخفضة وأخرى مائلة نحو ٤٥° وثالثة عالية، وضع حصاة عند مكان هبوط كل منها.'],
+      lab: { c: [['angle', ['Angle', 'الزاوية'], '°', 1], ['speed', ['Speed', 'السرعة'], 'm/s', 1], ['gravity', ['Gravity', 'الجاذبية'], 'm/s²', .1]], r: [['range', ['Range', 'المدى'], 'm', .1], ['height', ['Height', 'الارتفاع'], 'm', .1], ['time', ['Time', 'الزمن'], 's', .01]], x: 0, y: 0 }
+    },
+    force: {
+      home: ['Slide a small wooden box across a smooth tabletop with a rubber band hooked to a paperclip, measuring how far the band stretches before the box moves. Repeat with a heavy book inside and on a towel.', 'اسحب صندوقًا صغيرًا على طاولة ملساء بشريط مطاطي وقِس امتداده قبل أن يتحرك الصندوق. كرر بوضع كتاب ثقيل داخله ثم على منشفة.'],
+      lab: { c: [['force', ['Push', 'الدفع'], 'N', 1], ['mass', ['Mass', 'الكتلة'], 'kg', 1], ['friction', ['Friction', 'الاحتكاك'], '', .05]], r: [['acceleration', ['Acceleration', 'التسارع'], 'm/s²', .01]], x: 0, y: 0 }
+    },
+    ramp: {
+      home: ['Prop a long chopping board or shelf on two books. Mark 40 cm and 160 cm with tape, roll a marble from rest, and time each distance three times to compare.', 'أسنِد لوحًا خشبيًا طويلًا على كتابين. علّم ٤٠ سم و١٦٠ سم بشريط، ودحرج كرة زجاجية من السكون ووقّت كل مسافة ثلاث مرات للمقارنة.'],
+      lab: { c: [['distance', ['Distance', 'المسافة'], 'm', .1], ['slope', ['Slope', 'الميل'], '°', 1]], r: [['time', ['Time', 'الزمن'], 's', .01], ['speed', ['End speed', 'السرعة النهائية'], 'm/s', .01]], x: 0, y: 0 }
+    },
+    density: {
+      home: ['Drop a peeled orange and an unpeeled orange into a bowl of water, then try a raw egg in plain water and in water stirred with four spoons of salt.', 'ضع برتقالة مقشّرة وأخرى بقشرها في إناء ماء، ثم جرّب بيضة نيئة في ماء عادي ثم في ماء أُذيبت فيه أربع ملاعق ملح.'],
+      lab: { c: [['mass (g)', ['Mass', 'الكتلة'], 'g', 10], ['volume (cm³)', ['Volume', 'الحجم'], 'cm³', 10], ['liquid density', ['Liquid', 'السائل'], 'g/cm³', .05]], r: [['density', ['Density', 'الكثافة'], 'g/cm³', .01], ['under', ['Submerged', 'المغمور'], '%', 1]], x: 0, y: 0 }
+    },
+    spring: {
+      home: ['Hang a rubber band from a cupboard handle with a paper cup clipped to the bottom. Drop coins in ten at a time and mark the cup edge on a paper strip behind it.', 'علّق شريطًا مطاطيًا بمقبض خزانة وبأسفله كوب ورقي. أضف قطعًا نقدية عشرًا تلو عشر وعلّم مستوى الكوب على ورقة خلفه.'],
+      lab: { c: [['load', ['Load', 'الحمل'], 'N', .5], ['stiffness', ['Stiffness', 'الصلابة'], 'N/m', 5], ['@sel', ['Setup', 'الترتيب'], '', 1, [['One', 'واحد'], ['Side by side', 'توازٍ'], ['End to end', 'توالٍ']]]], r: [['extension', ['Extension', 'الاستطالة'], 'cm', .1]], x: 0, y: 0 }
+    },
+    refraction: {
+      home: ['Place a coin at the bottom of an empty mug so it sits just out of sight behind the rim. Keep your head still while someone slowly pours water in, and watch the coin appear.', 'ضع عملة في قاع كوب فارغ بحيث تختفي بالكاد خلف الحافة. أثبِت رأسك بينما يصبّ أحدهم الماء ببطء وراقب ظهور العملة.'],
+      lab: { c: [['angle', ['Angle in', 'زاوية الدخول'], '°', 1], ['refractive index', ['Index n', 'المعامل'], '', .05], ['@sel', ['Direction', 'الاتجاه'], '', 1, [['Air → glass', 'هواء ← زجاج'], ['Glass → air', 'زجاج ← هواء']]]], r: [['refracted', ['Refracted', 'الانكسار'], '°', .5], ['sin r', ['sin r', 'جا r'], '', .001]], x: 0, y: 0 }
+    },
+    lens: {
+      home: ['In a dim room, hold a magnifying glass between a bright window and a sheet of white paper. Slide the paper until a crisp upside-down view of the window appears and measure the distance.', 'في غرفة خافتة، أمسك عدسة مكبّرة بين نافذة مضيئة وورقة بيضاء. حرّك الورقة حتى تظهر صورة مقلوبة واضحة للنافذة وقِس المسافة.'],
+      lab: { c: [['object distance', ['Object u', 'بعد الجسم'], 'cm', 1], ['focal length', ['Focal f', 'البعد البؤري'], 'cm', 1]], r: [['image distance', ['Image v', 'بعد الصورة'], 'cm', .5], ['size', ['Magnification', 'التكبير'], '', .01]], x: 0, y: 0 }
+    },
+    wave: {
+      home: ['Stretch a long skipping rope or Slinky across the floor. Shake one end slowly, then twice as fast, and count how many crests fit along the rope each time.', 'مدّ حبل قفز طويلًا على الأرض. هزّ أحد طرفيه ببطء ثم بضعف السرعة، وعدّ القمم على طول الحبل في كل مرة.'],
+      lab: { c: [['frequency', ['Frequency', 'التردد'], 'Hz', .1], ['wavelength', ['Wavelength', 'الطول الموجي'], 'cm', 5], ['size', ['Amplitude', 'السعة'], 'cm', 1]], r: [['speed', ['Speed', 'السرعة'], 'cm/s', 1]], x: 0, y: 0 }
+    },
+    orbit: {
+      home: ['Tie a soft sponge or rolled sock to a string and swing it gently in a horizontal circle. Notice how pulling harder with your hand lets it go round faster without flying off.', 'اربط قطعة إسفنج ناعمة بخيط وأدرها بلطف في دائرة أفقية. لاحظ أن زيادة الشد تتيح دورانها أسرع دون أن تنفلت.'],
+      lab: { c: [['launch speed', ['Speed factor', 'عامل السرعة'], '', .02], ['start distance', ['Start r', 'البعد'], 'km', 500]], r: [['period', ['Orbit period', 'زمن الدورة'], 'h', .01]], x: 1, y: 0 }
+    },
+    ohm: {
+      home: ['With a safe 1.5 V AA battery, small torch bulb, and short pieces of foil, test one bulb, then two bulbs in one loop (dimmer), then two side by side (just as bright).', 'ببطارية ١٫٥ فولت آمنة ومصباح صغير وشرائط قصدير، جرّب مصباحًا واحدًا ثم اثنين في حلقة واحدة ثم على التوازي.'],
+      lab: { c: [['voltage', ['Voltage', 'الجهد'], 'V', 1], ['resistance', ['Resistance', 'المقاومة'], 'Ω', 1], ['@sel', ['Circuit', 'الدائرة'], '', 1, [['One', 'واحدة'], ['Series', 'توالٍ'], ['Parallel', 'توازٍ'], ['Lamp', 'مصباح']]]], r: [['current', ['Current', 'التيار'], 'A', .01], ['voltage', ['Voltage', 'الجهد'], 'V', .1]], x: 0, y: 0 }
+    },
+    charge: {
+      home: ['Poke a tiny pinhole near the bottom of a plastic bottle filled with water. Mark the water level every 15 seconds: it drops quickly at first and slows down as the water gets lower.', 'اثقب ثقبًا دقيقًا قرب قاع زجاجة ماء بلاستيكية، وعلّم مستوى الماء كل ١٥ ثانية: ينخفض سريعًا أولًا ثم يبطؤ كما يفرغ المكثف.'],
+      lab: { c: [['time', ['Time', 'الزمن'], 's', .1], ['resistance', ['Resistance', 'المقاومة'], 'kΩ', 1], ['capacitance', ['Capacitance', 'السعة'], 'µF', 10]], r: [['voltage', ['Voltage', 'الجهد'], 'V', .01]], x: 0, y: 0 }
+    },
+    heat: {
+      home: ['Leave a metal spoon and a wooden spoon side by side in the same warm mug of water for two minutes. Touch the handles to feel how fast metal heats up compared with wood.', 'ضع ملعقة معدنية وأخرى خشبية معًا في كوب ماء دافئ دقيقتين، ثم المس المقبضين لتشعر بسرعة تسخّن المعدن مقارنة بالخشب.'],
+      lab: { c: [['time', ['Time', 'الزمن'], 'min', 1], ['heater power', ['Power', 'القدرة'], 'W', 5], ['mass', ['Mass', 'الكتلة'], 'kg', .1], ['@sel', ['Material', 'المادة'], '', 1, [['Al', 'ألومنيوم'], ['Cu', 'نحاس'], ['Fe', 'حديد'], ['Water', 'ماء']]]], r: [['temperature', ['Temp', 'الحرارة'], '°C', .1], ['rise', ['Rise', 'الارتفاع'], '°C', .1]], x: 0, y: 1 }
+    },
+    gas: {
+      home: ['Pull an empty plastic syringe (no needle) halfway open, press your thumb tightly over the tip, and push the plunger in. Feel how the trapped air pushes back twice as hard at half the space.', 'اسحب محقنًا بلاستيكيًا فارغًا (بلا إبرة) إلى المنتصف، وأغلق فوهته بإبهامك بإحكام ثم اضغط المكبس لتشعر بارتفاع ضغط الهواء المحبوس.'],
+      lab: { c: [['volume', ['Volume', 'الحجم'], 'cm³', 2], ['temperature', ['Temp', 'الحرارة'], '°C', 5], ['amount of gas', ['Moles', 'الكمية'], '', .5]], r: [['pressure', ['Pressure', 'الضغط'], 'kPa', 1]], x: 0, y: 0 }
+    },
+    halflife: {
+      home: ['Shake 60 coins in a cup and tip them onto the table. Remove every coin showing tails and count what remains. Repeat six times and plot how the pile halves on every shake.', 'رجّ ٦٠ قطعة نقدية في كوب واسكبها على الطاولة، وأزل كل ما يظهر على الكتابة وعدّ الباقي. كرر ست مرات وارسم كيف يتناصف العدد.'],
+      lab: { c: [['time', ['Time', 'الزمن'], 's', 10], ['@sel', ['Source', 'المصدر'], '', 1, [['Pa', 'بروتكتينيوم'], ['A', 'مجهول أ'], ['B', 'مجهول ب']]]], r: [['count', ['Count', 'العدّات'], '', 1]], x: 0, y: 0 }
+    },
+    moon: {
+      home: ['Keep a small notebook by a window for one lunar month. Every few evenings, sketch the lit shape of the Moon and note the Hijri day beside it.', 'احتفظ بدفتر صغير قرب النافذة شهرًا هجريًا كاملًا، وارسم شكل الجزء المضاء من القمر كل بضع ليالٍ مع كتابة اليوم الهجري بجانبه.'],
+      lab: { c: [['day of the month', ['Hijri day', 'اليوم الهجري'], 'days', 1]], r: [['lit', ['Lit face', 'المضاء'], '%', 1]], x: 0, y: 0 }
+    },
+    shadow: {
+      home: ['Stand a straight pencil in a lump of clay on a sheet of paper in sunlight. Mark the tip of its shadow every hour from morning to afternoon to see midday and ʿAṣr with your own eyes.', 'أقِم قلم رصاص مستقيمًا في قطعة صلصال على ورقة في الشمس، وعلّم طرف ظله كل ساعة من الصباح إلى العصر لترى الزوال والعصر بعينيك.'],
+      lab: { c: [['time of day', ['Time', 'الوقت'], 'h', .1], ['@place', ['City', 'المدينة'], '', 1, [['Makkah', 'مكة'], ['Cairo', 'القاهرة'], ['London', 'لندن'], ['Jakarta', 'جاكرتا']]], ['@date', ['Date', 'التاريخ'], '', 1, [['Mar', 'مارس'], ['Jun', 'يونيو'], ['Dec', 'ديسمبر']]]], r: [['shadow', ['Shadow', 'الظل'], 'cm', 1], ['sun height', ['Sun angle', 'ارتفاع الشمس'], '°', 1]], x: 0, y: 0 }
+    },
+    season: {
+      home: ['Shine a torch straight onto a sheet of paper and trace the bright circle. Now tilt the paper at an angle without moving the torch: the same light spreads over a wider, dimmer patch.', 'سلّط مصباحًا عموديًا على ورقة وارسم الدائرة المضيئة، ثم أمِل الورقة دون تحريك المصباح فترى الضوء نفسه يتوزع على مساحة أوسع وأخفت.'],
+      lab: { c: [['day of the year', ['Day', 'اليوم'], 'days', 1], ['latitude', ['Latitude', 'خط العرض'], '°', 1]], r: [['daylight', ['Daylight', 'طول النهار'], 'h', .1], ['noon sun', ['Noon sun', 'الشمس ظهرًا'], '°', 1]], x: 0, y: 0 }
+    },
+    particles: {
+      home: ['Put an ice cube in a clear cup on the kitchen counter and check it every five minutes as it melts into water, then watch a drop of water vanish from a warm plate.', 'ضع مكعب ثلج في كوب شفاف وراقبه كل خمس دقائق وهو يذوب ماءً، ثم راقب قطرة ماء تتبخر من طبق دافئ.'],
+      lab: { c: [['temperature', ['Temp', 'الحرارة'], '°C', 1]], r: [['energy', ['Rel. energy', 'الطاقة'], '', .01], ['temperature', ['Temp', 'الحرارة'], '°C', .5]], x: 0, y: 0 }
+    },
+    titration: {
+      home: ['Boil a few red cabbage leaves in water and strain the purple juice. Add drops of lemon juice (turns pink) and then a pinch of baking soda water one spoon at a time to watch it swing back through green to blue.', 'اغلِ بضع أوراق ملفوف أحمر في الماء وصفّ العصير البنفسجي. أضف قطرات ليمون (يصير ورديًا) ثم محلول صودا الخبز ملعقة تلو أخرى لتراه يتحول للأخضر فالأزرق.'],
+      lab: { c: [['add alkali', ['Alkali added', 'القلوي المضاف'], 'mL', .5], ['@sel', ['Acid', 'الحمض'], '', 1, [['Strong', 'قوي'], ['Weak', 'ضعيف']]]], r: [['pH', ['pH', 'pH'], '', .01]], x: 0, y: 0 }
+    },
+    rate: {
+      home: ['Drop two identical fizzy vitamin tablets into two glasses of water at the same time: one cold from the fridge and one warm from the tap. Time which finishes fizzing first.', 'أسقِط قرصين فوارين متماثلين معًا في كوبين من الماء: أحدهما بارد والآخر دافئ، ووقّت أيهما ينتهي فورانه أولًا.'],
+      lab: { c: [['particles', ['Particles', 'الجسيمات'], '', 2], ['temperature', ['Temp level', 'الحرارة'], '', 1]], r: [['rate', ['Collisions', 'التصادمات'], '/s', 1]], x: 0, y: 0 }
+    },
+    atom: {
+      home: ['Draw three concentric circles on paper and use dried beans as electrons. Fill the inner ring with 2, the next with 8, and see which elements end up with a full outer ring.', 'ارسم ثلاث دوائر متحدة المركز على ورقة واستعمل حبات فاصولياء إلكترونات: املأ الأولى باثنتين والثانية بثمانٍ، وانظر أي العناصر يكتمل مداره الخارجي.'],
+      lab: { c: [['protons', ['Protons Z', 'البروتونات'], '', 1]], r: [['outer', ['Outer e⁻', 'خارجية'], '', 1], ['shells', ['Shells', 'المدارات'], '', 1]], x: 0, y: 0 }
+    },
+    enzyme: {
+      home: ['Mix a spoon of dried yeast and a pinch of sugar into three cups of water: icy cold, lukewarm (hand-warm), and boiling hot. Compare which cup foams the most after ten minutes.', 'اخلط ملعقة خميرة وقليلًا من السكر في ثلاثة أكواب ماء: بارد جدًا، ودافئ بحرارة اليد، ومغلي. قارن أيها يصنع رغوة أكثر بعد عشر دقائق.'],
+      lab: { c: [['temperature', ['Temp', 'الحرارة'], '°C', 1], ['pH', ['pH', 'pH'], '', .5]], r: [['rate', ['Rate', 'السرعة'], '%', 1]], x: 0, y: 0 }
+    },
+    diffusion: {
+      home: ['Fill a clear glass with still water and let it settle for a minute. Drop a single drop of food colouring or a tea bag gently at one side and watch it spread without stirring.', 'املأ كوبًا شفافًا بماء ساكن ودعه يهدأ دقيقة، ثم ضع قطرة ملون طعام أو كيس شاي بلطف في جانب وراقب انتشاره دون تحريك.'],
+      lab: { c: [['time', ['Time', 'الزمن'], 's', .1]], r: [['right', ['Right side', 'اليمين'], '', 1], ['left', ['Left side', 'اليسار'], '', 1]], x: 0, y: 0 }
+    },
+    predator: {
+      home: ['Look around a local park or garden over two seasons: notice how aphids and ladybirds, or weeds and birds, rise together and then fall back.', 'راقب حديقة قريبة عبر فصلين: لاحظ كيف يكثر المنّ والدعسوقيات معًا ثم يتراجعان بتوازن.'],
+      lab: { c: [['prey births', ['Prey births', 'مواليد الفريسة'], '', .1], ['hunting', ['Hunting', 'الصيد'], '', .01], ['predator deaths', ['Predator loss', 'موت المفترس'], '', .1]], r: [['prey peak', ['Prey peak', 'ذروة الفريسة'], '', 1], ['predator peak', ['Predator peak', 'ذروة المفترس'], '', 1]], x: 0, y: 0 }
+    },
+    punnett: {
+      home: ['Mark two coins with B on one side and b on the other. Toss both coins 20 times and tally BB, Bb, and bb to see how closely real chance tracks the 1 : 2 : 1 ratio.', 'اكتب B على وجه عملتين وb على الوجه الآخر، وارمهما معًا ٢٠ مرة وسجّل BB وBb وbb لترى اقترابها من النسبة ١ : ٢ : ١.'],
+      lab: { c: [['parent 1: 0 BB, 1 Bb, 2 bb', ['Parent 1', 'الوالد ١'], '', 1, ['BB', 'Bb', 'bb']], ['parent 2: 0 BB, 1 Bb, 2 bb', ['Parent 2', 'الوالد ٢'], '', 1, ['BB', 'Bb', 'bb']]], r: [['dominant', ['Dominant', 'السائد'], '%', 1], ['recessive', ['Recessive', 'المتنحي'], '%', 1]], x: 0, y: 0 }
+    },
+    osmosis: {
+      home: ['Cut two matching sticks of raw potato. Leave one in plain tap water and one in water with three heaped spoons of salt for an hour, then bend both gently to feel the difference.', 'اقطع إصبعين متماثلين من البطاطس النيئة؛ ضع أحدهما في ماء عادي والآخر في ماء بثلاث ملاعق ملح ساعةً، ثم اثنِهما برفق لتشعر بالفرق.'],
+      lab: { c: [['sugar concentration', ['Sugar', 'السكر'], 'mol/L', .05], ['time in water', ['Time', 'الزمن'], 'min', 5]], r: [['mass change', ['Mass change', 'تغيّر الكتلة'], '%', .1]], x: 0, y: 0 }
+    },
+    photo: {
+      home: ['Place a fresh green leaf face-down in a shallow bowl of lukewarm water on a sunny windowsill. After 20 minutes look closely at the tiny silver oxygen bubbles clinging to its underside.', 'ضع ورقة خضراء طازجة في طبق ماء فاتر على نافذة مشمسة، وبعد ٢٠ دقيقة تأمل فقاعات الأكسجين الصغيرة على سطحها.'],
+      lab: { c: [['lamp distance', ['Distance', 'المسافة'], 'cm', 2], ['CO₂ level', ['CO₂', 'CO₂'], '%', .01]], r: [['bubbles', ['Bubbles', 'الفقاعات'], '/min', 1], ['light', ['Light', 'الضوء'], '', 1]], x: 0, y: 0 }
+    },
+    triangle: {
+      home: ['Cut any triangle from scrap paper, tear off its three corners, and lay their tips together along a straight ruler edge. They always make a flat 180-degree line.', 'قصّ أي مثلث من ورقة، ومزّق زواياه الثلاث ثم ضع رؤوسها متجاورة على حافة مسطرة: ستصنع دائمًا خطًا مستقيمًا ١٨٠°.'],
+      lab: { c: [['a', ['Side a', 'الضلع a'], '', .1], ['b', ['Side b', 'الضلع b'], '', .1]], r: [['area', ['Area', 'المساحة'], '', .1], ['largest', ['Largest angle', 'أكبر زاوية'], '°', 1]], x: 0, y: 0 }
+    },
+    polynomial: {
+      home: ['Pick a simple rule like y = x² − 4, compute y for x = −3 to 3 on squared paper, and mark where the curve crosses the horizontal line.', 'اختر قاعدة بسيطة مثل y = x² − 4، واحسب y من −٣ إلى ٣ على ورقة مربعات وعلّم مواضع تقاطع المنحنى مع المحور الأفقي.'],
+      lab: { c: [['x³', ['x³', 'x³'], '', .1], ['x²', ['x²', 'x²'], '', .1], ['x', ['x', 'x'], '', .1], ['1', ['Constant', 'الثابت'], '', .1]], r: [['y-intercept', ['y-intercept', 'تقاطع y'], '', .1], ['roots', ['Real roots', 'الجذور'], '', 1]], x: 3, y: 1 }
+    },
+    line: {
+      home: ['Measure the height of one stair step and its depth, then multiply by the number of steps. The ratio of rise to step depth is the gradient m.', 'قِس ارتفاع درجة واحدة من السلم وعمقها: النسبة بين الارتفاع والعمق هي الميل m تمامًا.'],
+      lab: { c: [['m', ['Slope m', 'الميل m'], '', .25], ['c', ['Intercept c', 'التقاطع c'], '', .5]], r: [['x-intercept', ['x-intercept', 'تقاطع x'], '', .01]], x: 0, y: 0 }
+    },
+    pythag: {
+      home: ['Tie 12 evenly spaced knots in a loop of string. Pull it into a triangle with sides of 3, 4, and 5 spaces to make a builder’s right angle on the floor.', 'اعقد ١٢ عقدة متساوية المسافة في حبل مغلق، وشده مثلثًا أضلاعه ٣ و٤ و٥ مسافات لتصنع زاوية قائمة دقيقة كالبنائين.'],
+      lab: { c: [['a', ['Side a', 'الضلع a'], '', .1], ['b', ['Side b', 'الضلع b'], '', .1]], r: [['c', ['Hypotenuse c', 'الوتر c'], '', .01]], x: 0, y: 0 }
+    },
+    fraction: {
+      home: ['Fold two identical strips of paper: fold one into 2 equal parts and shade 1, fold the other into 4 equal parts and shade 2, then hold them edge to edge.', 'اطوِ شريطين متساويين من الورق: الأول نصفين وظلّل واحدًا، والثاني أرباعًا وظلّل اثنين، ثم قارنهما جنبًا إلى جنب.'],
+      lab: { c: [['top 1', ['Top 1', 'بسط ١'], '', 1], ['bottom 1', ['Bottom 1', 'مقام ١'], '', 1], ['top 2', ['Top 2', 'بسط ٢'], '', 1], ['bottom 2', ['Bottom 2', 'مقام ٢'], '', 1]], r: [['first', ['Bar 1', 'الشريط ١'], '', .01], ['second', ['Bar 2', 'الشريط ٢'], '', .01]], x: 0, y: 0 }
+    },
+    area: {
+      home: ['Lay out 12 rows of 7 dried beans on a tray, then slide a pencil between the 10th and 11th row so you can count 70 and 14 separately.', 'رتّب ١٢ صفًا في كل منها ٧ حبات فاصولياء، ثم ضع قلمًا بعد الصف العاشر لترى ٧٠ و١٤ منفصلتين.'],
+      lab: { c: [['a', ['a', 'a'], '', 1], ['b', ['b', 'b'], '', 1]], r: [['total', ['Total', 'المجموع'], '', 1]], x: 0, y: 0 }
+    },
+    numberline: {
+      home: ['Stick masking tape along the floor numbered from −10 to +10. Stand on 3, face left for negative steps, and walk 5 steps to land on −2.', 'ألصق شريطًا مرقمًا من −١٠ إلى +١٠ على الأرض. قف عند ٣ واتجه يسارًا خمس خطوات لتصل إلى −٢.'],
+      lab: { c: [['start', ['Start', 'البداية'], '', 1], ['add', ['Add', 'أضف'], '', 1]], r: [['result', ['Result', 'الناتج'], '', 1]], x: 1, y: 0 }
+    },
+    unitcircle: {
+      home: ['Pin a paper drinking straw at the centre of a circle drawn with a compass. Turn it to 30°, 45°, and 90° and measure how high its tip rises above the horizontal line.', 'ثبّت مصاصة ورقية في مركز دائرة مرسومة بالفرجار. أدرها إلى ٣٠° و٤٥° و٩٠° وقِس ارتفاع طرفها فوق الخط الأفقي.'],
+      lab: { c: [['angle', ['Angle', 'الزاوية'], '°', 1]], r: [['sin', ['sin', 'جا'], '', .01], ['cos', ['cos', 'جتا'], '', .01]], x: 0, y: 0 }
+    },
+    tangent: {
+      home: ['Draw a smooth hill curve on paper and lay a clear plastic ruler so it touches just one point on the hill. Slide it over the top and feel where it sits completely level.', 'ارسم منحنى تل ناعم على ورقة وضع مسطرة شفافة تلامس نقطة واحدة منه؛ حرّكها نحو القمة لتشعر أين تستوي تمامًا.'],
+      lab: { c: [['x', ['x', 'x'], '', .05], ['@sel', ['Curve', 'المنحنى'], '', 1, ['x²/2−1', '2 sin x', 'x³/6−x']]], r: [['slope', ['Slope f′(x)', 'الميل'], '', .01]], x: 0, y: 0 }
+    },
+    riemann: {
+      home: ['Trace a leaf onto squared paper. Count the whole squares inside it, then try again on finer graph paper to see the estimate tighten.', 'ارسم حدود ورقة شجر على ورق مربعات، وعدّ المربعات الكاملة داخلها، ثم كرر على مربعات أصغر لترى التقدير أدق.'],
+      lab: { c: [['n', ['Rectangles n', 'المستطيلات'], '', 1]], r: [['estimate', ['Estimate', 'التقدير'], '', .01], ['error', ['Error', 'الخطأ'], '', .01]], x: 0, y: 0 }
+    },
+    matrix: {
+      home: ['Draw a 2 cm square on a clean kitchen sponge and gently press the top sideways: notice how the shape turns into a slanted parallelogram with the same area.', 'ارسم مربعًا على إسفنجة وادفع أعلاه جانبيًا برفق: يتحول إلى متوازي أضلاع بالمساحة نفسها.'],
+      lab: { c: [['a', ['a', 'a'], '', .1], ['b', ['b', 'b'], '', .1], ['c', ['c', 'c'], '', .1], ['d', ['d', 'd'], '', .1]], r: [['determinant', ['Det', 'المحدد'], '', .01], ['area', ['Area', 'المساحة'], '', .01]], x: 0, y: 0 }
+    },
+    chance: {
+      home: ['Roll a real die 12 times and tally each face. Then roll it 60 times and compare how much closer each number gets to one sixth.', 'ارمِ نردًا حقيقيًا ١٢ مرة وسجّل النتائج، ثم ارمه ٦٠ مرة وقارن مدى اقتراب كل وجه من السدس.'],
+      lab: { c: [['rolls', ['Rolls', 'الرميات'], '', 1]], r: [['sixPct', ['Sixes %', 'نسبة الستة'], '%', .1]], x: 0, y: 0 }
+    },
+    bayes: {
+      home: ['Put 1 red bean and 99 white beans in a jar. Imagine a test that spots the red bean every time, yet mistakenly flags 1 in 20 white beans. Count how many flagged beans are actually white.', 'ضع حبة حمراء و٩٩ بيضاء في برطمان. تخيل فحصًا يصيب الحمراء ويخطئ في ١ من كل ٢٠ بيضاء، وعدّ كم من الحبات المعلّمة بيضاء في الحقيقة.'],
+      lab: { c: [['ill per 1000', ['Ill / 1000', 'المرضى/١٠٠٠'], '', 1], ['test accuracy %', ['Accuracy', 'الدقة'], '%', 1]], r: [['chance', ['Chance ill', 'احتمال المرض'], '%', .1]], x: 0, y: 0 }
+    },
+    girih: {
+      home: ['Draw a circle with a compass, step the compass radius around the edge six times to mark 6 even points, and connect every second point to draw a crisp six-pointed star.', 'ارسم دائرة بالفرجار وقسّم محيطها ست مرات بنصف القطر نفسه، ثم صل كل نقطة بالتي بعد التالية لصنع نجمة سداسية متقنة.'],
+      lab: { c: [['points', ['Points', 'الرؤوس'], '', 1], ['step', ['Step', 'الخطوة'], '', 1]], r: [['turn angle', ['Turn angle', 'زاوية الدوران'], '°', .1]], x: 0, y: 0 }
+    },
+    steps: {
+      home: ['Write two numbers you want as roots, say 2 and 5, expand (x − 2)(x − 5) = x² − 7x + 10, and check that b² − 4ac comes out a perfect square.', 'اختر جذرين مثل ٢ و٥، وفكّ (x − 2)(x − 5) = x² − 7x + 10، وتحقق أن المميز يخرج مربعًا كاملًا.'],
+      lab: { c: [['a', ['a', 'a'], '', 1], ['b', ['b', 'b'], '', 1], ['c', ['c', 'c'], '', 1]], r: [['discriminant', ['Discriminant', 'المميز'], '', 1], ['roots', ['Real roots', 'الجذور'], '', 1]], x: 1, y: 0 }
+    },
+    binary: {
+      home: ['Write 1, 2, 4, 8, 16 on five index cards. Flip cards face-up or face-down to make your age and every number from 1 to 31.', 'اكتب ١، ٢، ٤، ٨، ١٦ على خمس بطاقات، واقلبها وجهًا أو ظهرًا لتصنع عمرك وكل عدد من ١ إلى ٣١.'],
+      lab: { c: [['bitsOn', ['Bits on', 'خانات مضاءة'], '', 1]], r: [['decimal', ['Decimal', 'عشري'], '', 1]], x: 0, y: 0 }
+    },
+    gates: {
+      home: ['Make a human AND gate with two family members: each holds up a hand for 1 or lowers it for 0, and a third person claps only when both hands are up.', 'اصنع بوابة AND مع فردين من الأسرة: يرفع كل منهما يده للـ١ أو يخفضها للـ٠، ويصفّق الثالث فقط حين ترتفع اليدان معًا.'],
+      lab: { c: [['A', ['A', 'A'], '', 1], ['B', ['B', 'B'], '', 1], ['@sel', ['Gate', 'البوابة'], '', 1, ['AND', 'OR', 'XOR', 'NAND', 'NOT']]], r: [['output', ['Output', 'المخرج'], '', 1]], x: 2, y: 0 }
+    },
+    sort: {
+      home: ['Shuffle 8 numbered cards face-up. First sort them by swapping neighbours only (bubble), then split into two piles of 4, sort each, and merge them while counting comparisons.', 'اخلط ٨ بطاقات مرقمة؛ رتبها أولًا بتبديل المتجاورات فقط، ثم قسّمها مجموعتين من ٤ وادمجها مع عدّ المقارنات.'],
+      lab: { c: [['@sel', ['Method', 'الطريقة'], '', 1, [['Bubble', 'فقاعي'], ['Merge', 'دمج']]]], r: [['comparisons', ['Comparisons', 'المقارنات'], '', 1]], x: 0, y: 0 }
+    },
+    path: {
+      home: ['Draw a 6 × 6 grid on paper, shade a few wall squares, mark S and G, and write 1 in every neighbour of S, then 2 in their neighbours, until you reach G.', 'ارسم شبكة ٦ × ٦ وظلّل بعض الجدران، واكتب ١ في الجيران المباشرين للبداية ثم ٢ في جيرانهم حتى تصل للهدف.'],
+      lab: { c: [['walls', ['Walls', 'الجدران'], '', 1]], r: [['path length', ['Path length', 'طول الطريق'], '', 1], ['searched', ['Searched', 'المبحوثة'], '', 1]], x: 0, y: 0 }
+    },
+    descent: {
+      home: ['Set a marble near the rim of a cereal bowl and let it roll down to the lowest point. Notice how steep walls pull it fast and flat bottoms slow it down.', 'ضع كرة زجاجية قرب حافة وعاء عميق ودعها تتدحرج إلى أخفض نقطة؛ الجدران الحادة تسحبها سريعًا والقاع المستوي يبطئها.'],
+      lab: { c: [['learning rate', ['Step size', 'معدل التعلم'], '', .01]], r: [['loss', ['Loss', 'الخطأ'], '', .01], ['steps', ['Steps', 'الخطوات'], '', 1]], x: 0, y: 0 }
+    },
+    neuron: {
+      home: ['Scatter buttons of two colours on a table and lay a straight ruler between them. Then put one button of the other colour in the middle to see why one straight line cannot separate them.', 'انثر أزرارًا بلونين على طاولة وضع مسطرة مستقيمة بينهما، ثم ضع زرًا من اللون الآخر في الوسط لترى لماذا لا يكفي خط مستقيم واحد.'],
+      lab: { c: [['epochs', ['Epochs', 'الدورات'], '', 1], ['points', ['Points', 'النقاط'], '', 1]], r: [['accuracy', ['Accuracy', 'الدقة'], '%', 1]], x: 0, y: 0 }
+    },
+    gears: {
+      home: ['Turn a bicycle upside down and mark one link on the chain with chalk. Count how many times the back wheel turns for one full turn of the pedals in low gear and in high gear.', 'اقلب دراجة هوائية وعلّم نقطة على العجلة الخلفية؛ عدّ دورات العجلة مقابل دورة كاملة للدواسة في الترس المنخفض ثم المرتفع.'],
+      lab: { c: [['driver teeth', ['Driver teeth', 'أسنان الدافع'], '', 1], ['driven teeth', ['Driven teeth', 'أسنان المدفوع'], '', 1], ['input rpm', ['Input', 'الدخل'], 'rpm', 5]], r: [['speed', ['Output', 'الخرج'], 'rpm', .1], ['torque', ['Torque ×', 'العزم ×'], '', .01]], x: 1, y: 0 }
+    },
+    lever: {
+      home: ['Balance a 30 cm wooden ruler across a pencil at the 15 cm mark. Stack 4 coins at 5 cm from the centre and find where 2 coins on the other side bring it level.', 'وازن مسطرة خشبية ٣٠ سم فوق قلم رصاص عند ١٥ سم. ضع ٤ عملات على بعد ٥ سم وجد أين توضع عملتان في الجهة الأخرى لتتوازن.'],
+      lab: { c: [['left force', ['Left F', 'قوة اليسار'], 'N', 5], ['left distance', ['Left d', 'بعد اليسار'], 'm', 1], ['right force', ['Right F', 'قوة اليمين'], 'N', 5], ['right distance', ['Right d', 'بعد اليمين'], 'm', 1]], r: [['left moment', ['Left M', 'عزم اليسار'], 'N m', 1], ['right moment', ['Right M', 'عزم اليمين'], 'N m', 1]], x: 3, y: 1 }
+    },
+    beam: {
+      home: ['Lay a plastic ruler flat across two books and press the middle with one finger. Now turn the exact same ruler on its thin edge and press again to feel the huge jump in stiffness.', 'ضع مسطرة بلاستيكية مسطحة بين كتابين واضغط منتصفها بإصبعك، ثم أقم المسطرة نفسها على حافتها الرفيعة واضغط مجددًا لتشعر بالفرق الهائل في الصلابة.'],
+      lab: { c: [['load', ['Load', 'الحمل'], 'N', 5], ['span', ['Span', 'الطول'], 'm', 1], ['depth', ['Depth', 'العمق'], 'mm', 1], ['width', ['Width', 'العرض'], 'mm', 1]], r: [['bending', ['Sag', 'الانحناء'], 'mm', .1], ['stiffness', ['Stiffness I', 'الصلابة'], '', 1]], x: 2, y: 0 }
+    },
+    pid: {
+      home: ['Pour water from a jug to an exact line on a glass: you pour fast when far from the line (P), slow down as you near it (D), and add final drops to hit the mark (I).', 'اسكب ماءً إلى علامة محددة على كوب: تصب سريعًا حين تكون بعيدًا (P)، وتبطئ عند الاقتراب (D)، وتضيف قطرات أخيرة لتبلغ العلامة (I).'],
+      lab: { c: [['Kp', ['Kp', 'Kp'], '', .1], ['Ki', ['Ki', 'Ki'], '', .05], ['Kd', ['Kd', 'Kd'], '', .05]], r: [['overshoot', ['Overshoot', 'التجاوز'], '%', 1], ['final', ['Final', 'النهائي'], '', .01]], x: 0, y: 0 }
+    },
+    letters: {
+      home: ['Write a short Arabic word like مسجد or سلام on a card, then cut cleanly between every letter to see which letters changed shape to reach their neighbours.', 'اكتب كلمة عربية قصيرة مثل «مسجد» أو «سلام» على بطاقة، ثم تأمل أين يتصل كل حرف وأين ينقطع.'],
+      lab: { c: [['letters', ['Letters', 'الحروف'], '', 1]], r: [['pieces', ['Joined pieces', 'المقاطع'], '', 1]], x: 0, y: 0 }
+    }
+  };
+  Object.keys(META).forEach(function (id) {
+    if (!G[id]) return;
+    G[id].home = META[id].home;
+    G[id].lab = META[id].lab;
+  });
 })(GUIDE);
 
-/* Guided investigation in the simulation workbench. */
-/* the guided investigation: the idea, then for each step a prediction, one thing to try (checked from ST), and why */
-window.mountGuide=function(id,box,ST,L,AR){var G=window.GUIDE[id];var i=0,pick=-1,timer=null,done=false,baseB={};
-  var snapB=function(){baseB={};Object.keys(ST.b).forEach(function(k){baseB[k]=ST.b[k]})};
-  var api={v:function(k){return ST.v[k]},t:function(k){return ST.o[k]||''},ns:function(k){return(String(ST.o[k]||'').replace(/\u2212/g,'-').match(/-?\d+(\.\d+)?/g)||[]).map(Number)},o:function(k){var n=api.ns(k);return n.length?n[0]:NaN},b:function(k){return Math.max(0,(ST.b[k]||0)-(baseB[k]||0))},seen:function(k,f){return(ST.h[k]||[]).some(f)}};
-  Object.defineProperty(api,'sel',{get:function(){return ST.sel}});
-  function esc(t){t=String(t).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]});return AR?t.replace(/[A-Za-zα-ωΑ-Ωθλπ√∫Σ(\[][A-Za-z0-9α-ωΑ-Ωθλπ√∫Σ²³⁰-⁹₀-₉ =+\-−×÷·.,/()\[\]'′]*[A-Za-z0-9α-ωΑ-Ωθλπ²³⁰-⁹₀-₉)\]]/g,function(m){return '<bdi dir="ltr">'+m+'</bdi>'}):t}
-  function order(n){var a=[];for(var k=0;k<n;k++)a.push(k);for(k=n-1;k>0;k--){var j=(id.length*7+i*13+k*5)%(k+1),t=a[k];a[k]=a[j];a[j]=t}return a}
-  box.setAttribute('aria-label',L(['Guided investigation','التجربة الموجّهة']));
-  box.innerHTML='<details class="gd-idea"><summary><small>'+esc(L(['The idea','الفكرة']))+'</small></summary><p>'+esc(L(G.idea))+'</p></details><div class="gd-card"></div>';
-  var card=box.querySelector('.gd-card');
-  function prog(){
-    return '<div class="gd-prog" role="progressbar" aria-label="'+esc(L(['Investigation progress','تقدّم التجربة']))+'" aria-valuemin="0" aria-valuenow="'+(i+(done&&i<G.steps.length?1:0))+'" aria-valuemax="'+G.steps.length+'">'+
-      G.steps.map(function(x,k){return '<i class="'+(k<i||(k===i&&done)?'on':'')+'"></i>'}).join('')+'</div>';
+/* Guided investigation in the simulation workbench (used when a simulation runs standalone or inside a lesson). */
+window.mountGuide = function (id, box, ST, L, AR) {
+  var G = window.GUIDE[id]; if (!G) return;
+  var i = 0, pick = -1, timer = null, done = false, baseB = {}, baseH = {}, baseSel = null;
+  var snapB = function () {
+    baseH = {}; Object.keys(ST.h).forEach(function (k) { baseH[k] = ST.h[k].length; });
+    baseB = {}; Object.keys(ST.b).forEach(function (k) { baseB[k] = ST.b[k]; });
+    baseSel = ST.sel;
+  };
+  var interacted = function () {
+    if (ST.sel !== baseSel) return true;
+    var hs = Object.keys(ST.h).some(function (k) { return (ST.h[k] || []).length > (baseH[k] || 0); });
+    if (hs) return true;
+    return Object.keys(ST.b).some(function (k) { return (ST.b[k] || 0) > (baseB[k] || 0); });
+  };
+  var api = {
+    v: function (k) { return ST.v[k]; },
+    t: function (k) { return ST.o[k] || ''; },
+    ns: function (k) { return (String(ST.o[k] || '').replace(/\u2212/g, '-').match(/-?\d+(\.\d+)?/g) || []).map(Number); },
+    o: function (k) { var n = api.ns(k); return n.length ? n[0] : NaN; },
+    b: function (k) { return Math.max(0, (ST.b[k] || 0) - (baseB[k] || 0)); },
+    seen: function (k, f) { return (ST.h[k] || []).slice(baseH[k] || 0).some(f); }
+  };
+  Object.defineProperty(api, 'sel', { get: function () { return ST.sel; } });
+  function esc(t) { t = String(t).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); return AR ? t.replace(/[A-Za-zα-ωΑ-Ωθλπ√∫Σ(\[][A-Za-z0-9α-ωΑ-Ωθλπ√∫Σ²³⁰-⁹₀-₉ =+\-−×÷·.,/()\[\]'′]*[A-Za-z0-9α-ωΑ-Ωθλπ²³⁰-⁹₀-₉)\]]/g, function (m) { return '<bdi dir="ltr">' + m + '</bdi>'; }) : t; }
+  function order(n) { var a = []; for (var k = 0; k < n; k++) a.push(k); for (k = n - 1; k > 0; k--) { var j = (id.length * 7 + i * 13 + k * 5) % (k + 1), t = a[k]; a[k] = a[j]; a[j] = t; } return a; }
+  box.setAttribute('aria-label', L(['Guided investigation', 'التجربة الموجّهة']));
+  box.innerHTML = '<details class="gd-idea"><summary><small>' + esc(L(['The idea', 'الفكرة'])) + '</small></summary><p>' + esc(L(G.idea)) + '</p></details><div class="gd-card"></div>';
+  var card = box.querySelector('.gd-card');
+  function prog() {
+    return '<div class="gd-prog" role="progressbar" aria-label="' + esc(L(['Investigation progress', 'تقدّم التجربة'])) + '" aria-valuemin="0" aria-valuenow="' + (i + (done && i < G.steps.length ? 1 : 0)) + '" aria-valuemax="' + G.steps.length + '">' +
+      G.steps.map(function (x, k) { return '<i class="' + (k < i || (k === i && done) ? 'on' : '') + '"></i>'; }).join('') + '</div>';
   }
-  function draw(){
+  function draw() {
     clearInterval(timer);
-    // Experiment controls keep focus even when a reading completes a test.
-    var moveFocus=card.contains(document.activeElement),target;
-    if(i>=G.steps.length){
-      card.innerHTML=prog()+'<div class="gd-q">'+esc(L(['You have found it all.','وجدتها كلها.']))+'</div><p class="gd-real">'+esc(L(G.real))+'</p><div class="gd-acts"><button id="gd-again">'+esc(L(['Again','من جديد']))+'</button></div>';
-      target=card.querySelector('#gd-again');
-      target.onclick=function(){i=0;pick=-1;done=false;snapB();draw()};
-      if(moveFocus)target.focus();
-      try{parent.postMessage({miftahLab:id,done:true},'*')}catch(e){}
+    var moveFocus = card.contains(document.activeElement), target;
+    if (i >= G.steps.length) {
+      card.innerHTML = prog() + '<div class="gd-q">' + esc(L(['You have tested every step.', 'اختبرت كل الخطوات.'])) + '</div><p class="gd-real">' + esc(L(G.real)) + '</p><div class="gd-acts"><button id="gd-again">' + esc(L(['Try again', 'من جديد'])) + '</button></div>';
+      target = card.querySelector('#gd-again');
+      target.onclick = function () { i = 0; pick = -1; done = false; snapB(); draw(); };
+      if (moveFocus) target.focus();
+      try { parent.postMessage({ miftahLab: id, done: true }, '*'); } catch (e) {}
       return;
     }
-    var st=G.steps[i],ord=order(st.o.length);
-    var h=prog()+'<span class="gd-n">'+esc(L(['Investigation ','تجربة ']))+(i+1)+' / '+G.steps.length+'</span><div class="gd-q">'+esc(L(st.q))+'</div>';
-    if(pick<0){
-      h+='<div class="gd-opts">'+ord.map(function(k){return '<button data-k="'+k+'">'+esc(L(st.o[k]))+'</button>'}).join('')+'</div><p class="gd-real">'+esc(L(['Predict first, then test it.','توقّع أولًا ثم اختبر.']))+'</p>';
-    }else{
-      h+='<div class="gd-opts"><button class="pick" disabled>'+esc(L(st.o[pick]))+'</button></div>';
-      h+=done?'<div class="gd-why" tabindex="-1"><b class="'+(pick===0?'':'miss')+'">'+esc(L(pick===0?['Your prediction was right.','توقّعك صحيح.']:['Not what you predicted: that is what experiments are for.','ليس كما توقعت: لهذا نجرّب.']))+'</b>'+esc(L(st.why))+'</div><div class="gd-acts"><button class="on" id="gd-next">'+esc(L(i+1<G.steps.length?['Next','التالي']:['Finish','إنهاء']))+'</button></div>'
-        :'<div class="gd-do" tabindex="-1"><span class="gd-dot"></span><span>'+esc(L(st.go))+'</span></div>';
+    var st = G.steps[i], ord = order(st.o.length);
+    var h = prog() + '<span class="gd-n">' + esc(L(['Investigation ', 'تجربة '])) + LAB.num(i + 1, AR) + ' / ' + LAB.num(G.steps.length, AR) + '</span><div class="gd-q">' + esc(L(st.q)) + '</div>';
+    if (pick < 0) {
+      h += '<div class="gd-opts">' + ord.map(function (k) { return '<button data-k="' + k + '">' + esc(L(st.o[k])) + '</button>'; }).join('') + '</div><p class="gd-real">' + esc(L(['Choose what you think first. Then test it.', 'اختر ما تتوقّعه أولًا، ثم اختبره على المنضدة.'])) + '</p>';
+    } else {
+      h += '<div class="gd-opts"><button class="pick" disabled>' + esc(L(st.o[pick])) + '</button></div>';
+      h += done ? '<div class="gd-why" tabindex="-1"><b class="' + (pick === 0 ? '' : 'miss') + '">' + esc(L(pick === 0 ? ['You were right.', 'توقّعك طابق ما حدث.'] : ['Not what you expected. That is why we test.', 'مختلف عمّا توقّعت، ولهذا نجري التجربة.'])) + '</b>' + esc(L(st.why)) + '</div><div class="gd-acts"><button class="on" id="gd-next">' + esc(L(i + 1 < G.steps.length ? ['Next', 'التالي'] : ['Finish', 'إنهاء'])) + '</button></div>'
+        : '<div class="gd-do" tabindex="-1"><span class="gd-dot"></span><span>' + esc(L(st.go)) + '</span></div>';
     }
-    card.innerHTML=h;
-    [].forEach.call(card.querySelectorAll('[data-k]'),function(b){
-      b.onclick=function(){pick=+b.dataset.k;snapB();draw()};
+    card.innerHTML = h;
+    [].forEach.call(card.querySelectorAll('[data-k]'), function (b) {
+      b.onclick = function () { pick = +b.dataset.k; snapB(); draw(); };
     });
-    var nx=card.querySelector('#gd-next');
-    if(nx)nx.onclick=function(){i++;pick=-1;done=false;snapB();draw()};
-    target=card.querySelector('[data-k],.gd-do,.gd-why');
-    if(moveFocus&&target)target.focus();
-    if(pick>=0&&!done)timer=setInterval(function(){
-      var ok=false;try{ok=!!st.ok(api)}catch(e){}
-      if(ok){done=true;draw()}
-    },300);
+    var nx = card.querySelector('#gd-next');
+    if (nx) nx.onclick = function () { i++; pick = -1; done = false; snapB(); draw(); };
+    target = card.querySelector('[data-k],.gd-do,.gd-why');
+    if (moveFocus && target) target.focus();
+    if (pick >= 0 && !done) timer = setInterval(function () {
+      if (!st.observe && !interacted()) return;
+      var ok = false; try { ok = !!st.ok(api); } catch (e) {}
+      if (ok) { done = true; draw(); }
+    }, 280);
   }
   draw();
 };

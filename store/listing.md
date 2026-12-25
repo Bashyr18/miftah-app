@@ -20,7 +20,7 @@ Privacy policy (both stores): **https://bashyr18.github.io/miftah-app/privacy/**
 
 Every skill is a key. Every lesson is a door.
 
-Miftāḥ is a complete Islamic homeschool for children aged 2 to 18, in English and Arabic. Each day your child gets one short, balanced path: Qurʾān first, then Arabic, Living Islam, maths, English, science and the wider world, with movement breaks and things to do away from the screen.
+Miftāḥ helps families teach children aged 2 to 18 at home, in English and Arabic. Use it alongside adult guidance, books and practical work. Each day your child gets one short, balanced path: Qurʾān first, then Arabic, Living Islam, maths, English, science and the wider world, with movement breaks and things to do away from the screen.
 
 QURʾĀN, HANDLED WITH CARE
 • The text comes byte for byte from Tanzil. It is never clipped, scrambled or turned into a game.
@@ -58,7 +58,7 @@ No music and no chimes. Nothing drawn has a face, and prophets, angels and Compa
 
 كل مهارة مفتاح، وكل درس باب.
 
-مفتاح مدرسة إسلامية منزلية كاملة للأطفال من عمر سنتين إلى ١٨ سنة، بالعربية والإنجليزية. كل يوم يجد طفلك طريقًا قصيرًا متوازنًا: القرآن أولًا، ثم العربية والإسلام في الحياة والرياضيات والإنجليزية والعلوم والعالم من حولنا، مع فترات حركة وأنشطة بعيدًا عن الشاشة.
+يساعد مفتاح الأُسَر على تعليم الأطفال في المنزل من عمر سنتين إلى ١٨ سنة، بالعربية والإنجليزية. استخدموه مع توجيه الكبار والكتب والتطبيق العملي. كل يوم يجد طفلك طريقًا قصيرًا متوازنًا: القرآن أولًا، ثم العربية والإسلام في الحياة والرياضيات والإنجليزية والعلوم والعالم من حولنا، مع فترات حركة وأنشطة بعيدًا عن الشاشة.
 
 القرآن بعناية
 • النص من «تنزيل» حرفًا بحرف، لا يُقتطع ولا يُبعثر ولا يتحوّل إلى لعبة.

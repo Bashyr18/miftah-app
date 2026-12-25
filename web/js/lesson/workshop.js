@@ -65,7 +65,7 @@
       start: 1, choices: [['− Row','احذف صفًا'],['+ Row','أضف صفًا']],
       move: function (x, i) { return Math.max(1,Math.min(5,x+(i?1:-1))); },
       draw: function (x) { return '<div class="ws-tiles" style="width:min(100%,' + cols*23 + 'px)">' + row(x, function () { return cells(cols,cols); }) + '</div><b>' + x + ' × ' + cols + ' = ' + x*cols + '</b>'; },
-      read: function (x) { return pair(x + ' rows, ' + x*cols + ' tiles.', 'عدد الصفوف ' + x + '، وعدد البلاطات ' + x*cols + '.'); },
+      read: function (x) { return pair(x + (x === 1 ? ' row, ' : ' rows, ') + x*cols + ' tiles.', 'عدد الصفوف ' + x + '، وعدد البلاطات ' + x*cols + '.'); },
       solved: function (x) { return x === 3; },
       why: area ? ['Count the squares inside for area. Trace the outside edge for perimeter.', 'عدّ المربعات بالداخل للمساحة. تتبّع الحافة الخارجية للمحيط.'] : ['One more row adds a whole group each time.', 'كل صف جديد يضيف مجموعة كاملة.'],
       next: ['Turn the floor a quarter turn. How many rows are there now? Did you add a tile?', 'أدر الأرضية ربع دورة. كم صفًا لديك الآن؟ هل أضفت بلاطة؟']
@@ -293,10 +293,15 @@
   };
   Workshop.offer = function (run, inner) {
     var s=run.step, id=run.o.skill, spec=find(id);
-    if (!spec || run.st===0 || run.o.exam || s.noHelp || run.o.mode!=='lesson' || (s.ph!=='meet' && s.ph!=='try')) return;
+    if (run.st===0 || run.o.exam || s.noHelp || run.o.mode!=='lesson' || (s.ph!=='meet' && s.ph!=='try')) return;
     // Let prediction, writing, simulations and speech keep their own input surfaces.
-    var first = run.o.steps.find(function (step) { return (step.ph==='meet' || step.ph==='try') && !/^(sim|predict|work)$/.test(step.k); });
+    var first = run.o.steps.find(function (step) { return (step.ph==='meet' || step.ph==='try') && !/^(sim|predict|work|look|scene)$/.test(step.k); })
+      // A lesson that teaches with one moving picture and then asks: the bench belongs under that picture.
+      || run.o.steps.find(function (step) { return step.k==='scene' && step.ph==='meet'; });
     if (s!==first) return;
+    Studio.lesson(run,inner);
+    // One way out of a picture is enough.
+    if (!spec || (s.k==='scene' && inner.querySelector('.studio-open'))) return;
     var card=inner.querySelector('.tch');
     if (card) {
       var room = C.rooms[C.skill(id).room];
@@ -368,7 +373,7 @@
   Workshop.guide = function (pid,id) {
     if (!A.grownOpen() || !A.profile(pid)) return;
     var sk=C.skill(id); if (!sk || !prompts[sk.room]) return;
-    var set=prompts[sk.room], spec=find(id), p=A.profile(pid), stage=A.stage(p);
+    var set=prompts[sk.room], activity=Casework.get(id), spec=find(id), p=A.profile(pid), stage=A.stage(p);
     var concept=Workshop.foundation(sk);
     var pre=concept ? [concept] : (sk.needs || []).map(C.skill).filter(Boolean);
     var gap=pre.find(function (s) { return !M.met(s.id,pid); });
@@ -383,13 +388,16 @@
       stage===2 ? ['Ask them to draw the tricky step. If they copy, hide the example and change one detail.', 'اطلب رسم الخطوة الصعبة. عند التقليد أخفِ المثال وغيّر تفصيلًا واحدًا.'] :
       ['Ask them to defend one step. If stuck, model just that step, then let them finish.', 'اطلب تبرير خطوة واحدة. إن تعثّروا اعرض تلك الخطوة فقط واترك لهم إكمال الحل.'];
     var html='<div class="teacher-guide"><small>' + esc(p.name) + ' · ' + text(C.rooms[sk.room].name) + '</small>' +
+      Studio.link(id,pid) + Studio.summary(pid,id) +
+      (Revisit.get(id) ? part(['New situation','موقف جديد'],L(Revisit.get(id).task)) + part(['Check together','تحقّقا معًا'],L(Revisit.get(id).adult)) : '') +
       part(['Before you start','قبل البدء'],start) +
       part(['Model it','اعرض مثالًا'],L(spec ? spec.ask : set[0])) +
       (spec ? Workshop.link(id) : reading ? '<blockquote dir="auto">' + esc(reading.speak) + '</blockquote>' : example ? '<blockquote>' + text(example.p) + '</blockquote>' : '') +
-      part(['Listen for reasoning','استمع للتفسير'],(spec ? L(spec.why)+' ' : '')+L(check)) +
-      part(['Tomorrow, without hints','غدًا دون تلميحات'],L(spec ? spec.next : set[1])) +
+      part(['Listen for reasoning','استمع للتفسير'],(activity && activity.why ? L(activity.why)+' ' : spec ? L(spec.why)+' ' : '')+L(check)) +
+      part(['Tomorrow, without hints','غدًا دون تلميحات'],L(activity ? activity.task : spec ? spec.next : set[1])) +
+      '<button class="btn sec wide" data-a="bk-board" data-s="' + esc(id) + '">' + A.icon('pen', 20) + esc(L(['Teach on the board', 'اشرح على السبورة'])) + '</button>' +
       '<button type="button" class="btn sec wide" data-a="lib-sources" data-room="'+esc(sk.room)+'">'+text(['Resources for this subject','موارد هذه المادة'])+'</button>' +
-      '<small>' + text(['Rehearsal only. This does not change progress.', 'للتدرّب فقط. لا يغيّر سجلّ التقدّم.']) + '</small></div>';
+      '<small>' + text(['This is only practice. It does not change their record.', 'للتدرّب فقط. لا يغيّر سجلّ التقدّم.']) + '</small></div>';
     A.sheet(L(sk.title),html,null,{stack:true});
   };
   A.acts['ws-guide'] = function (b) { Workshop.guide(b.dataset.p,b.dataset.s); };

@@ -31,6 +31,111 @@ function boot(stored, iso) {
 const year = 2026;
 const kid = (age, id) => ({ id: id || 'c1', name: 'Amina', by: year - age, bm: 1, g: 'f', hue: 'emerald', since: '2026-11-05' });
 
+{ /* Preserve source information on every teaching surface. */
+  const t = boot({ profiles:[kid(9)], cur:'c1' }, '2026-11-05T09:00:00');
+  const {w,A} = t, {C,I,Library} = w;
+  const host = w.document.createElement('div');
+  for (const lang of ['en','ar']) {
+    A.S.lang = lang;
+    host.innerHTML = I.ayahHtml(1,1,3);
+    ok(host.querySelectorAll('.bsm').length === 1 && host.querySelector('.bsm').textContent.startsWith(w.QURAN.q[1].v[0][1]), 'numbered opening on its own line');
+    ok(!I.ayahHtml(1,2,3).includes('class="bsm"'), 'no extra opening in an excerpt');
+    for (const d of [...Object.values(w.DUA),...Object.values(w.SAY),...Object.values(w.HAD)]) {
+      host.innerHTML = I.evidenceHtml(d);
+      ok(host.querySelector('.ref').textContent.includes(lang === 'ar' ? d.refa : d.ref), 'evidence reference '+d.ref);
+      ok(!!host.querySelector('.tx-l') === (lang === 'en'), 'translation labelled '+d.ref);
+    }
+    const home = C.skill('d.du.home');
+    ok(Library.frames(home).join('').includes('2018a') && !home.meet.some(s=>s.dua==='in'), 'home teaching uses verified guidance');
+    ok(C.nursery['n.in'].child.kind === 'greet', 'adult-led greeting');
+    const salah = C.skill('d.salah');
+    for (const step of salah.meet.filter(s=>s.say)) {
+      I.pose({step,el:host,done(){}});
+      ok(host.querySelector('.ref')?.textContent === I.sourceLabel(w.SAY[step.say]), 'prayer pose citation '+step.say);
+    }
+    for (const id of ['d.salah','d.du.home','d.du.toilet']) {
+      const sk=C.skill(id);
+      for(let i=0;i<12;i++) {
+        const q=sk.solo(A.rng(i));
+        ok(q.o.filter(o=>o.ok).length===1 && new Set(q.o.map(o=>A.L(o.t))).size === q.o.length, id+' unique options');
+      }
+    }
+  }
+  ok(t.errors.length===0, 'source display '+t.errors[0]);
+  w.close();
+}
+
+{ /* Regression set from the 2.10.0 three-seed inventory. Keep the reference list independent of registration. */
+  const t = boot({ profiles: [kid(10)], cur: 'c1' }, '2026-11-05T09:00:00');
+  const { w, A } = t, { Casework, C, Player, Library } = w;
+  const expected = [
+    'a7.rd0', 'a7.rd1', 'a7.rd2', 'x9a.time', 'a10.unvoc', 'a11.balagha', 'a11.igcse', 'ar12.hal',
+    'a13.poetry', 'a12.hadith', 'a14a.speak', 'a13a.dict', 'c14a.turath', 'd4.mistake', 'd4.salah', 'd4.wudu',
+    'd4.zakatwho', 'd5.badr', 'd5.halal', 'dy5.ikhlas', 'd5.truth', 'd5.uhud', 'dy5.words', 'dy6.envy',
+    'd6.riba', 'd6.quran', 'd6.makki', 'd6.salah', 'd6.sources', 'dy7.sins', 'd7.hayaa', 'dy7.tawbah',
+    'dy7.umrah', 'x9d.prophets', 'x9d.caliphs', 'x10d.parents', 'x10d.adab', 'x10d.women', 'd11.marriage', 'c13d.usul',
+    'a14d.work', 'a13d.bio', 'a13d.sources', 'a14d.life', 'c14d.marriage', 'en4.jazari', 'en5.clock', 'en6.gears',
+    'x9l.conflict', 'x9l.online', 'c14l2.friends', 'm14.khwarizmi', 's5.adapt', 's5.digest', 's6.atoms', 's6.breath',
+    's6.cells', 's6.table', 's6.germs', 's6.ecosystem', 's6.food', 's7.biruni', 's7.zahrawi', 'b9.repro',
+    'b9.evolve', 'w5.crusades', 'w5.mongols', 'w6.slavery', 'w6.wars', 'w6.fair', 'w7.climate', 'w7.law'
+  ];
+  const practical = C.list.filter(sk => Casework.get(sk.id) && !Casework.get(sk.id).pairs);
+  ok(practical.length === 58, 'short lessons have practical follow-ups');
+  for (const lang of ['en', 'ar']) {
+    A.S.lang = lang;
+    for (const id of expected.concat(practical.map(s => s.id))) {
+      const sk = C.skill(id), spec = Casework.get(id);
+      const name = lang + ' ' + id;
+      const frames = Library.frames(sk);
+      ok(frames.at(-1).includes(A.esc(A.L(spec.task))), name + ' offline application');
+      const old = Player.compose(sk, A.rng(15), { applied:true, recall:null });
+      ok(!old.some(s => s.k === 'connections' || s.t === spec.task), name + ' old bookmark');
+      const resumed = Player.compose(sk, A.rng(15), { applied:true, casework:true, look:true, full:true, book:true, recall:null });
+      ok(resumed.filter(s => s.k === 'mission' && s.t === spec.task).length === 1, name + ' one practical task on resume');
+      if (!expected.includes(id)) continue;
+      const unique = values => new Set(values.map(A.L).filter(v => typeof v === 'string' && v.trim())).size === 3;
+      ok(spec.pairs.length === 3 && unique(spec.pairs.map(p => p[0])) && unique(spec.pairs.map(p => p[1])) && unique(spec.answers), name + ' unambiguous keys');
+      ok(frames.some(f => f.includes('case-map')) && !frames.some(f => f.includes(A.esc(A.L(spec.prompt)))), name + ' model without test question');
+      const exam = Casework.probe(sk, A.rng(7), 1);
+      ok(exam.p === spec.prompt && !exam.after && !exam.show && !exam.hint && exam.o.filter(o => o.ok).length === 1, name + ' second probe, no coaching');
+      for (const seed of [15, 71, 911]) {
+        const steps = Player.compose(sk, A.rng(seed));
+        const solo = steps.filter(s => s.ph === 'solo');
+        ok(solo.length >= 3 && solo.filter(s => s.k === 'connections').length === 1 &&
+          solo.at(-1).after === spec.why && solo.filter(s => A.L(s.p) === A.L(spec.prompt)).length === 1, name + ' distinct practice ' + seed);
+        if (seed === 15) ok(steps.map(s => s.k).join() === resumed.map(s => s.k).join(), name + ' new bookmark keeps order');
+      }
+    }
+  }
+  A.S.lang = 'en';
+  const host = w.document.createElement('section'), id = 's6.cells', sk = C.skill(id), spec = Casework.get(id);
+  w.document.body.append(host);
+  const start = (step,at) => Player.start(host,{steps:[step],skill:id,mode:'lesson',rng:A.rng(15),track:{skill:id,casework:true,seed:15},at});
+  const match = { ...Casework.check(spec), ph:'solo' };
+  function answer(correct) {
+    const cue = host.querySelector('.case-cue bdi').textContent;
+    const value = A.L(spec.pairs.find(p => A.L(p[0]) === cue)[1]);
+    [...host.querySelectorAll('.opt')].find(b => !b.disabled && (b.textContent === value) === correct).click();
+  }
+  start(match);
+  answer(true); answer(true);
+  ok(!A.D().resume?.solo, 'partial links do not score');
+  answer(true);
+  ok(A.D().resume.solo === 1 && A.D().resume.soloOk === 1, 'three independent responses earn one mark');
+  Player.stop(); start(match); answer(false);
+  const missed = A.D().resume;
+  Player.stop(); start(match,missed); answer(false); answer(false);
+  ok(host.querySelectorAll('.case-map dt').length === 3 && A.D().resume.solo === 1 && !A.D().resume.soloOk, 'misses persist across exit and full reveal');
+  Player.stop(); start(match); answer(false); answer(true); answer(true); answer(true);
+  ok(A.D().resume.solo === 1 && !A.D().resume.soloOk, 'corrected matching is assisted');
+  Player.stop(); start({...Casework.mission(sk,spec),ph:'make'},{i:0,solo:3,soloOk:2});
+  host.querySelector('[data-m="did"]').click();
+  ok(A.D().resume.solo === 3 && A.D().resume.soloOk === 2 && A.D().pending.some(p => p.skill === id), 'a pending claim cannot lift two thirds to a pass');
+  Player.stop();
+  ok(!t.errors.length, 'casework interactions raised no errors: ' + t.errors[0]);
+  w.close();
+}
+
 { /* School breaks share the planner without replacing today's working plan. */
   const t = boot({ profiles: [kid(8), kid(3, 'c2')], cur: 'c1' }, '2026-11-05T09:00:00');
   const { A, w } = t, { Flow, Plan } = w;
@@ -71,7 +176,7 @@ const kid = (age, id) => ({ id: id || 'c1', name: 'Amina', by: year - age, bm: 1
 /* fresh install */
 let T = boot(null, '2026-11-05T09:00:00');
 ok(T.A.route() === 'welcome' || T.w.location.hash.includes('welcome') , 'a new install opens on the welcome');
-ok(T.A.$('#wel-go') && (T.A.$('.wel-door') || T.A.$('.wel-plate')), 'the welcome scene shows the door and one way in');
+ok(T.A.$('#wel-go') && T.A.$('.thr-d') && T.A.$('.thr').hasAttribute('data-door'), 'the welcome scene shows the door and one way in');
 ok(T.errors.length === 0, 'no errors at start: ' + T.errors[0]);
 
 /* every room's lessons for a 6-year-old open */
@@ -315,7 +420,7 @@ T = boot({ profiles: [kid(6)], cur: 'c1' }, '2026-11-05T09:00:00');
   const { A, w } = T;
   T.go('lesson/m.bond5');
   A.D().resume = { skill: 'm.bond5', seed: 77, stop: null, i: 2, solo: 0, soloOk: 0, t: w.Date.now() };
-  T.go('home'); ok(/Carry on/.test(A.$('.hero').textContent), 'a left lesson is offered first');
+  T.go('home'); ok(/Carry on/.test(A.$('.hs-now').textContent), 'a left lesson is offered first');
   T.go('lesson/m.bond5'); ok(A.$('.pl'), 'and it reopens');
   ok(A.D().resume && A.D().resume.seed === 77, 'with the same questions');
   w.__t += 8 * 864e5; ok(A.resumeOf() === null, 'an old place is let go after a week');
@@ -348,7 +453,7 @@ T = boot({ profiles: [kid(9)], cur: 'c1' }, '2026-11-05T09:00:00');
   ok(small.some(s => s.t === 'hifz'), 'and the Qurʾān stays');
   ok(!Plan.over(), 'not over at the start');
   A.D().screen[A.day()] = 11 * 60000; ok(Plan.over(), 'over the limit is over');
-  T.go('rest'); ok(/rest/i.test(A.$('.wel-c').textContent), 'time to rest is said kindly');
+  T.go('rest'); ok(/rest/i.test(A.$('.rs').textContent), 'time to rest is said kindly');
   Plan.extend(15); ok(!Plan.over(), 'a grown-up can add time');
   ok(T.errors.length === 0, 'limits raised no errors: ' + T.errors[0]);
 }
@@ -523,7 +628,11 @@ T = boot({ profiles: [kid(6)], cur: 'c1' }, '2026-11-05T09:00:00');
     opt('W').click(); ok(P0.cur() && P0.cur().p, 'an exam accepts the answer');
     ok(!got, 'and carries on');
     S0.profiles[0].by = sv; P0.stop(); host.remove();
-    const K = M0 => M0.blank(); const k1 = K(w.M); w.M.apply(k1, { t: 1, k: 'forge', ok: true }); const D1 = 864e5; [1, 2, 3].forEach(n => w.M.apply(k1, { t: n * D1 * 2, k: 'recognition', ok: true, a: false })); ok(k1.proven, 'proven is reachable by recalling on separate later days');
+    const K = M0 => M0.blank(); const k1 = K(w.M); w.M.apply(k1, { t: 1, k: 'forge', ok: true }); const D1 = 864e5; [1, 2, 3].forEach(n => w.M.apply(k1, { t: n * D1 * 2, k: 'recognition', ok: true, a: false })); ok(!k1.proven && !k1.deep, 'repeated recognition is not independent retrieval');
+    w.M.apply(k1,{t:22*D1,k:'production',ok:true,a:true});
+    ok(!k1.proven && !k1.deep, 'assisted production cannot prove a key');
+    w.M.apply(k1,{t:23*D1,k:'production',ok:true});
+    ok(k1.proven && k1.deep, 'unaided production after a long gap');
   }
   ok(T.errors.length === 0, 'parent tools raised no errors: ' + T.errors[0]);
 }
@@ -667,7 +776,9 @@ const unlock = (TT) => { TT.go('parent'); const qq = TT.A.$('.gate p').textConte
   sk.forEach(s => M.forge(s.id)); ok(!!A.examOffer('math', y, 'e'), 'the year exam opens');
   T4.go('exam/math/' + y); ok(A.$('#t-exam') && T4.errors.length === 0, 'the exam starts ' + (T4.errors[0] || '').slice(0, 100));
   /* tracking and root cause */
-  ok(Flow.rootCause('c9.moles', 'e') && Flow.rootCause('c9.moles', 'e').skill.id === 'm8.ratio', 'stuck in chemistry can trace to maths');
+  ok(!Flow.rootCause('c9.moles', 'e'), 'an idea nobody has checked is not named as a cause');
+  for (let i = 0; i < 3; i++) M.log('m8.ratio', { k: 'recall', ok: false }, 'e');
+  ok(Flow.rootCause('c9.moles', 'e') && Flow.rootCause('c9.moles', 'e').skill.id === 'm8.ratio', 'stuck in chemistry can trace to maths, once it has been seen there');
   /* PIN */
   
   ok(T4.errors.length === 0, 'no errors ' + (T4.errors[0] || '').slice(0, 120));
@@ -700,7 +811,7 @@ const unlock = (TT) => { TT.go('parent'); const qq = TT.A.$('.gate p').textConte
     await_ui(w7); const ns = A7.$$('select').filter(x => x.style.display !== 'none'); ok(ns.length === 0 && A7.$$('.pk').length > 3, 'no native select is ever shown');
     const sl = A7.$('select[data-c-start="math"]'); sl.closest('.card').classList.remove('shut'); sl.nextSibling.click(); ok(w7.document.querySelector('.sheet .pk-row'), 'choosing opens our own list');
     const pick = [...w7.document.querySelectorAll('.sheet .pk-row')][2]; pick.click(); ok(sl.value !== '' && A7.profile('u').start.math === +sl.value, 'and choosing still saves');
-    ok(A7.$$('.tabs a.tab').filter(t => t.style.display !== 'none').length <= 4 && A7.$$('.tabs button.tab').length === 1, 'parent tabs: four and More');
+    ok(A7.$$('.tabs a.tab').filter(t => t.style.display !== 'none' && !t.classList.contains('tab-x')).length <= 4 && A7.$$('.tabs button.tab').length === 1, 'parent tabs: four and More');
     T7.go('study'); await_ui(w7); ok(!A7.$$('input[type=date]').some(x => x.style.display !== 'none'), 'no native date field');
     T7.go('parent/u/plan'); await_ui(w7); ok(T7.errors.length === 0, 'tidy runs clean ' + (T7.errors[0] || '').slice(0, 100)); }
   ok(T5.errors.length === 0, 'no errors ' + (T5.errors[0] || '').slice(0, 120));

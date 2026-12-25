@@ -17,7 +17,11 @@
   var run = null;
   /* expand a skill into its ordered steps */
   Player.compose = function (sk, rng, resume) {
+    /* the lesson as it is written now; one left open before it was rewritten carries on as it was */
+    var newer = window.Full && (!resume || resume.full); if (newer) sk = Full.lesson(sk);
     var steps = [];
+    var activity = (!resume || resume.casework) && Casework.get(sk.id);
+    var mapped = activity && activity.pairs;
     function add(ph, list, source) {
       if (!list) return;
       var arr = typeof list === 'function' ? list(rng) : list;
@@ -32,13 +36,18 @@
     } else if (!resume && concept) {
       pre = concept.review && M.met(concept.id) ? [concept] : [];
     }
-    if (pre.length && !sk.noRecall) add('recall', pre[pre.length - 1].review(rng), pre[pre.length - 1].id);
+    if (pre.length && !sk.noRecall) add('recall', (newer ? Full.lesson(pre[pre.length - 1]) : pre[pre.length - 1]).review(rng), pre[pre.length - 1].id);
     /* a parent's own videos for this lesson come in where they chose */
     if (window.Media) add('watch', Media.steps(sk, 'before'));
-    add('meet', sk.meet); add('name', sk.name); add('try', sk.guided);
+    add('meet', sk.meet);
+    if (mapped) add('meet', Casework.page(activity));
+    /* then one real photograph, when there is one they have not met. The saved lesson keeps its picture, so it reopens in the same place */
+    var pic = resume ? (resume.look === true ? Look.pick(sk.id) : resume.look && Look.get(resume.look)) : Look.pick(sk.id);
+    if (pic) add('meet', Look.step(pic));
+    add('name', sk.name); add('try', sk.guided);
     /* then the body: young children always, older ones in about half their lessons */
     var bd = window.Flow && !sk.quiet ? Flow.bodyFor(sk) : null;
-    if (bd && (A.stage() <= 1 || sk.id.length % 2 === 0)) add('do', { k: 'body', p: ['Now with your body', 'والآن بجسمك'], art: bd.art, t: bd.t, adult: bd.adult, silent: false, speak: bd.t });
+    if (bd && (A.stage() <= 1 || sk.id.length % 2 === 0)) add('do', { k: 'body', p: ['Now try it with your body', 'والآن جرّبها بجسمك'], art: bd.art, t: bd.t, adult: bd.adult, silent: false, speak: bd.t });
     // A constant instruction can hide changing question text, artwork or
     // correct choices. Distractors and shuffled order are not new questions.
     // Keep the original draw sequence on old saves.
@@ -65,7 +74,7 @@
       else add('solo', sk.solo);
     }
     /* from eight, one lucky guess is not mastery: draw on the lesson's review for at least three different questions */
-    if (A.stage() >= 2 && sk.review) {
+    if (!mapped && A.stage() >= 2 && sk.review) {
       var sigOf = function (x) { return signature(x, true); }, soloSeen = {}, soloN = 0;
       steps.forEach(function (x) { if (x.ph === 'solo') { soloSeen[sigOf(x)] = 1; soloN++; } });
       for (var more = 0; more < 10 && soloN < 3; more++) { var q1 = sk.review(rng), q2 = Array.isArray(q1) ? q1[0] : q1; if (q2 && q2.k !== 'say' && !soloSeen[sigOf(q2)]) { soloSeen[sigOf(q2)] = 1; soloN++; steps.push(Object.assign({}, q2, { ph: 'solo' })); } }
@@ -73,11 +82,17 @@
     /* deeper teaching for lessons not yet written in full (the taught lessons have their own pages): from the lesson's own
        questions and hints, one solved in front of the child before they try, and one answer to check (spotting a mistake
        is understanding, not recall). Not in the Qurʾān or Living Islam. */
-    if (!sk.teach && DEEP[sk.room] && sk.review && A.stage() >= 1) {
+    if (mapped) {
+      add('solo', Casework.check(activity));
+      add('solo', Casework.question(activity));
+    } else if (!sk.teach && DEEP[sk.room] && sk.review && A.stage() >= 1) {
       var wk = worked(sk, rng, steps); if (wk) { var at = steps.findIndex(function (x) { return x.ph === 'try' || x.ph === 'do' || x.ph === 'solo'; }); if (at < 0) steps.push(wk); else steps.splice(at, 0, wk); }
-      var jd = judge(sk, rng); if (jd) steps.push(Object.assign(jd, { ph: 'solo' }));
+      var jd = judge(sk, rng, newer ? steps : null); if (jd) steps.push(Object.assign(jd, { ph: 'solo' }));
     }
+    /* a page of their own, made for this lesson; a place saved before the workbook keeps its old steps */
+    var bk = window.Book && Book.step && (!resume || resume.book) ? Book.step(sk) : null; if (bk) steps.push(bk);
     add('make', sk.make);
+    if (activity) add('make', Casework.mission(sk,activity));
     if (window.Media) add('watch', Media.steps(sk, 'after'));
     return steps;
   };
@@ -87,7 +102,7 @@
   function rightOf(q) { if (q.k === 'pad') return { t: [String(q.a), A.num ? String(q.a).replace(/[0-9]/g, function (d) { return '٠١٢٣٤٥٦٧٨٩'[+d]; }) : String(q.a)] }; var o = (q.o || []).filter(function (x) { return x.ok; })[0]; return o && o.t != null && !o.art ? o : null; }
   /* the question as the child would read it: a sum on its own, or the words of the question */
   function askOf(q, fill) {
-    if (q.k === 'pad' && q.eq && q.eq !== '?' && /[0-9]/.test(q.eq)) { var e = q.eq.indexOf('?') < 0 ? q.eq + ' = ?' : q.eq; return (q.q ? L(q.q) + ' · ' : '') + (fill != null ? e.replace('?', fill) : e); }
+    if (q.k === 'pad' && q.eq && q.eq !== '?' && /[0-9]/.test(q.eq)) { var ek = A.eqKind(q.eq), eq = ek.rtl ? ek.text : q.eq, e = eq.indexOf('?') < 0 ? eq + ' = ?' : eq; return (q.q ? L(q.q) + ' · ' : '') + (fill != null ? e.replace('?', fill) : e); }
     return [q.q ? L(q.q) : '', L(q.p)].filter(Boolean).join(' · ');
   }
   /* "I do": the question answered, with the reason, before the child tries */
@@ -98,26 +113,29 @@
     if (steps.some(function (s) { return s.ph === 'solo' && s.k === q.k && askOf(s) === askOf(q); })) {
       var topic = Workshop.find(sk.id);
       return { k:'say', ph:'try', lab:['Think aloud','فكّر بصوت مسموع'],
-        p: topic ? topic.next : A.stage() < 2 ? ['Show a grown-up how you would do it.','أرِ الكبير كيف تفعل ذلك.'] : ['Explain the idea without looking back. Give an example of your own, then say how you could check it.', 'اشرح الفكرة دون أن تنظر إلى الدرس. أعط مثالًا من عندك واذكر كيف تتحقّق منه.'],
+        p: topic ? topic.next : A.stage() < 2 ? ['Show a grown-up how you would do it.','أرِ الكبير كيف تفعل ذلك.'] : ['Explain this in your own words, without looking back. Give your own example. Then say how you would check it.', 'اشرح هذه الفكرة بأسلوبك دون أن تنظر إلى الدرس. أعط مثالًا من عندك، ثم اذكر كيف تتحقّق منه.'],
         rehearsal: true };
     }
     var why = q.hint ? L(q.hint) : '';
-    return { k: 'say', ph: 'try', lab: ['Watch it done', 'شاهد الحل'], p: ['Watch: here is one done for you.', 'شاهد: هذا واحد محلول لك.'],
-      html: '<div class="wk">' + (q.k === 'pad' && /[0-9]/.test(q.eq || '') ? '<p class="wk-a">' + A.icon('check', 20) + '<b>' + esc(A.num(askOf(q, q.a))) + '</b></p>' : '<p class="wk-q">' + esc(A.num(askOf(q))) + '</p><p class="wk-a">' + A.icon('check', 20) + '<b>' + esc(A.num(L(ok.t))) + '</b></p>') + (why ? '<p class="wk-w">' + esc(why) + '</p>' : '') + '</div>' };
+    return { k: 'say', ph: 'try', lab: ['Worked example', 'مثال محلول'], p: ['Here is one worked out for you.', 'هذا مثال محلول لك.'],
+      html: '<div class="wk">' + (q.k === 'pad' && /[0-9]/.test(q.eq || '') ? '<p class="wk-a">' + A.icon('check', 20) + '<b' + (A.eqKind(q.eq).rtl ? ' dir="rtl"' : '') + '>' + esc(A.num(askOf(q, q.a))) + '</b></p>' : '<p class="wk-q">' + esc(A.num(askOf(q))) + '</p><p class="wk-a">' + A.icon('check', 20) + '<b>' + esc(A.num(L(ok.t))) + '</b></p>') + (why ? '<p class="wk-w">' + esc(why) + '</p>' : '') + '</div>' };
   }
   /* "check the work": someone answered; were they right? Half the time they were, so guessing does not pay */
-  var WHO = [['Sami', 'سامي'], ['Huda', 'هدى'], ['Bilal', 'بلال'], ['Maryam', 'مريم']];
-  function judge(sk, rng) {
-    var q = one(sk, rng); if (!q || q.html || q.qHtml || q.qArt) return null; var ok = rightOf(q); if (!ok) return null;
+  var WHO = [['Sami', 'سامي'], ['Huda', 'هدى', 1], ['Bilal', 'بلال'], ['Maryam', 'مريم', 1]];
+  function judge(sk, rng, asked) {
+    var q = one(sk, rng);
+    /* never the question they have just answered: look for another, and if the lesson has no other, leave this page out */
+    if (asked) { var was = {}; asked.forEach(function (s) { if (s.ph === 'solo' || s.ph === 'recall') was[s.k + askOf(s)] = 1; }); for (var t = 0; q && was[q.k + askOf(q)] && t < 12; t++) q = one(sk, rng); if (q && was[q.k + askOf(q)]) return null; }
+    if (!q || q.html || q.qHtml || q.qArt) return null; var ok = rightOf(q); if (!ok) return null;
     var claim = ok, isRight = rng.bool(), who = rng.pick(WHO);
     if (!isRight) {
       if (q.k === 'pad') { var n = +q.a; if (!isFinite(n)) return null; var off = rng.pick([-2, -1, 1, 2, 10, -10].filter(function (d) { return n + d >= 0 && Math.abs(d) < Math.max(3, Math.abs(n)); })); if (off == null) return null; claim = { t: [String(n + off), String(n + off).replace(/[0-9]/g, function (d) { return '٠١٢٣٤٥٦٧٨٩'[+d]; })] }; }
       else { var wr = (q.o || []).filter(function (x) { return !x.ok && x.t != null && !x.art; }); if (!wr.length) return null; claim = rng.pick(wr); }
     }
-    var A2 = [{ t: ['Yes, that is right', 'نعم، صحيح'], ok: isRight, e: q.err || 'understanding' }, { t: ['No, that is wrong', 'لا، خطأ'], ok: !isRight, e: q.err || 'understanding' }];
-    return { k: 'choice', lab: ['Check the work', 'تحقّق من الحل'], p: [who[0] + ' answered this. Is ' + who[0] + ' right?', 'أجاب ' + who[1] + ' هكذا. هل هو مصيب؟'],
-      qHtml: '<div class="wk">' + (q.k === 'pad' && /[0-9]/.test(q.eq || '') ? '<p class="wk-c">' + esc(L(who)) + ':</p><p class="wk-s">' + esc(A.num(askOf(q, (Array.isArray(claim.t) ? claim.t[0] : claim.t)))) + '</p>' : '<p class="wk-q">' + esc(A.num(askOf(q))) + '</p><p class="wk-c">' + esc(L(who)) + ': <b>' + esc(A.num(L(claim.t))) + '</b></p>') + '</div>', o: A2, shuffle: false, cols: 1, err: q.err || 'understanding',
-      hint: ['Work it out yourself first, then compare.', 'حُلّها بنفسك أولًا ثم قارن.'] };
+    var A2 = [{ t: ['Yes, that is right', 'نعم، هذا صحيح'], ok: isRight, e: q.err || 'understanding' }, { t: ['No, that is not right', 'لا، هذا غير صحيح'], ok: !isRight, e: q.err || 'understanding' }];
+    return { k: 'choice', lab: ['Check the work', 'تحقّق من الحل'], p: [who[0] + ' gave this answer. Is ' + who[0] + ' right?', who[2] ? 'أجابت ' + who[1] + ' هكذا. هل إجابتها صحيحة؟' : 'أجاب ' + who[1] + ' هكذا. هل إجابته صحيحة؟'],
+      qHtml: '<div class="wk">' + (q.k === 'pad' && /[0-9]/.test(q.eq || '') ? '<p class="wk-c">' + esc(L(who)) + ':</p><p class="wk-s"' + (A.eqKind(q.eq).rtl ? ' dir="rtl" style="direction:rtl"' : '') + '>' + esc(A.num(askOf(q, (Array.isArray(claim.t) ? claim.t[0] : claim.t)))) + '</p>' : '<p class="wk-q">' + esc(A.num(askOf(q))) + '</p><p class="wk-c">' + esc(L(who)) + ': <b>' + esc(A.num(L(claim.t))) + '</b></p>') + '</div>', o: A2, shuffle: false, cols: 1, err: q.err || 'understanding',
+      hint: ['Work it out yourself first. Then compare your answer.', 'حاول حلّها بنفسك أولًا ثم قارن إجابتك.'] };
   }
   /* "why": the right reason, from the lesson's own hint, among reasons from other lessons in the same room */
   function explain(sk, rng) {
@@ -126,11 +144,41 @@
     for (var t = 0; t < 30 && others.length < 2; t++) { var u = rng.pick(room.units), o = u && u.skills.length ? rng.pick(u.skills) : null; if (!o || o === sk || !o.review) continue; var x = o.review(rng); x = Array.isArray(x) ? x[0] : x; if (x && x.hint && L(x.hint) !== L(q.hint) && others.every(function (y) { return L(y) !== L(x.hint); })) others.push(x.hint); }
     if (others.length < 2) return null;
     var en = Array.isArray(ok.t) ? ok.t[0] : ok.t, arT = Array.isArray(ok.t) ? (ok.t[1] || ok.t[0]) : ok.t;
-    return { k: 'choice', lab: ['Why?', 'لماذا؟'], p: ['The answer is ' + en + '. Which reason shows why?', 'الجواب ' + arT + '. أيّ سبب يبيّن ذلك؟'],
+    return { k: 'choice', lab: ['Why?', 'لماذا؟'], p: ['The answer is ' + en + '. Which explanation shows why?', 'الإجابة هي ' + arT + '. أيّ تفسير يوضّح السبب؟'],
       q: q.q || q.p, o: rng.shuffle([{ t: q.hint, ok: true }].concat(others.map(function (h) { return { t: h, e: 'understanding' }; }))), shuffle: false, cols: 1, err: 'understanding' };
   }
-  var PH3 = { recall: ['Recall', 'تذكّر'], meet: ['Learn', 'تعلّم'], name: ['Terms', 'مصطلحات'], try: ['Worked', 'مثال محلول'], do: ['Practical', 'عملي'], watch: ['Watch', 'شاهد'], solo: ['Practice', 'تدريب'], stretch: ['Stretch', 'تحدٍّ'], make: ['Apply', 'تطبيق'], review: ['Review', 'مراجعة'] };
+  var PH3 = { recall: ['Recall', 'تذكّر'], meet: ['Learn', 'تعلّم'], name: ['Terms', 'مصطلحات'], try: ['Worked example', 'مثال محلول'], do: ['Practical', 'عملي'], watch: ['Watch', 'شاهد'], solo: ['Practice', 'تدريب'], stretch: ['Stretch', 'تحدٍّ'], make: ['Apply', 'تطبيق'], review: ['Review', 'مراجعة'] };
   function stepKinds(steps) { var seen = [], order = ['recall', 'watch', 'meet', 'name', 'try', 'do', 'solo', 'stretch', 'make']; order.forEach(function (o) { if (steps.some(function (s) { return s.ph === o; })) seen.push(o); }); return seen; }
+
+  /* ---------- the real picture a lesson belongs under ----------
+     Its own photograph when it has one, else the picture it moves, else a part of the real thing that stands for its room.
+     A room's photograph is one object; each lesson shows a different place on it, always the same place for the same lesson. */
+  var SPOT = { /* across, down, how near */
+    arabic: [[50, 62, 1.25], [34, 47, 2], [62, 52, 1.8], [40, 70, 1.8], [24, 48, 2.3], [72, 60, 2]],
+    computing: [[40, 38, 1.9], [70, 40, 1.8], [45, 60, 2.2], [68, 66, 1.9], [30, 48, 2.4], [80, 88, 2.2]],
+    deen: [[50, 40, 1.3], [50, 34, 2.4], [24, 40, 2.2], [76, 40, 2.2], [50, 84, 2.1], [50, 55, 2.6]],
+    engineering: [[40, 34, 1.5], [36, 34, 2.2], [66, 46, 2.1], [46, 52, 2.3], [20, 42, 2.2], [78, 34, 2.1]],
+    english: [[34, 50, 1.4], [6, 40, 2], [8, 68, 2.2], [60, 26, 1.7], [4, 54, 1.7], [58, 76, 1.8]],
+    life: [[50, 45, 1.25], [46, 68, 2.1], [64, 26, 2.2], [48, 26, 2.3], [30, 36, 2.1], [50, 84, 2.1]],
+    math: [[50, 50, 1.25], [50, 48, 2.2], [34, 36, 2.3], [66, 36, 2.3], [38, 66, 2.3], [64, 64, 2.3]],
+    quran: [[42, 46, 1.4], [42, 46, 2.4], [42, 14, 2.2], [14, 40, 2.2]],
+    science: [[48, 48, 1.4], [46, 46, 2.4], [30, 24, 2.2], [74, 34, 2.2], [40, 72, 2.2], [62, 62, 2.3]],
+    think: [[50, 50, 1.3], [26, 24, 2.2], [74, 26, 2.2], [50, 50, 2.6], [26, 74, 2.2], [74, 74, 2.2]],
+    world: [[58, 48, 1.3], [60, 26, 2.2], [52, 44, 2.3], [64, 66, 2.2], [36, 52, 2.2], [76, 48, 2.2]]
+  };
+  function spotOf(id) { var h = 7; String(id).split('').forEach(function (c) { h = (h * 31 + c.charCodeAt(0)) >>> 0; }); return h; }
+  /* o: {i: place in a list, so neighbours never match; own: false keeps to the room, beside a question the photograph could answer} */
+  A.lessonPic = function (id, o) {
+    o = o || {}; var sk = C.skill(id), room = sk ? sk.room : id, own = o.own !== false && sk && window.Look && Look.forSkill ? Look.forSkill(id)[0] : null;
+    if (own) return '<span class="lsp lsp-p' + (own.id === 'bacteria' ? ' cut' : '') + '"><img src="' + Look.src(own.id) + '" style="' + Look.at(own) + '" alt="" draggable="false" decoding="async" loading="lazy"></span>';
+    if (o.own !== false && !o.photo && sk && window.Full && window.Scene) {
+      var f = Full.get(sk.id) || (Full.shown().indexOf(sk.id) >= 0 ? Full.step(sk.id) : null);
+      if (f) { try { return '<span class="lsp lsp-s">' + Scene.frame(f.scene, Math.min(1, f.caps.length - 1), f.o || {}, 1.3) + '</span>'; } catch (e) { } }
+    }
+    var img = A.portalImg(room); if (!img || !SPOT[room]) return '';
+    var q = SPOT[room][(o.i != null ? o.i : spotOf(id)) % SPOT[room].length];
+    return '<span class="lsp lsp-r" style="--x:' + q[0] + '%;--y:' + q[1] + '%;--z:' + (o.whole ? 1 : q[2]) + '">' + img.replace('<img ', '<img loading="lazy" ') + '</span>';
+  };
 
   /* the key that forms at the top: one tooth per phase */
   function keyBar(phases, curPh, frac, hue) {
@@ -148,8 +196,10 @@
     var at = o.at && Number.isInteger(o.at.i) && o.at.i >= 0 && o.at.i <= o.steps.length ? o.at : null;
     run = { o: o, at: at, i: at ? at.i : 0, phases: stepKinds(o.steps), solo: at ? at.solo || 0 : 0, soloOk: at ? at.soloOk || 0 : 0, stN: at && at.stN, stOk: at && at.stOk, tries: 0, hinted: false, started: Date.now(), last: Date.now(), wrong: [], retried: false, retries: [] };
     if (o.mode === 'review') run.phases = ['review'];
-    host.innerHTML = '<div class="pl h-' + (o.hue || 'gold') + (o.quiet ? ' quiet' : '') + '">' +
-      '<div class="pl-top"><button class="pl-x" data-a="pl-exit" aria-label="' + esc(T('Leave')) + '">' + A.icon('close', 24) + '</button><div class="pl-bar"></div><button class="pl-sp" data-a="pl-say" aria-label="' + esc(T('Hear it again')) + '">' + A.icon('speak', 26) + '</button></div>' +
+    var home = o.skill && C.skill(o.skill), roomPic = home && A.portalImg(home.room) ? A.lessonPic(home.id, { own: false, whole: true }) : '';
+    host.innerHTML = '<div class="pl lx lx' + st + (roomPic ? '' : ' np') + ' h-' + (o.hue || 'gold') + (o.quiet ? ' quiet' : '') + '">' +
+      (roomPic ? '<div class="lx-pic"><span class="lx-img" aria-hidden="true">' + roomPic + '</span><div class="lx-t"><small>' + esc(L(C.rooms[home.room].name)) + '</small><b>' + esc(L(home.title)) + '</b></div></div>' : '') +
+      '<div class="pl-top"><button class="pl-x" data-a="pl-exit" aria-label="' + esc(T('Leave')) + '">' + A.icon('close', 24) + '</button><div class="pl-bar"></div>' + (st > 0 && o.mode === 'lesson' && o.skill && !o.exam ? '<button class="pl-x pl-way" data-a="pl-way" aria-label="' + esc(L(['More: explain it another way, save it for later, or report a problem', 'خيارات الدرس: شرح آخر أو تأجيل أو إبلاغ عن مشكلة'])) + '">' + A.icon('list', 22) + '</button>' + (window.Book && Book.pages(o.skill).length ? '<button class="pl-x pl-book' + (Book.list(A.S.cur, o.skill).length ? ' has' : '') + '" data-a="bk-open" data-s="' + esc(o.skill) + '" aria-label="' + esc(L(['Write in my workbook', 'اكتب في دفتري'])) + '">' + Book.icon.book + '</button>' : '') : '') + '<button class="pl-sp" data-a="pl-say" aria-label="' + esc(T('Hear it again')) + '">' + A.icon('speak', 26) + '</button></div>' +
       '<div class="pl-head"><div class="pl-ph"></div><div class="pl-prompt"></div></div><div class="pl-body"></div><div class="pl-msg" aria-live="polite" aria-atomic="true"></div><div class="pl-foot"></div></div>';
     run.host = host; run.st = st;
     show();
@@ -157,12 +207,28 @@
   /* the clock ran out: what was not reached counts as not done */
   Player.finishNow = function () { if (!run) return; var r = run, left = r.o.steps.length - r.i - (r.answered ? 1 : 0); r.solo += Math.max(0, left); finish(); };
   Player.cur = function () { return run && run.step; };
+  Player.run = function () { return run; };
+  Player.skill = function () { return run && run.o.mode === 'lesson' && run.o.skill || null; };
   Player.stop = function () { if (run && window.Aids) Aids.release(run); if (run && run.cleanup) { try { run.cleanup(); } catch (e) { } } run = null; };
   A.acts['gu-show'] = function (t) { A.toast(t.dataset.w); };
   A.acts['pl-say'] = function () { if (run && run.step) sayStep(run.step); };
   A.acts['pl-exit'] = function () { if (!run) return; Voice.stop(); var o = run.o; Player.stop(); if (o.onExit) o.onExit(); };
   A.acts['pl-help'] = function () { if (run && !run.o.exam && !run.step.noHelp) hint(); };
   A.acts['pl-next'] = function () { if (run) advance(); };
+  /* a keyboard answers too: figures and Enter on the number pad, 1 to 9 for a choice, Enter to go on. The Windows app has its own keys. */
+  document.addEventListener('keydown', function (e) {
+    if (!run || !run.host || !run.host.isConnected || window.MIFTAH_DESKTOP || e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey || e.repeat) return;
+    var t = e.target, tag = t && t.tagName;
+    if (/^(INPUT|TEXTAREA|SELECT)$/.test(tag) || (t && t.isContentEditable) || $('.sheet') || $('.bk-pane')) return;
+    var at = '٠١٢٣٤٥٦٧٨٩'.indexOf(e.key), k = e.key.length === 1 && at >= 0 ? String(at) : e.key, box = $('.step', run.host), pad = box && $('.pad', box), hit = null;
+    var live = function (b) { return b && !b.disabled && b.getClientRects().length ? b : null; };
+    var onControl = tag === 'A' || (tag === 'BUTTON' && !(pad && pad.contains(t)));
+    if (pad && (/^[0-9]$/.test(k) || k === '.' || k === '-' || k === '/')) hit = live($('button[data-d="' + k + '"]', pad));
+    else if (pad && k === 'Backspace') hit = live($('.pad-del', pad));
+    else if (k === 'Enter' && !onControl) hit = (pad && live($('.pad-go', pad))) || live($('.pl-next', run.host));
+    else if (!pad && box && /^[1-9]$/.test(k)) hit = live(A.$$('.ch .opt', box)[+k - 1]);
+    if (hit) { e.preventDefault(); hit.click(); }
+  });
 
   function sayStep(s) {
     var reading = run && run.ctx && run.ctx.reading;
@@ -236,18 +302,31 @@
     var pos = same.indexOf(s);
     $('.pl-bar', r.host).innerHTML = r.st >= 3 ? '<div class="pbar" role="progressbar" aria-valuenow="' + r.i + '" aria-valuemax="' + r.o.steps.length + '"><i style="width:' + Math.round(r.i / r.o.steps.length * 100) + '%"></i></div>' : keyBar(r.phases, ph, (pos) / Math.max(1, same.length), r.o.hue);
     var phEl = $('.pl-ph', r.host);
-    var progress = $('.pbar', r.host);
+    var progress = $('.pbar,.keybar', r.host);
     if (progress) progress.setAttribute('aria-label', L(['Lesson progress', 'تقدّم الدرس']));
     phEl.innerHTML = '<span>' + esc(L(r.o.label || s.lab || (r.st >= 3 && PH3[ph]) || PH[ph] || ['', ''])) + '</span>' + (r.st >= 3 && (r.o.mode === 'review' || ph === 'solo' || (ph === 'meet' && same.length > 1)) ? '<em>' + A.num(pos + 1) + ' / ' + A.num(same.length) + '</em>' : '');
+    if (r.o.mode==='lesson' && r.o.skill && !r.o.exam && r.st>0) {
+      var skill=C.skill(r.o.skill);
+      if (skill && C.rooms[skill.room]) {
+        var subject=document.createElement('bdi');
+        subject.className='lesson-subject';
+        subject.textContent=L(C.rooms[skill.room].name);
+        phEl.prepend(subject);
+      }
+    }
     var body = $('.pl-body', r.host), foot = $('.pl-foot', r.host);
     body.innerHTML = '';
     foot.innerHTML = '';
     var box = document.createElement('div'); box.className = 'step st-' + s.k;
     var pr = $('.pl-prompt', r.host), msg = $('.pl-msg', r.host);
-    var promptNow = window.Aids && Aids.silent(s) ? ['A grown-up says this sound. Then say it together.', 'يقول الكبير هذا الصوت، ثم قولاه معًا.'] : s.p;
+    var promptNow = window.Aids && Aids.silent(s) ? ['Ask a grown-up to say this sound, then say it together.', 'اطلب من الكبير أن ينطق هذا الصوت، ثم قولاه معًا.'] : s.p;
     pr.innerHTML = promptNow && !s.noPrompt && r.st !== 0 ? '<div class="pl-p">' + esc(L(promptNow)) + '</div>' : '';
     if (!A.reduced() && pr.firstChild) pr.firstChild.animate([{ opacity: 0, transform: 'translateY(6px)' }, { opacity: 1, transform: 'none' }], { duration: 320, easing: 'cubic-bezier(.16,1,.3,1)' });
     msg.innerHTML = '';
+    /* the lesson opens under its photograph. Beside a question only the room is shown, never a picture that could answer it */
+    var frame = $('.pl', r.host), teaching = /^(meet|name|watch)$/.test(s.ph) && s.k !== 'choice';
+    frame.classList.toggle('lx-open', s === r.o.steps.filter(function (x) { return /^(meet|name|watch)$/.test(x.ph) && x.k !== 'choice'; })[0]); frame.dataset.k = s.k;
+    if (!frame.classList.contains('np') && r.o.skill && r.pic !== teaching) { r.pic = teaching; $('.lx-img', frame).innerHTML = A.lessonPic(r.o.skill, { own: teaching, photo: true, whole: true }); }
     var inner = document.createElement('div'); inner.className = 'step-in'; box.appendChild(inner);
     body.appendChild(box);
     if (!A.reduced()) box.animate([{ opacity: 0, transform: 'translateY(16px)' }, { opacity: 1, transform: 'none' }], { duration: 380, easing: 'cubic-bezier(.16,1,.3,1)' });
@@ -264,9 +343,15 @@
     r.reveal = null;
     ctx.onReveal = function (f) { r.reveal = f; };
     fn(ctx);
+    /* go and do it: with the lesson's own photograph, where it has one */
+    var deed = s.k === 'mission' && r.o.skill && window.Look && Look.forSkill && Look.forSkill(r.o.skill)[0] && $('.ms-art', inner);
+    if (deed) { deed.innerHTML = A.lessonPic(r.o.skill); deed.classList.add('ph'); }
+    /* a teaching page headed by the lesson's own name says it once: the photograph already carries it */
+    var named = C.skill(r.o.skill), headed = $('.pl-p', pr);
+    frame.classList.toggle('lx-same', !!(named && headed && headed.textContent === L(named.title)));
     if (A.arWrap) { A.arWrap(inner); A.arWrap(pr); }
     workspace(r, inner, pr);
-    if (s.gu) { var gub = document.createElement('button'); gub.className = 'gu'; gub.dataset.a = 'gu-show'; gub.dataset.w = s.gu; gub.textContent = L(['Grown-up: tap to see the word to say', 'للكبير: انقر لترى الكلمة']); /* under the answers, inside the step: placed in the lesson body it stood beside them as a tall empty panel */ box.appendChild(gub); }
+    if (s.gu) { var gub = document.createElement('button'); gub.className = 'gu'; gub.dataset.a = 'gu-show'; gub.dataset.w = s.gu; gub.textContent = L(['For a grown-up: tap to see what to say', 'للكبير: انقر لترى ما تقوله']); /* under the answers, inside the step: placed in the lesson body it stood beside them as a tall empty panel */ box.appendChild(gub); }
     var spb = $('.pl-sp', r.host); if (spb) { var spT = s.speakAr || (s.speak ? L(s.speak) : L(s.p)); spb.style.visibility = Voice.can(spT, { key: s.vk }) ? 'visible' : 'hidden'; }
     if (window.Aids) Aids.after(r, foot);
     Workshop.offer(r, inner);
@@ -280,19 +365,19 @@
     if (r.st >= 2 && window.Aids && Aids.generic(s.hint)) { var wh = Aids.why(r); if (wh) { $('.pl-msg', r.host).innerHTML = wh; return; } }
     var box = $('.pl-hint', r.host);
     if (!box) { box = document.createElement('div'); box.className = 'pl-hint'; $('.pl-msg', r.host).appendChild(box); }
-    box.innerHTML = '<span class="pl-hint-i">' + A.art('lantern', 34) + '</span><span>' + esc(L(s.hint)) + '</span>';
+    box.innerHTML = '<span class="pl-hint-i">' + A.art('lantern', 34) + '</span><span>' + esc(L(s.hint)) + '</span>' + (s.hintScene && window.Scene ? '<span class="pl-hint-s">' + Scene.frame(s.hintScene.id, s.hintScene.t, s.hintScene.o, 1.3) + '</span>' : '');
     Voice.say(L(s.hint), { lang: A.ar() ? 'ar' : 'en' });
     if (s.onHint && r.ctx) s.onHint(r.ctx);
   }
 
   function log(ok, e) {
     var r = run, s = r.step, sk = s.skill || r.o.skill;
-    if (!sk) return;
+    if (!sk || s.k === 'write') return;
     var kind = s.ev || KIND[s.k] || 'recognition';
     var now = Date.now(), ms = now - r.last; r.last = now;
     /* right after a miss is helped: the feedback taught it. And a review counts its first attempt only. */
     var first = ok ? r.tries === 0 : r.tries <= 1;
-    M.log(sk, { k: kind, ok: ok, a: r.hinted || s.ph === 'try' || (ok && r.tries > 0), e: e, ms: ms, rv: r.o.mode === 'review' && first });
+    M.log(sk, { k: kind, ok: ok, a: r.hinted || s.ph === 'try' || (ok && r.tries > 0), e: e, ms: ms, rv: r.o.mode === 'review' && first && (!r.o.probe || M.met(sk)) });
   }
 
   function onOk(x, opts) {
@@ -311,10 +396,10 @@
     if (opts.note || r.step.after) { var n = opts.note || r.step.after; note(n, true); delay = 0; showNext(); return; }
     setTimeout(function () { if (run === r && r.answered && r.step === s) advance(); }, delay);
   }
-  function s_isSolo(s) { return s.ph === 'solo' || s.ph === 'make'; }
+  function s_isSolo(s) { return s.k !== 'mission' && s.k !== 'write' && (s.ph === 'solo' || s.ph === 'make'); }
   function getHue(r) { var el = $('.pl', r.host); return el ? getComputedStyle(el).getPropertyValue('--h2').trim() || '#d9b26f' : '#d9b26f'; }
 
-  var COAX = [['Not yet. Look again.', 'ليس بعد. انظر مرة أخرى.'], ['Nearly. Try once more.', 'قريب. حاول مرة أخرى.']];
+  var COAX = [['Not quite yet. Take another look.', 'ليس بعد. ألقِ نظرة أخرى.'], ['Almost there. Try one more time.', 'اقتربت كثيرًا. حاول مرة أخرى.']];
   function onBad(e, el, why) {
     var r = run; if (!r || r.answered) return;
     r.tries++;
@@ -329,8 +414,8 @@
       if (s_isSolo(s)) { r.solo++; }
       savePlace(r);
       if (r.reveal) r.reveal();
-      if (s.workS && window.Teach) { var oldH = $('.pl-hint', r.host); if (oldH) oldH.remove(); Teach.reveal(r.ctx, s); note(['Here is the working. Read it, then carry on.', 'هذا هو الحل. اقرأه ثم تابع.'], true); showNext(); return; }
-      note(s.show || ['Here it is. We will see it again soon.', 'هذا هو. سنراه مرة أخرى قريبًا.'], true);
+      if (s.workS && window.Teach) { var oldH = $('.pl-hint', r.host); if (oldH) oldH.remove(); Teach.reveal(r.ctx, s); note(['Here is how to work it out. Read it, then carry on.', 'إليك طريقة الحل. اقرأها بهدوء ثم تابع.'], true); showNext(); return; }
+      note(s.show || ['Here is the answer. This will come back soon, so you can practise it.', 'هذه هي الإجابة. ستراها مرة أخرى قريبًا لتتدرّب عليها.'], true);
       if (window.Aids) { var whyH = Aids.why(r); if (whyH) $('.pl-msg', r.host).insertAdjacentHTML('beforeend', whyH); }
       showNext();
       return;
@@ -362,7 +447,7 @@
     show();
   }
   function finish() {
-    var r = run, o = r.o, res = { solo: r.solo, soloOk: r.soloOk, passed: r.solo === 0 || r.soloOk / r.solo >= (r.st >= 2 ? .75 : .66), clean: r.solo > 0 && r.soloOk === r.solo, ms: Date.now() - r.started, stretch: r.stN || 0, stretchOk: r.stOk || 0 };
+    var r = run, o = r.o, res = { solo: r.solo, soloOk: r.soloOk, guided: r.solo === 0, passed: r.solo > 0 && r.soloOk / r.solo >= (r.st >= 2 ? .75 : .66), clean: r.solo > 0 && r.soloOk === r.solo, ms: Date.now() - r.started, stretch: r.stN || 0, stretchOk: r.stOk || 0 };
     if (r.cleanup) { try { r.cleanup(); } catch (e) { } }
     if (window.Aids) Aids.release(r);
     var host = r.host; run = null;

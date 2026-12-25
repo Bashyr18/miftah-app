@@ -1,3 +1,4 @@
+/* CDP_GPU=1 leaves graphics on, for the door. */
 /* Development only: drives headless Edge at an exact screen size, for screenshots and walking real screens.
    node tools/cdp.js <script.js> <outdir> [port]   The script exports async (page) => {}.  Expects the dev server on 5191. */
 const { spawn } = require('child_process'), fs = require('fs'), path = require('path'), http = require('http'), os = require('os');
@@ -11,7 +12,7 @@ const getJson = u => new Promise((ok, no) => http.get(u, r => { let s = ''; r.on
   const attach = !!process.env.CDP_ATTACH;
   if (!attach && !EDGE) throw new Error('Microsoft Edge could not be found');
   const prof = attach ? null : fs.mkdtempSync(path.join(os.tmpdir(), 'miftah-cdp-'));
-  const ch = attach ? null : spawn(EDGE, ['--headless=new', '--disable-gpu', '--disable-extensions', '--hide-scrollbars', '--no-first-run', '--remote-debugging-port=' + PORT, '--user-data-dir=' + prof, 'about:blank'], { stdio: 'ignore' });
+  const ch = attach ? null : spawn(EDGE, ['--headless=new', process.env.CDP_GPU ? '--ignore-gpu-blocklist' : '--disable-gpu', '--disable-extensions', '--hide-scrollbars', '--no-first-run', '--remote-debugging-port=' + PORT, '--user-data-dir=' + prof, 'about:blank'], { stdio: 'ignore' });
   let ws, shutdown;
   try {
     let targets; for (let i = 0; i < 40; i++) { await wait(250); try { targets = await getJson(`http://127.0.0.1:${PORT}/json`); if (targets.find(t => t.type === 'page')) break; } catch (e) { } }
@@ -49,10 +50,21 @@ const getJson = u => new Promise((ok, no) => http.get(u, r => { let s = ''; r.on
     if (ch) {
       if (ch.exitCode === null && ch.signalCode === null) {
         const exited = new Promise(resolve => ch.once('close', resolve));
-        ch.kill();
-        await Promise.race([exited, wait(2000)]);
+        // Browser.close acknowledges the request before Windows releases the profile.
+        // Let our own Edge process finish before falling back to termination.
+        if (shutdown) await Promise.race([exited, wait(5000)]);
+        if (ch.exitCode === null && ch.signalCode === null) {
+          ch.kill();
+          await Promise.race([exited, wait(3000)]);
+        }
+        if (ch.exitCode === null && ch.signalCode === null) {
+          console.warn('Temporary Edge process still closing, leaving its profile in place', prof);
+          ch.unref();
+        }
       }
-      try { fs.rmSync(prof, { recursive: true, force: true, maxRetries: 3, retryDelay: 100 }); } catch (e) { console.warn(e.message); }
+      if (ch.exitCode !== null || ch.signalCode !== null) {
+        try { fs.rmSync(prof, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }); } catch (e) { console.warn(e.message); }
+      }
     }
   }
 })().catch(e => { console.error('SCRIPT ERROR', e.message || e); process.exitCode = 1; });

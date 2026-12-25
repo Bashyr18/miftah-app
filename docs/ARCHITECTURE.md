@@ -27,6 +27,9 @@ One web core and two thin native shells, with no framework: Android (`android/`)
 - **A science topic taught in full:** `C.TS.teach(id, spec)` in a `cur-ts-*.js` file, using the same engine. A working line can be words: give the line's parts as `[en, ar]` and add the wrong words to choose from, so the together step asks the child to pick the missing word (`C.TS.w`). Units and chemical formulae stay in Latin in both languages, as Arabic science books write them.
 - **Better wrong answers:** add the question to `C.BETTER` in `cur-better.js`.
 - **A number problem with words:** add a row to `web/js/lesson/eq-ar.js`. The tests list what is missing.
+- **What a lesson rests on:** a line in `web/js/curriculum/cur-graph.js`, `id: id id`. Ideas, not reading order. `tools/tutor-check.js` refuses loops, missing lessons and links to a later stage.
+- **The tutor:** rules in `web/js/core/tutor.js`, pages in `web/js/views/v-tutor.js`. It reads the ledger and never writes to it. What the learner chose lives in `d.tut`, joined between devices in `sync.js`.
+- **A real photograph:** see "Adding a picture" in `docs/school-roadmap/BUILD-1.md`. A lesson step added to `Player.compose` must be recorded in the saved lesson's `track`, as `look` is, or old bookmarks open in the wrong place.
 - **A new setting:** add it to `defaults()` in `core.js`, or it is dropped on load.
 - **A screen:** `A.V.name = args => ({ html, mount, unmount })`. Text goes through `L([en, ar])`.
 

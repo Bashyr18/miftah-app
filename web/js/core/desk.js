@@ -51,11 +51,10 @@
   var mini = false; try { mini = localStorage.getItem('miftah.rail') === 'mini'; } catch (e) { }
   function avatar(p, size) { return '<span class="rl-av h-' + esc(p.hue || 'gold') + '" style="width:' + size + 'px;height:' + size + 'px;font-size:' + Math.round(size * .42) + 'px">' + esc((p.name || '?').charAt(0).toUpperCase()) + '</span>'; }
   function todayOf(p) {
-    try { var pl = window.Plan.today(p.id); return { n: pl.stops.filter(function (s) { return s.done; }).length, t: pl.stops.length }; } catch (e) { return { n: 0, t: 0 }; }
-  }
-  function ring(n, t, size) {
-    var r = (size - 6) / 2, c = 2 * Math.PI * r, f = t ? n / t : 0;
-    return '<svg class="rl-ring" width="' + size + '" height="' + size + '" viewBox="0 0 ' + size + ' ' + size + '"><circle cx="' + size / 2 + '" cy="' + size / 2 + '" r="' + r + '" fill="none" stroke="var(--line2)" stroke-width="3"/><circle cx="' + size / 2 + '" cy="' + size / 2 + '" r="' + r + '" fill="none" stroke="var(--gold-d,#c79c52)" stroke-width="3" stroke-linecap="round" stroke-dasharray="' + (c * f).toFixed(1) + ' ' + c.toFixed(1) + '" transform="rotate(-90 ' + size / 2 + ' ' + size / 2 + ')"/></svg>';
+    try {
+      var pl = window.Plan.today(p.id), stops = pl.stops.map(function (s) { return !!s.done; }), now = stops.indexOf(false);
+      return { n: stops.filter(Boolean).length, t: stops.length, stops: stops, now: now };
+    } catch (e) { return { n: 0, t: 0, stops: [], now: -1 }; }
   }
   var linkState = { on: false, phones: [] };
   function rlLink(href, on, icon, label, extra) {
@@ -67,13 +66,13 @@
     if (!items && p && !parent) items = rlLink('#/home', view === 'home', A.icon('path', 20), L(['Today', 'اليوم'])) + rlLink('#/rooms', view === 'rooms' || view === 'room', A.icon('rooms', 20), L(['Rooms', 'الغرف']));
     var kids = (A.S.profiles || []);
     var who = p ? (function () {
-      var td = todayOf(p), st = A.STAGES[A.stage(p)];
-      return '<button class="rl-me" data-desk="switch" title="' + esc(L(['Switch learner', 'غيّر المتعلّم'])) + '" aria-label="' + esc(p.name + ' · ' + L(['Switch learner', 'غيّر المتعلّم'])) + '">' + avatar(p, 38) + '<span class="grow"><b>' + esc(p.name) + '</b><small>' + esc(L(st.name)) + ' · ' + A.num(td.n) + ' / ' + A.num(td.t) + '</small><i class="rl-prog"><em style="width:' + (td.t ? Math.round(100 * td.n / td.t) : 0) + '%"></em></i></span></button>' +
+      var td = todayOf(p), st = A.STAGES[A.stage(p)], prog = window.Chart && td.t ? Chart.path(td.stops, td.now, { cls: 'ch-rail', label: L([A.num(td.n) + ' of ' + A.num(td.t) + ' done today', A.num(td.n) + ' من ' + A.num(td.t) + ' أُنجز اليوم']) }) : '';
+      return '<button class="rl-me" data-desk="switch" title="' + esc(L(['Switch learner', 'غيّر المتعلّم'])) + '" aria-label="' + esc(p.name + ' · ' + L(['Switch learner', 'غيّر المتعلّم'])) + '">' + avatar(p, 38) + '<span class="grow"><b>' + esc(p.name) + '</b><small>' + esc(L(st.name)) + ' · ' + A.num(td.n) + ' / ' + A.num(td.t) + '</small>' + prog + '</span></button>' +
         (kids.length > 1 ? '<div class="rl-kids">' + kids.filter(function (k) { return k.id !== p.id; }).map(function (k) { return '<button data-desk="kid" data-id="' + esc(k.id) + '" title="' + esc(k.name) + '" aria-label="' + esc(k.name) + '">' + avatar(k, 28) + '</button>'; }).join('') + '</div>' : '');
     })() : '';
     var pkids = parent ? kids.map(function (k) { var on = location.hash.indexOf('#/parent/' + k.id) === 0; return rlLink('#/parent/' + esc(k.id) + '/today', on, avatar(k, 22), k.name); }).join('') : '';
     var dot = linkState.on ? '<i class="rl-dot' + (linkState.phones.length ? ' ok' : '') + '"></i>' : '';
-    var foldLbl = mini ? L(['Widen the rail', 'وسّع الشريط']) : L(['Narrow the rail', 'ضيّق الشريط']);
+    var foldLbl = mini ? L(['Expand sidebar', 'وسّع الشريط']) : L(['Collapse sidebar', 'ضيّق الشريط']);
     var srchLbl = L(['Search or jump', 'ابحث أو انتقل']);
     rail.innerHTML =
       '<div class="rl-top"><a class="rl-brand" href="#/' + (parent ? 'parent' : 'home') + '" title="Miftāḥ"><img class="rl-mark" src="icon.svg" alt="" width="36" height="36"><span class="rl-word"><b>Miftāḥ</b><small dir="rtl">مِفْتَاح</small></span></a><button class="rl-fold" data-desk="fold" title="' + esc(foldLbl) + '" aria-label="' + esc(foldLbl) + '">' + ic('collapse', 18) + '</button></div>' +
@@ -126,7 +125,7 @@
     var view = document.body.dataset.view || 'home', p = A.P(), t = TITLES[view];
     var h1 = $('.view h1'), sub = view === 'desk' && h1 ? h1.textContent : t ? L(t) : h1 ? h1.textContent : '';
     document.title = ['Miftāḥ', p && !/^(parent|desk)$/.test(view) ? p.name : '', sub].filter(Boolean).join(' · ');
-    var sky = view === 'welcome' || view === 'who';
+    var sky = view === 'welcome' || view === 'who' || (view === 'home' && !!$('.house'));
     try { B.titleBar(document.documentElement.dataset.theme || 'light', sky); } catch (e) { }
     hints();
     if (view === 'parent' && /\/sheet\//.test(location.hash)) pdfButton();
@@ -137,7 +136,7 @@
     var view = document.body.dataset.view, big = document.body.classList.contains('has-rail') && innerWidth >= 1100;
     if (view === 'room' && big && !$('.dk-room')) roomIndex();
     if (view === 'parent' && A.route() === 'parent' && big && !$('.dk-fam')) familyWeek();
-    if (view === 'home' && big && $('.view .tw>.tl') && !$('.dk-subj')) teenSubjects();
+    if (view === 'home' && big && $('.view .t-side') && !$('.dk-subj')) teenSubjects();
     if (view === 'home' && big && $('.view .pathbox') && !$('.dk-hx')) childSide();
   }
   /* the āyah they are memorising next, whole, from the verified text, with its real recitation. Nothing to score, nothing to win. */
@@ -155,18 +154,26 @@
   /* a child's home on a big screen: beside the path, their week, what is new, and every room one click away */
   function childSide() {
     var p = A.P(), box = $('.view .pathbox'); if (!p || !box) return;
-    var d = A.D(p.id), now = A.now(), days = [], top = 1, st = A.stage(p);
-    for (var i = 6; i >= 0; i--) { var dt = new Date(now.getFullYear(), now.getMonth(), now.getDate() - i), k = A.day(dt), m = Math.round(Math.max((d.time || {})[k] || 0, (d.screen || {})[k] || 0) / 60000); days.push({ d: dt, m: m, today: i === 0 }); top = Math.max(top, m); }
-    var streak = 0; for (var j = days.length - 1; j >= 0; j--) { if (days[j].m > 0) streak++; else if (!days[j].today) break; }
+    var d = A.D(p.id), now = A.now(), st = A.stage(p);
+    var days = A.lastDays ? A.lastDays(p.id, 7) : [];
+    var topMs = Math.max.apply(null, [600000].concat(days.map(function (x) { return x.ms; })));
+    var streak = 0; for (var j = days.length - 1; j >= 0; j--) { if (days[j].ms > 0) streak++; else if (!days[j].today) break; }
     var week = now.getTime() - 7 * 864e5, fresh = Object.keys(d.keys || {}).filter(function (k) { var x = d.keys[k]; return x.forged && x.forged >= week; }).length;
     var rooms = (C.order || Object.keys(C.rooms)).filter(function (r) { return C.rooms[r] && !(p.off || {})[r] && C.rooms[r].units.some(function (u) { return u.band == null || u.band <= st; }); });
     var ha = $('.view .home-a'), qc = quranCard(p); if (ha && qc) ha.insertAdjacentHTML('beforeend', qc);
-    var html = '<aside class="dk-hx"><section class="dk-hx-c"><h3>' + esc(L(['Your week', 'أسبوعك'])) + '<small>' + (streak > 1 ? esc(A.num(streak) + ' ' + L(['days in a row', 'أيام متتالية'])) : '') + '</small></h3><div class="dk-week">' + days.map(function (x) {
-      return '<div class="dk-wd' + (x.today ? ' on' : '') + '"><i><em style="height:' + (x.m ? Math.max(8, Math.round(100 * x.m / top)) : 0) + '%"></em></i><b>' + esc(x.d.toLocaleDateString(A.ar() ? 'ar-u-nu-arab' : 'en', { weekday: 'narrow' })) + '</b><small>' + (x.m ? A.num(x.m) : '') + '</small></div>';
-    }).join('') + '</div>' + (fresh ? '<p class="dk-hx-n"><b>' + A.num(fresh) + '</b> ' + esc(L(['new skills learned this week', 'مهارات جديدة هذا الأسبوع'])) + '</p>' : '') + '</section>' +
+    var wkChart = window.Chart && days.length ? Chart.minutes(days, topMs) : '';
+    var html = '<aside class="dk-hx"><section class="dk-hx-c"><h3>' + esc(L(['This week', 'هذا الأسبوع'])) + '<small>' + (streak > 1 ? esc(L([A.num(streak) + ' days in a row', A.arCount(streak, ['يوم واحد', 'يومان متتاليان', 'أيام متتالية', 'يومًا متتاليًا'])])) : '') + '</small></h3>' + wkChart +
+      (fresh ? '<p class="dk-hx-n"><b>' + A.num(fresh) + '</b> ' + esc(L([fresh === 1 ? 'lesson finished this week' : 'lessons finished this week', fresh === 1 ? 'درس جديد هذا الأسبوع' : 'دروس جديدة هذا الأسبوع'])) + '</p>' : '') + '</section>' +
       '<section class="dk-hx-c"><h3>' + esc(L(['Rooms', 'الغرف'])) + '</h3><div class="dk-rooms">' + rooms.map(function (r) {
-        var rm = C.rooms[r], all = 0, met = 0; rm.units.forEach(function (u) { if (u.band != null && u.band > st) return; u.skills.forEach(function (s2) { all++; if (M.met(s2.id, p.id)) met++; }); });
-        return '<a class="dk-rm h-' + esc(rm.hue || 'gold') + '" href="#/room/' + r + '">' + (A.hasImg('portal-' + r + '-s') ? '<img src="' + A.imgUrl('portal-' + r + '-s') + '" alt="">' : '<span class="dk-rm-a">' + A.art(r === 'quran' ? 'rehal' : rm.art, 30) + '</span>') + '<span class="grow"><b>' + esc(L(rm.name)) + '</b><i><em style="width:' + (all ? Math.round(100 * met / all) : 0) + '%"></em></i></span></a>';
+        var rm = C.rooms[r], mark = '';
+        if (r === 'quran') {
+          var hs = window.Hifz && Hifz.state(p.id), cs = hs && window.QURAN ? QURAN.order[hs.i] : null;
+          var kn = cs && Hifz.known ? Hifz.known(cs, p.id) : null;
+          mark = cs && kn ? '<small class="dk-rm-q">' + esc(A.surahName(cs)) + ' · ' + A.num(kn.n) + ' / ' + A.num(kn.of) + '</small>' : '';
+        } else if (window.Chart) {
+          mark = Chart.room(r, p.id, { cls: 'ch-mini' });
+        }
+        return '<a class="dk-rm h-' + esc(rm.hue || 'gold') + '" href="#/room/' + r + '">' + (A.portalImg(r) ? A.portalImg(r, true) : '<span class="dk-rm-a">' + A.art(r === 'quran' ? 'rehal' : rm.art, 30) + '</span>') + '<span class="grow"><b>' + esc(L(rm.name)) + '</b>' + mark + '</span></a>';
       }).join('') + '</div></section></aside>';
     box.insertAdjacentHTML('beforeend', html);
     /* the day at a glance, on the banner */
@@ -177,43 +184,21 @@
       sky.insertAdjacentHTML('beforeend', '<div class="dk-sum">' + chip(A.num(dn) + ' / ' + A.num(tot), L(['done today', 'أُنجز اليوم'])) + (streak > 1 ? chip(A.num(streak), L(['days in a row', 'أيام متتالية'])) : '') + chip(A.num(fresh), L(['new this week', 'جديد هذا الأسبوع'])) + '</div>');
     }
   }
-  /* the family page: a week of real minutes for every child, side by side */
+  /* the family page: each child's card now holds their own week and what waits; a big window only adds the way to the Print Studio */
   function familyWeek() {
-    var at = $('.view .tl-groups') || $('.view .tl-grid') || $('.view .fgrid'); if (!at) return;
-    var kids = A.S.profiles || [], days = [], now = A.now();
-    for (var i = 6; i >= 0; i--) { var d = new Date(now.getFullYear(), now.getMonth(), now.getDate() - i); days.push(d); }
-    var mins = kids.map(function (k) { var d = A.D(k.id); return days.map(function (x) { var key = A.day(x); return Math.round(Math.max((d.time || {})[key] || 0, (d.screen || {})[key] || 0) / 60000); }); });
-    var top = Math.max(30, Math.max.apply(null, mins.map(function (r) { return Math.max.apply(null, r); })));
-    var W = 640, H = 200, pad = 28, gw = (W - pad) / 7, bw = Math.min(16, (gw - 14) / Math.max(1, kids.length));
-    var bars = days.map(function (dd, di) {
-      var x0 = pad + di * gw + (gw - bw * kids.length) / 2;
-      return kids.map(function (k, ki) { var v = mins[ki][di], h = v ? Math.max(3, (H - 34) * v / top) : 0; return '<rect class="h-' + esc(k.hue || 'gold') + '" x="' + (x0 + ki * bw).toFixed(1) + '" y="' + (H - 22 - h).toFixed(1) + '" width="' + (bw - 3).toFixed(1) + '" height="' + h.toFixed(1) + '" rx="3"><title>' + esc(k.name) + ' · ' + v + ' min</title></rect>'; }).join('') +
-        '<text x="' + (pad + di * gw + gw / 2).toFixed(1) + '" y="' + (H - 4) + '" text-anchor="middle">' + esc(dd.toLocaleDateString(A.ar() ? 'ar-u-nu-arab' : 'en', { weekday: 'short' })) + '</text>';
-    }).join('');
-    var grid = [0, .5, 1].map(function (f) { var y = (H - 22 - (H - 34) * f).toFixed(1); return '<line x1="' + pad + '" x2="' + W + '" y1="' + y + '" y2="' + y + '"/><text class="ax" x="0" y="' + (+y + 4) + '">' + A.num(Math.round(top * f)) + '</text>'; }).join('');
-    var waiting = [];
-    kids.forEach(function (k) { (A.D(k.id).sheets || []).forEach(function (s) { if (Print.waiting(s)) waiting.push({ k: k, s: s }); }); });
-    var html = '<div class="dk-fam"><section class="card"><h3>' + esc(L(['This week, in minutes', 'هذا الأسبوع بالدقائق'])) + '</h3><div class="dk-legend">' + kids.map(function (k) { return '<span><i class="h-' + esc(k.hue || 'gold') + '"></i>' + esc(k.name) + '</span>'; }).join('') + '</div><svg class="dk-chart" viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="' + esc(L(['Minutes of learning each day', 'دقائق التعلّم كل يوم'])) + '">' + grid + bars + '</svg><p class="dk-note">' + esc(L(['Only time with a lesson, a stop or the Qurʾān on screen counts.', 'لا يُحسب إلا وقت الدرس أو المحطة أو القرآن على الشاشة.'])) + '</p></section>' +
-      '<section class="card"><h3>' + esc(L(['Paper waiting for you', 'أوراق تنتظرك'])) + '</h3>' + (waiting.length ? waiting.slice(0, 8).map(function (w) { var href = (w.s.q || (w.s.scr && w.s.sub)) ? '#/parent/' + esc(w.k.id) + '/mark/' + esc(w.s.id) : '#/parent/' + esc(w.k.id) + '/today'; return '<a class="li" href="' + href + '">' + A.icon('print', 20) + '<span class="grow"><b>' + esc(Print.titleOf(w.s)) + '</b><small>' + esc(w.k.name) + ' · ' + esc(Print.status(w.s)) + '</small></span>' + A.icon('next', 16) + '</a>'; }).join('') : '<p class="dk-empty">' + esc(L(['Nothing to mark or tick.', 'لا شيء للتصحيح أو الإنجاز.'])) + '</p>') +
-      '<div class="dk-row2"><a class="btn ghost" href="#/desk/print">' + A.icon('print', 18) + '<span>' + esc(L(['Print Studio', 'استوديو الطباعة'])) + '</span></a></div></section></div>';
-    at.insertAdjacentHTML('afterend', html);
+    var at = $('.view .tl-grid'); if (!at) return;
+    at.insertAdjacentHTML('beforeend', '<a class="tl-b dk-fam" href="#/desk/print">' + A.icon('print', 22) + '<span>' + esc(L(['Print Studio', 'استوديو الطباعة'])) + '</span></a>');
   }
-  /* a teenager's week column: every subject's progress at their stage */
+  /* beside a teenager's plan, in a big window: the āyah they are learning, and every subject one click away */
   function teenSubjects() {
-    var p = A.P(), tw = $('.view .tw'); if (!p || !tw) return;
-    var st = A.stage(p);
+    var p = A.P(), side = $('.view .t-side'); if (!p || !side) return;
     var rows = Object.keys(C.rooms).filter(function (r) { return !(p.off || {})[r] && r !== 'quran'; }).map(function (r) {
-      var all = 0, met = 0; C.rooms[r].units.forEach(function (u) { if (u.band != null && u.band > st) return; u.skills.forEach(function (s) { all++; if (M.met(s.id, p.id)) met++; }); });
-      return all ? '<a class="dk-sp h-' + esc(C.rooms[r].hue || 'gold') + '" href="#/room/' + r + '"><span class="grow"><b>' + esc(L(C.rooms[r].name)) + '</b><i><em style="width:' + Math.round(100 * met / all) + '%"></em></i></span><small>' + A.num(met) + ' / ' + A.num(all) + '</small></a>' : '';
+      var n = A.Teen.roomStats(C.rooms[r], p.id), all = n.all, met = n.met;
+      var mark = window.Chart ? (Chart.year(r, p.id, null, { cls: 'ch-mini' }) || Chart.room(r, p.id, { cls: 'ch-mini' })) : '';
+      return all ? '<a class="dk-sp h-' + esc(C.rooms[r].hue || 'gold') + '" href="#/room/' + r + '"><span class="grow"><b>' + esc(L(C.rooms[r].name)) + '</b>' + mark + '</span><small>' + A.num(met) + ' / ' + A.num(all) + '</small></a>' : '';
     }).join('');
-    var qc = quranCard(p); if (qc) tw.insertAdjacentHTML('beforeend', '<div class="tsec">' + esc(L(['Qurʾān', 'القرآن'])) + '</div>' + qc);
-    tw.insertAdjacentHTML('beforeend', '<div class="tsec dk-subj">' + esc(L(['Subjects', 'المواد'])) + '</div><div class="dk-sps">' + rows + '</div>');
-    /* two columns: the plan, and everything about the week */
-    var tl = $('.tl', tw), side = document.createElement('div'), main = document.createElement('div');
-    side.className = 'dk-side'; main.className = 'dk-main';
-    var kids = Array.prototype.slice.call(tw.children), after = false;
-    kids.forEach(function (c) { if (c.classList.contains('tnext')) return; if (after) side.appendChild(c); else main.appendChild(c); if (c === tl) after = true; });
-    tw.appendChild(main); tw.appendChild(side); tw.classList.add('dk2');
+    side.insertAdjacentHTML('beforeend', quranCard(p));
+    ($('.view .t-main') || side).insertAdjacentHTML('beforeend', '<section class="dk-subj"><h2>' + esc(L(['Subjects', 'المواد'])) + '</h2><div class="dk-sps">' + rows + '</div></section>');
   }
   function roomIndex() {
     var parts = A.route().split('/'), rid = parts[1], room = C.rooms[rid], p = A.P(), map = $('.view .rmap');
@@ -359,7 +344,7 @@
       row(kbd('F11'), ['Full screen', 'ملء الشاشة']) +
       row(kbd('Ctrl') + kbd('1') + '…' + kbd('9'), ['Switch to a child', 'انتقل إلى طفل']) +
       row(kbd('Ctrl') + kbd('P'), ['Print Studio, or print this sheet', 'استوديو الطباعة أو اطبع هذه الورقة']) +
-      row(kbd('Ctrl') + kbd('+') + ' ' + kbd('−') + ' ' + kbd('0'), ['Bigger, smaller, as it was', 'أكبر، أصغر، كما كان']) +
+      row(kbd('Ctrl') + kbd('+') + ' ' + kbd('−') + ' ' + kbd('0'), ['Zoom in, zoom out, reset', 'أكبر، أصغر، إعادة الضبط']) +
       row(kbd('Ctrl') + kbd('Shift') + kbd('L'), ['Day or night', 'نهار أو ليل']) +
       row(kbd('Ctrl') + kbd(','), ['This computer', 'هذا الحاسوب']) +
       '<h4>' + esc(L(['In a lesson', 'في الدرس'])) + '</h4>' +
@@ -535,7 +520,7 @@
       '<rect x="262" y="26" width="64" height="112" rx="14" fill="var(--s2)" stroke="var(--line2)" stroke-width="2"/><rect x="270" y="38" width="48" height="84" rx="6" fill="var(--bg)"/><path d="M286 60l8-5 8 5v12h-16z" fill="url(#lkg)"/>' +
       '<g class="dk-waves" fill="none" stroke="url(#lkg)" stroke-width="3" stroke-linecap="round"><path d="M196 74a20 20 0 0 1 0-28"/><path d="M186 82a32 32 0 0 1 0-44" opacity=".6"/><path d="M234 46a20 20 0 0 1 0 28"/><path d="M244 38a32 32 0 0 1 0 44" opacity=".6"/></g>' +
       '<circle cx="215" cy="60" r="7" fill="url(#lkg)"/></svg>';
-    var body = '<section class="dk-hero2">' + art + '<div><h2>' + esc(L(['One family record, on every device', 'سجلّ عائلي واحد على كل جهاز'])) + '</h2><p>' + esc(L(['Your phone and this computer join their records on your home Wi-Fi. No account, no cloud, and nothing leaves the house.', 'يدمج هاتفك وهذا الحاسوب سجلّيهما عبر شبكة البيت. بلا حساب ولا سحابة، ولا يغادر شيء البيت.'])) + '</p></div></section>';
+    var body = '<section class="dk-hero2">' + art + '<div><h2>' + esc(L(['One family record, on every device', 'سجلّ عائلي واحد على كل جهاز'])) + '</h2><p>' + esc(L(['Your phone and this computer share one record over your home Wi-Fi. No account and no cloud. Nothing leaves the house.', 'يدمج هاتفك وهذا الحاسوب سجلّيهما عبر شبكة البيت. بلا حساب ولا سحابة، ولا يغادر شيء البيت.'])) + '</p></div></section>';
     body += '<div class="dk-grid2"><section class="card">' + sw('link', on, L(['Let my phone find this computer', 'دع هاتفي يجد هذا الحاسوب']), L(['Windows may ask once to allow Miftāḥ on private networks. Choose Allow.', 'قد يسألك ويندوز مرة واحدة عن السماح لمفتاح على الشبكات الخاصة. اختر السماح.']));
     if (on) {
       body += '<div class="dk-pc"><span>' + ic('pc', 18) + '<b>' + esc(i.machine || '') + '</b></span>' + (addr ? '<code>' + esc(addr) + '</code>' : '<small>' + esc(L(['Not on a home network', 'غير متصل بشبكة منزلية'])) + '</small>') + '</div>';
@@ -544,8 +529,8 @@
     }
     body += '</section><section class="card"><h3>' + esc(L(['Paired phones', 'الهواتف المقترنة'])) + '</h3>' +
       (phones.length ? phones.map(function (ph) { return '<div class="li"><span class="dk-phone">' + ic('phone', 20) + '</span><span class="grow"><b>' + esc(ph.name) + '</b><small>' + esc(L(['Last joined', 'آخر دمج'])) + ' · ' + esc(ago(ph.last)) + '</small></span><button class="btn ghost sm" data-forget="' + esc(ph.id) + '">' + esc(L(['Forget', 'انسَ'])) + '</button></div>'; }).join('')
-        : '<p class="dk-empty">' + esc(L(['No phone yet. Once paired, the phone joins with this computer each time Miftāḥ opens on it at home.', 'لا هاتف بعد. بعد الاقتران ينضمّ الهاتف إلى هذا الحاسوب كلما فُتح مفتاح عليه في البيت.'])) + '</p>') +
-      '<h3 class="dk-gap">' + esc(L(['Or with a file', 'أو بملف'])) + '</h3><p class="dk-note">' + esc(L(['For a computer away from home, or a tablet without Wi-Fi: the family file carries everything, recordings included.', 'لحاسوب خارج البيت أو جهاز بلا واي فاي: ملف العائلة يحمل كل شيء مع التسجيلات.'])) + '</p><div class="dk-row2"><button class="btn ghost" id="lk-save">' + A.icon('download', 18) + '<span>' + esc(L(['Save the family file', 'احفظ ملف العائلة'])) + '</span></button><button class="btn ghost" id="lk-open">' + ic('folder', 18) + '<span>' + esc(L(['Open a family file', 'افتح ملف عائلة'])) + '</span></button></div><p class="dk-note">' + esc(L(['Tip: drop a family file anywhere on this window.', 'نصيحة: أفلت ملف العائلة في أي مكان من هذه النافذة.'])) + '</p></section></div>';
+        : '<p class="dk-empty">' + esc(L(['No phone yet. Once a phone is paired, it shares its record with this computer each time you open Miftāḥ on it at home.', 'لا هاتف بعد. بعد الاقتران ينضمّ الهاتف إلى هذا الحاسوب كلما فُتح مفتاح عليه في البيت.'])) + '</p>') +
+      '<h3 class="dk-gap">' + esc(L(['Or with a file', 'أو بملف'])) + '</h3><p class="dk-note">' + esc(L(['For a computer somewhere else, or a tablet without Wi-Fi. The family file holds everything, recordings too.', 'لحاسوب خارج البيت أو جهاز بلا واي فاي: ملف العائلة يحمل كل شيء مع التسجيلات.'])) + '</p><div class="dk-row2"><button class="btn ghost" id="lk-save">' + A.icon('download', 18) + '<span>' + esc(L(['Save the family file', 'احفظ ملف العائلة'])) + '</span></button><button class="btn ghost" id="lk-open">' + ic('folder', 18) + '<span>' + esc(L(['Open a family file', 'افتح ملف عائلة'])) + '</span></button></div><p class="dk-note">' + esc(L(['Tip: drop a family file anywhere on this window.', 'نصيحة: أفلت ملف العائلة في أي مكان من هذه النافذة.'])) + '</p></section></div>';
     return {
       cls: 'dkv', html: page(L(['Phone and computer', 'الهاتف والحاسوب']), '', body, ic('wifi', 26)),
       mount: function (v) {
@@ -585,14 +570,14 @@
     body += '<div class="dk-grid2"><section class="card"><h3>' + esc(L(['Window', 'النافذة'])) + '</h3>' +
       (i.startup == null ? '' : sw('startup', i.startup, L(['Start with Windows', 'شغّل مع ويندوز']), L(['Quietly, in the tray, ready for the phone and the reminder', 'بهدوء في شريط المهام، جاهزًا للهاتف والتذكير']))) +
       sw('tray', i.tray, L(['Keep in the tray when closed', 'أبقه في شريط المهام عند الإغلاق']), L(['So a paired phone can join its record at any time', 'ليتمكن الهاتف المقترن من الدمج في أي وقت'])) +
-      '<div class="dk-zoom"><span class="grow"><b>' + esc(L(['Size of everything', 'حجم كل شيء'])) + '</b><small>' + kbd('Ctrl') + kbd('+') + ' / ' + kbd('−') + '</small></span><input type="range" min="70" max="200" step="10" value="' + z + '" id="pc-z" aria-label="' + esc(L(['Size', 'الحجم'])) + '"><output id="pc-zo">' + A.num(z) + '%</output></div>' +
+      '<div class="dk-zoom"><span class="grow"><b>' + esc(L(['Display zoom', 'حجم العرض'])) + '</b><small>' + kbd('Ctrl') + kbd('+') + ' / ' + kbd('−') + '</small></span><input type="range" min="70" max="200" step="10" value="' + z + '" id="pc-z" aria-label="' + esc(L(['Size', 'الحجم'])) + '"><output id="pc-zo">' + A.num(z) + '%</output></div>' +
       '<div class="dk-row2"><button class="btn ghost" id="pc-full">' + ic('full', 18) + '<span>' + esc(L(['Full screen', 'ملء الشاشة'])) + '</span></button><button class="btn ghost" id="pc-keys">' + ic('kbd', 18) + '<span>' + esc(L(['Keyboard shortcuts', 'اختصارات لوحة المفاتيح'])) + '</span></button></div></section>';
     body += '<section class="card"><h3>' + esc(L(['Your family’s data', 'بيانات عائلتك'])) + '</h3><p class="dk-note">' + esc(L(['Everything stays on this computer, in one folder you can see.', 'يبقى كل شيء على هذا الحاسوب في مجلد واحد تراه.'])) + '</p><button class="btn ghost dk-open" id="pc-data">' + ic('folder', 18) + '<span>' + esc(L(['Show the folder', 'أظهر المجلد'])) + '</span></button>' +
       '<div class="li"><span class="grow"><b>' + esc(L(['Recitations kept', 'التلاوات المحفوظة'])) + '</b><small>' + (au.files ? bytes(au.bytes || 0) : esc(L(['None yet', 'لا شيء بعد']))) + '</small></span>' + (au.files ? '<button class="btn ghost sm" id="pc-au-clr">' + esc(L(['Clear', 'مسح'])) + '</button>' : '') + '</div>' +
       '<div class="li"><span class="grow"><b>' + esc(L(['Printables', 'المطبوعات'])) + '</b><small>' + esc(L(['Documents › Miftah › Printables', 'المستندات › Miftah › Printables'])) + '</small></span><button class="btn ghost sm" id="pc-prints">' + esc(L(['Open', 'افتح'])) + '</button></div></section></div>';
     if (window.Upd && Upd.can()) body += Upd.card('pc');
     var bk = i.backups || [], today = A.day();
-    body += '<section class="card"><h3>' + ic('restore', 18) + ' ' + esc(L(['Backups', 'النسخ الاحتياطية'])) + '</h3><p class="dk-note">' + esc(L(['One copy a day, the last thirty days. Going back joins nothing and loses nothing: today’s record is kept as a backup first.', 'نسخة كل يوم لآخر ثلاثين يومًا. الرجوع لا يُضيّع شيئًا: يُحفظ سجل اليوم نسخةً أولًا.'])) + '</p><div class="dk-bk">' +
+    body += '<section class="card"><h3>' + ic('restore', 18) + ' ' + esc(L(['Backups', 'النسخ الاحتياطية'])) + '</h3><p class="dk-note">' + esc(L(['One copy is kept each day, for thirty days. If you go back to one, today’s record is saved first.', 'نسخة كل يوم لآخر ثلاثين يومًا. الرجوع لا يُضيّع شيئًا: يُحفظ سجل اليوم نسخةً أولًا.'])) + '</p><div class="dk-bk">' +
       (bk.length ? bk.slice(0, 30).map(function (b) {
         var meta = bkLabel(b.name, false), isToday = b.name === today;
         return '<button class="dk-bk-i" data-bk="' + esc(b.name) + '"' + (isToday ? ' disabled' : '') + '><b>' + esc(meta.title) + '</b><small>' + esc(isToday ? L(['Today', 'اليوم']) : (meta.sub ? meta.sub + ' · ' + bytes(b.bytes) : bytes(b.bytes))) + '</small></button>';
@@ -630,7 +615,7 @@
     var txt = B.backup(name); var o; try { o = A.Sync.parse(txt); } catch (e) { o = null; }
     if (!o || !Array.isArray(o.profiles)) { A.toast(L(['That backup could not be read', 'تعذّرت قراءة النسخة'])); return; }
     var meta = bkLabel(name, true), d = meta.sub ? meta.title + ' (' + meta.sub + ')' : meta.title;
-    A.sheet(L(['Go back to', 'ارجع إلى']) + ' ' + d, '<p class="dk-note">' + esc(L(['The record returns to how it was that day. Everything after it is set aside, not lost: today is saved as a backup first.', 'يعود السجل كما كان ذلك اليوم. ما بعده يُحفظ جانبًا ولا يضيع: يُحفظ اليوم نسخةً أولًا.'])) + '</p><div class="dk-row2"><button class="btn pri" id="bk-go">' + esc(L(['Go back', 'ارجع'])) + '</button><button class="btn ghost" id="bk-no">' + esc(L(['Keep today', 'أبقِ اليوم'])) + '</button></div>', function (sh) {
+    A.sheet(L(['Go back to', 'ارجع إلى']) + ' ' + d, '<p class="dk-note">' + esc(L(['The record goes back to how it was that day. What came after is not lost: today is saved as a backup first.', 'يعود السجل كما كان ذلك اليوم. ما بعده يُحفظ جانبًا ولا يضيع: يُحفظ اليوم نسخةً أولًا.'])) + '</p><div class="dk-row2"><button class="btn pri" id="bk-go">' + esc(L(['Go back', 'ارجع'])) + '</button><button class="btn ghost" id="bk-no">' + esc(L(['Keep today', 'أبقِ اليوم'])) + '</button></div>', function (sh) {
       $('#bk-no', sh).onclick = A.closeSheet;
       $('#bk-go', sh).onclick = function () {
         if (A.flushDraft) A.flushDraft();
@@ -665,7 +650,7 @@
     }).join('') + '</div><aside class="dk-tray"><div class="dk-tray-h"><h3>' + esc(L(['To print', 'للطباعة'])) + '</h3><span class="dk-tray-n" id="ps-n">' + A.num(chosen.length) + '</span></div>' +
       '<div class="dk-tray-q"><button type="button" class="btn ghost sm" id="ps-sug">' + esc(L(['Suggested', 'المقترح'])) + '</button><button type="button" class="btn ghost sm" id="ps-clr">' + esc(L(['Clear', 'مسح'])) + '</button></div>' +
       '<div id="ps-list">' + (chosen.length ? '<ol>' + chosen.map(function (k) { return '<li>' + esc(L(k.title)) + '</li>'; }).join('') + '</ol>' : '<p class="dk-empty">' + esc(L(['Tick the sheets you want. Today’s suggestions are ticked for you.', 'اختر الأوراق التي تريدها. اقتراحات اليوم مختارة لك.'])) + '</p>') + '</div>' +
-      '<p class="dk-note">' + esc(L(['Every sheet is made fresh for', 'كل ورقة تُصنع من جديد لـ']) + ' ' + p.name + L([', from what they know today. Each is logged, so practice can be marked later.', ' مما يعرفه اليوم، وتُسجَّل كل ورقة لتصحيح التدريب لاحقًا.'])) + '</p>' +
+      '<p class="dk-note">' + esc(L(['Every sheet is made fresh for', 'كل ورقة تُصنع من جديد لـ']) + ' ' + p.name + L([', from what they know today. Each one is saved, so you can mark it later.', ' مما يعرفه اليوم، وتُسجَّل كل ورقة لتصحيح التدريب لاحقًا.'])) + '</p>' +
       '<button class="btn pri wide" id="ps-print"' + (chosen.length ? '' : ' disabled') + '>' + A.icon('print', 18) + '<span>' + esc(L(['Print', 'اطبع'])) + '</span></button><button class="btn ghost wide" id="ps-pdf"' + (chosen.length ? '' : ' disabled') + '>' + ic('pdf', 18) + '<span>' + esc(L(['Save as one PDF', 'احفظ PDF واحدًا'])) + '</span></button><button class="btn ghost sm wide" id="ps-dir">' + ic('folder', 16) + '<span>' + esc(L(['Printables folder', 'مجلد المطبوعات'])) + '</span></button></aside></div>';
     return {
       cls: 'dkv', html: page(L(['Print Studio', 'استوديو الطباعة']), L(['A week of paper in one go', 'أوراق الأسبوع دفعة واحدة']), body, A.icon('print', 26)),

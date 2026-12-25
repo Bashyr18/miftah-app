@@ -29,7 +29,7 @@
     if (s.html) html += '<div class="sc-html">' + (typeof s.html === 'function' ? s.html(c) : s.html) + '</div>';
     if (s.art) html += '<div class="sc-art float">' + A.art(s.art, 150) + '</div>';
     if (s.arts) html += '<div class="sc-arts">' + s.arts.map(function (a, i) { return '<span style="--i:' + i + '">' + A.art(a, 76) + '</span>'; }).join('') + '</div>';
-    if (s.big) html += '<div class="sc-big' + (s.bigAr ? ' ar' : '') + '" ' + (s.bigAr ? 'lang="ar" dir="rtl"' : '') + '>' + esc(s.big) + '</div>';
+    if (s.big) html += '<div class="sc-big' + (s.bigAr ? ' ar' : '') + '" ' + (s.bigAr ? 'lang="ar" dir="rtl"' : '') + '>' + esc(A.num(s.big)) + '</div>';
     if (s.t) html += '<p class="sc-t">' + esc(L(s.t)) + '</p>';
     if (s.from) html += '<p class="sc-ref">' + esc(L(s.from)) + '</p>';
     c.el.innerHTML = html;

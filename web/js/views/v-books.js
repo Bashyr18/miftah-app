@@ -300,14 +300,15 @@
   function listPage() {
     var bs = books();
     var rows = bs.map(function (bk) {
-      var c = cover(bk), w = who(bk), R = C.rooms[roomOf(bk)];
-      return '<a class="card bk-row h-' + R.hue + '" href="#/parent/books/' + esc(bk.id) + '"><span class="bk-ic">' + A.art(R.art, 34) + '</span><span class="grow"><b>' + esc(bk.name) + '</b><small>' + esc(L(R.name)) + ' · ' + A.num(c.f) + ' / ' + A.num(c.n) + ' ' + esc(L(['ready', 'جاهز'])) + (w.length ? ' · ' + esc(w.join(', ')) : '') + '</small><i class="bk-bar"><em style="width:' + c.pct + '%"></em></i></span>' + A.icon('next', 18) + '</a>';
+      var c = cover(bk), w = who(bk), R = C.rooms[roomOf(bk)], stops = (bk.lessons || []).map(filled), firstGap = stops.indexOf(false);
+      var prog = window.Chart && c.n ? Chart.path(stops, firstGap >= 0 ? firstGap : -1, { cls: 'ch-bk', label: L([A.num(c.f) + ' of ' + A.num(c.n) + ' lessons ready', A.num(c.f) + ' من ' + A.num(c.n) + ' دروس جاهزة']) }) : '';
+      return '<a class="card bk-row h-' + R.hue + '" href="#/parent/books/' + esc(bk.id) + '"><span class="bk-ic">' + A.art(R.art, 34) + '</span><span class="grow"><b>' + esc(bk.name) + '</b><small>' + esc(L(R.name)) + ' · ' + A.num(c.f) + ' / ' + A.num(c.n) + ' ' + esc(L(['ready', 'جاهز'])) + (w.length ? ' · ' + esc(w.join(', ')) : '') + '</small>' + prog + '</span>' + A.icon('next', 18) + '</a>';
     }).join('');
     var kinds = B.KINDS.filter(function (k) { return k.room === 'arabic'; }).map(function (k) { return '<button class="li" data-bk-new="' + k.id + '"><span class="grow"><b>' + esc(L(k.name)) + '</b><small>' + A.num(k.n) + ' ' + esc(L(k.unit[0] === 'Unit' ? ['units', 'وحدات'] : ['lessons', 'دروس'])) + '</small></span>' + A.icon('next', 18) + '</button>'; }).join('');
     var subjects = B.ROOMS().filter(function (r) { return r !== 'arabic'; }).map(function (r) { var R = C.rooms[r]; return '<button class="bk-subj h-' + R.hue + '" data-bk-room="' + r + '">' + A.art(R.art, 30) + '<span>' + esc(L(R.name)) + '</span></button>'; }).join('');
-    var intro = bs.length ? '' : '<p class="bk-intro">' + esc(L(['Bring the book or course you already use into Miftāḥ, in any subject. Each lesson you enter becomes a lesson with practice, a quiz from its own questions, and review that comes back before it fades.', 'أدخِل الكتاب أو المقرر الذي تستعمله في أي مادة. كل درس تُدخله يصير درسًا فيه تدريب واختبار من أسئلته ومراجعة تعود قبل أن يُنسى.'])) + '</p>';
+    var intro = bs.length ? '' : '<p class="bk-intro">' + esc(L(['Use a textbook or course you already have. Add its lessons here, and Miftāḥ turns each one into practice, a quiz and reviews that come back at the right time.', 'أدخِل الكتاب أو المقرر الذي تستعمله في أي مادة. كل درس تُدخله يصير درسًا فيه تدريب واختبار من أسئلته ومراجعة تعود تلقائيًا قبل أن يُنسى.'])) + '</p>';
     return { html: bar() + '<div class="dwrap">' + intro + rows +
-        '<div class="card"><h3>' + esc(L(['Import a shared course', 'استيراد مقرر مُشارَك'])) + '</h3><p class="bk-help">' + esc(L(['Bring in a course file from another family, teacher or co-op.', 'أدخِل ملف مقرر من أسرة أخرى أو معلّم أو مجموعة.'])) + '</p><button class="btn sec wide" id="bk-imp">' + A.icon('download', 18) + '<span>' + esc(L(['Import a course file or text', 'استيراد ملف أو نص مقرر'])) + '</span></button></div>' +
+        '<div class="card"><h3>' + esc(L(['Import a shared course', 'استيراد مقرر مُشارَك'])) + '</h3><p class="bk-help">' + esc(L(['Open a course file from another family or a teacher.', 'أدخِل ملف مقرر من أسرة أخرى أو معلّم أو مجموعة.'])) + '</p><button class="btn sec wide" id="bk-imp">' + A.icon('download', 18) + '<span>' + esc(L(['Import a course file or text', 'استيراد ملف أو نص مقرر'])) + '</span></button></div>' +
         '<div class="card"><h3>' + esc(L(['A course in any subject', 'مقرر في أي مادة'])) + '</h3><p class="bk-help">' + esc(L(['A textbook, a revision guide, a teacher’s notes: terms, facts and questions, lesson by lesson.', 'كتاب مدرسي أو دليل مراجعة أو ملاحظات معلّم: مصطلحات وحقائق وأسئلة، درسًا درسًا.'])) + '</p><div class="bk-subjs">' + subjects + '</div></div>' +
         '<div class="card"><h3>' + esc(L(['An Arabic book', 'كتاب عربية'])) + '</h3><div class="lst">' + kinds + '</div></div></div>',
       mount: function (v) {
@@ -319,7 +320,7 @@
   }
   function importSheet() {
     var rooms = B.ROOMS().map(function (r) { return '<option value="' + r + '">' + esc(L(C.rooms[r].name)) + '</option>'; }).join('');
-    A.sheet(L(['Import a course', 'استيراد مقرر']), '<div class="ed"><button class="btn sec wide" id="bk-file-b">' + A.icon('download', 18) + '<span>' + esc(L(['Choose a course file (.json or .txt)', 'اختر ملف مقرر (json أو txt)'])) + '</span></button><input type="file" id="bk-file" accept=".json,.txt,.md,.csv,application/json,text/plain" hidden><input class="tin" id="bk-imp-n" dir="auto" aria-label="' + esc(L(['Course name', 'اسم المقرر'])) + '" placeholder="' + esc(L(['Course name (optional if in file)', 'اسم المقرر (اختياري إن كان في الملف)'])) + '"><label class="bk-y"><span>' + esc(L(['Subject', 'المادة'])) + '</span><select class="tin" id="bk-imp-r" aria-label="' + esc(L(['Subject', 'المادة'])) + '"><option value="">' + esc(L(['From file', 'من الملف'])) + '</option>' + rooms + '</select></label><label for="bk-imp-t" class="bk-help">' + esc(L(['Paste a shared course or lessons below', 'الصق مقررًا مُشارَكًا أو دروسًا أدناه'])) + '</label><textarea class="tin bk-ta big" id="bk-imp-t" dir="auto" spellcheck="false" placeholder="' + esc(A.ar() ? '# 1 الدرس الأول\nبَيْتٌ = a house' : '# 1 Lesson 1\nterm = meaning') + '"></textarea><button class="btn pri wide" id="bk-imp-go">' + esc(L(['Import course', 'استيراد المقرر'])) + '</button></div>', function (sh) {
+    A.sheet(L(['Import a course', 'استيراد مقرر']), '<div class="ed"><button class="btn sec wide" id="bk-file-b">' + A.icon('download', 18) + '<span>' + esc(L(['Choose a course file (.json or .txt)', 'اختر ملف مقرر (json أو txt)'])) + '</span></button><input type="file" id="bk-file" accept=".json,.txt,.md,.csv,application/json,text/plain" hidden><input class="tin" id="bk-imp-n" dir="auto" aria-label="' + esc(L(['Course name', 'اسم المقرر'])) + '" placeholder="' + esc(L(['Course name (leave empty if the file has one)', 'اسم المقرر (اختياري إن كان في الملف)'])) + '"><label class="bk-y"><span>' + esc(L(['Subject', 'المادة'])) + '</span><select class="tin" id="bk-imp-r" aria-label="' + esc(L(['Subject', 'المادة'])) + '"><option value="">' + esc(L(['From file', 'من الملف'])) + '</option>' + rooms + '</select></label><label for="bk-imp-t" class="bk-help">' + esc(L(['Or paste the lessons here', 'الصق مقررًا مُشارَكًا أو دروسًا أدناه'])) + '</label><textarea class="tin bk-ta big" id="bk-imp-t" dir="auto" spellcheck="false" placeholder="' + esc(A.ar() ? '# 1 الدرس الأول\nبَيْتٌ = a house' : '# 1 Lesson 1\nterm = meaning') + '"></textarea><button class="btn pri wide" id="bk-imp-go">' + esc(L(['Import course', 'استيراد المقرر'])) + '</button></div>', function (sh) {
       var fi = $('#bk-file', sh), ta = $('#bk-imp-t', sh);
       $('#bk-file-b', sh).onclick = function () { fi.click(); };
       fi.onchange = function () {
@@ -345,17 +346,18 @@
         (filled(ls) ? '<small>' + A.num(count(ls)) + '</small>' : '') + '</button>';
     }
     function status() {
-      var c = cover(bk);
-      return A.num(c.f) + ' / ' + A.num(c.n) + ' ' + esc(L(['ready', 'جاهز'])) +
-        (c.f < c.n ? ' · ' + esc(L(['dashed squares are still empty', 'المربعات المتقطّعة ما زالت فارغة'])) : '');
+      var c = cover(bk), stops = (bk.lessons || []).map(filled), firstGap = stops.indexOf(false);
+      var prog = window.Chart && c.n ? Chart.path(stops, firstGap >= 0 ? firstGap : -1, { cls: 'ch-bk', label: L([A.num(c.f) + ' of ' + A.num(c.n) + ' lessons ready', A.num(c.f) + ' من ' + A.num(c.n) + ' دروس جاهزة']) }) : '';
+      return '<span>' + A.num(c.f) + ' / ' + A.num(c.n) + ' ' + esc(L(['lessons ready', 'دروس جاهزة'])) +
+        (c.f < c.n ? ' · ' + esc(L(['dashed squares are still empty', 'المربعات المتقطّعة ما زالت فارغة'])) : ' · ' + esc(L(['all lessons filled', 'كل الدروس مكتملة']))) + '</span>' + prog;
     }
-    var kids = A.S.profiles.map(function (p) { var on = follows(p)[room] === bk.id; return '<button class="li" role="switch" aria-checked="' + (on ? 'true' : 'false') + '" data-follow="' + esc(p.id) + '"><span class="grow"><b>' + esc(p.name) + '</b><small>' + esc(on ? L(['Their ', '']) + L(R.name) + L([' comes from this course', ' من هذا المقرر']) : L(['Not following it', 'لا يتّبعه'])) + '</small></span><span class="switch' + (on ? ' on' : '') + '"></span></button>'; }).join('');
+    var kids = A.S.profiles.map(function (p) { var on = follows(p)[room] === bk.id; return '<button class="li" role="switch" aria-checked="' + (on ? 'true' : 'false') + '" data-follow="' + esc(p.id) + '"><span class="grow"><b>' + esc(p.name) + '</b><small>' + esc(on ? L(['Follows this course for ', 'يتّبع هذا المقرر في ']) + L(R.name) : L(['Not assigned', 'لا يتّبعه'])) + '</small></span><span class="switch' + (on ? ' on' : '') + '"></span></button>'; }).join('');
     var y = bk.y != null ? +bk.y : 3, years = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13];
     var yearSel = '<label class="bk-y"><span>' + esc(L(['Level', 'المستوى'])) + '</span><select class="tin" id="bk-y" aria-label="' + esc(L(['Level', 'المستوى'])) + '">' + years.map(function (n) { return '<option value="' + n + '"' + (n === y ? ' selected' : '') + '>' + esc(L(C.yearName(n))) + '</option>'; }).join('') + '</select></label>';
     return {
       html: bar('parent/books', L(R.name)) + '<div class="dwrap course-workspace"><div class="course-master"><div class="card"><div class="bk-name"><input class="tin" id="bk-name" dir="auto" value="' + esc(bk.name) + '" aria-label="' + esc(L(['Name', 'الاسم'])) + '">' + (ar ? '' : yearSel) + '</div><p class="bk-sum">' + status() + '</p><div class="bk-grid">' + bk.lessons.map(cell).join('') + '</div>' +
         '<div class="bk-acts"><button class="btn ghost sm" id="bk-add">' + esc(L(['Add a lesson', 'أضف درسًا'])) + '</button><button class="btn ghost sm" id="bk-paste">' + esc(L(['Paste a whole course', 'الصق مقررًا كاملًا'])) + '</button><button class="btn ghost sm" id="bk-copy">' + esc(L(['Copy to share', 'انسخه للمشاركة'])) + '</button><button class="btn ghost sm" id="bk-exp">' + esc(L(['Export file', 'تصدير ملف'])) + '</button></div></div>' +
-        '<div class="card"><h3>' + esc(L(['Who follows it', 'من يتّبعه'])) + '</h3>' + (kids ? '<div class="lst">' + kids + '</div>' : '<p class="bk-help">' + esc(L(['Add a learner first to assign this course.', 'أضف متعلمًا أولًا ليتّبع هذا المقرر.'])) + '</p>') + '</div>' +
+        '<div class="card"><h3>' + esc(L(['Who follows it', 'من يتّبعه'])) + '</h3>' + (kids ? '<div class="lst">' + kids + '</div>' : '<p class="bk-help">' + esc(L(['Add a child first, then choose who follows this course.', 'أضف متعلمًا أولًا ليتّبع هذا المقرر.'])) + '</p>') + '</div>' +
         '<button class="btn ghost sm bk-del" id="bk-del">' + esc(L(['Remove this course', 'احذف هذا المقرر'])) + '</button></div><section class="card course-editor"></section></div>',
       unmount: function () { if (wide && wide.removeEventListener && onResize) wide.removeEventListener('change', onResize); },
       mount: function (v) {
@@ -388,7 +390,7 @@
         };
         if (wide) { if (wide.addEventListener) wide.addEventListener('change', onResize); onResize(); }
         $$('[data-follow]', v).forEach(function (b) { b.onclick = function () { var p = A.profile(b.dataset.follow), f = follows(p); f[room] = f[room] === bk.id ? null : bk.id; if (!f[room]) delete f[room]; A.D(p.id).path = null; A.saveNow();
-          var on = f[room] === bk.id, sw = $('.switch', b), sm = $('small', b); b.setAttribute('aria-checked', on ? 'true' : 'false'); if (sw) sw.classList.toggle('on', on); if (sm) sm.textContent = on ? L(['Their ', '']) + L(R.name) + L([' comes from this course', ' من هذا المقرر']) : L(['Not following it', 'لا يتّبعه']); }; });
+          var on = f[room] === bk.id, sw = $('.switch', b), sm = $('small', b); b.setAttribute('aria-checked', on ? 'true' : 'false'); if (sw) sw.classList.toggle('on', on); if (sm) sm.textContent = on ? L(['Follows this course for ', 'يتّبع هذا المقرر في ']) + L(R.name) : L(['Not assigned', 'لا يتّبعه']); }; });
         var nm = $('#bk-name', v); nm.onchange = function () { var t = nm.value.trim(); if (t) { bk.name = t; bk.at = Date.now(); B.register(); A.saveNow(); } };
         var ys = $('#bk-y', v); if (ys) ys.onchange = function () { bk.y = +ys.value; bk.at = Date.now(); B.register(); A.saveNow(); A.toast(L(['Saved', 'حُفظ'])); };
         $('#bk-add', v).onclick = function () {
@@ -401,13 +403,13 @@
         };
         $('#bk-paste', v).onclick = function () { paste(bk); };
         $('#bk-copy', v).onclick = function () {
-          var t = B.exportText(bk); if (!t) { A.toast(L(['Fill a lesson first', 'املأ درسًا أولًا'])); return; }
+          var t = B.exportText(bk); if (!t) { A.toast(L(['Fill in at least one lesson first', 'املأ درسًا واحدًا على الأقل أولًا'])); return; }
           var fail = function () { A.toast(L(['Could not copy. Use Export file instead.', 'تعذّر النسخ. استعمل تصدير ملف بدلًا من ذلك.'])); };
           if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(t).then(function () { A.toast(L(['Copied. Paste it for a friend, or on another device.', 'نُسخ. الصقه لصديق أو في جهاز آخر.'])); }).catch(fail);
           else fail();
         };
         $('#bk-exp', v).onclick = function () {
-          var t = B.exportText(bk); if (!t) { A.toast(L(['Fill a lesson first', 'املأ درسًا أولًا'])); return; }
+          var t = B.exportText(bk); if (!t) { A.toast(L(['Fill in at least one lesson first', 'املأ درسًا واحدًا على الأقل أولًا'])); return; }
           var slug = String(bk.name || 'course').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'course';
           var fname = 'Miftah-course-' + slug + '.json';
           if (A.N.has()) A.N.call('exportFile', fname, t);
@@ -516,14 +518,14 @@
   }
   function paste(bk) {
     var ar = roomOf(bk) === 'arabic';
-    A.sheet(L(['Paste a whole course', 'الصق مقررًا كاملًا']), '<p class="bk-help">' + esc(L(['Each lesson starts with # and its number. Only the lessons in what you paste are changed.', 'كل درس يبدأ بـ # ورقمه. لا يتغيّر إلا ما في النص من دروس.'])) + '</p>' + help(ar) + '<textarea class="tin bk-ta big" dir="auto" spellcheck="false" aria-label="' + esc(L(['Course text', 'نص المقرر'])) + '" placeholder="' + esc('# 1 …\n' + (ar ? EX_AR : EX) + '\n\n# 2 …') + '"></textarea><button class="btn pri wide" id="bk-in">' + esc(L(['Bring it in', 'أدخله'])) + '</button>', function (sh) {
+    A.sheet(L(['Paste a whole course', 'الصق مقررًا كاملًا']), '<p class="bk-help">' + esc(L(['Start each lesson with # and its number. Only the lessons you paste will change.', 'كل درس يبدأ بـ # ورقمه. لا يتغيّر إلا ما في النص من دروس.'])) + '</p>' + help(ar) + '<textarea class="tin bk-ta big" dir="auto" spellcheck="false" aria-label="' + esc(L(['Course text', 'نص المقرر'])) + '" placeholder="' + esc('# 1 …\n' + (ar ? EX_AR : EX) + '\n\n# 2 …') + '"></textarea><button class="btn pri wide" id="bk-in">' + esc(L(['Import lessons', 'أدخل الدروس'])) + '</button>', function (sh) {
       $('#bk-in', sh).onclick = function () {
         var raw = $('.bk-ta', sh).value;
         if (raw.length > MAX_COURSE_BYTES) { A.toast(L(['That text is too large (max 2 MB)', 'هذا النص كبير جدًا (الحد ٢ ميغابايت)'])); return; }
         var got = B.parseCourse(raw).lessons, n = 0;
         got.forEach(function (g) { if (!hasContent(g)) return; var at = bk.lessons.filter(function (x) { return x.n === g.n; })[0]; if (!at) { at = { n: g.n }; bk.lessons.push(at); } at.title = g.title; at.words = g.words; at.grammar = g.grammar; at.sents = g.sents; at.qs = g.qs; at.modifiedAt = A.now().getTime(); n++; });
         bk.lessons.sort(function (a, b) { return a.n - b.n; }); bk.at = Date.now();
-        B.register(); A.saveNow(); A.closeSheet(); A.toast(L(['Lessons brought in: ', 'دروس أُدخلت: ']) + A.num(n)); A.rerender();
+        B.register(); A.saveNow(); A.closeSheet(); A.toast(L(['Imported lessons: ', 'دروس أُدخلت: ']) + A.num(n)); A.rerender();
       };
     });
   }

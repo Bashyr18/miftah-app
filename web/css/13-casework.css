@@ -1,0 +1,16 @@
+.case-map.covered dd bdi{visibility:hidden}
+.case-map.covered dd{background:var(--tint);border-radius:6px}
+.case-toggle{margin-block-start:18px;min-height:46px;max-width:100%}
+/* Short paired explanations in the lesson, look-back sheet and offline library. */
+.case-map,.case-round{box-sizing:border-box;width:min(100%,38rem);margin:0 auto;min-width:0;line-height:1.55;text-align:start;overflow-wrap:anywhere}
+.case-map>div{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,3fr);gap:clamp(12px,3vw,24px);align-items:center;padding:clamp(12px,2vw,20px) 4px;border-block-end:1px solid var(--line)}
+.case-map dt,.case-map dd{margin:0;min-width:0;font-size:clamp(1rem,1.4vw,1.25rem)}
+.case-map dt{font-weight:700;color:var(--accent)}
+.case-map dd{border-inline-start:2px solid var(--line);padding-inline-start:clamp(12px,2vw,20px);color:var(--t1)}
+.case-cue{display:flex;gap:12px;align-items:baseline;justify-content:center;font-size:clamp(1.15rem,2vw,1.55rem);font-weight:700;padding-block:8px 18px}
+.case-cue small{flex:none;font-size:.9rem;color:var(--t2);font-variant-numeric:tabular-nums}
+.case-options .opt{min-block-size:52px;line-height:1.45;white-space:normal;overflow-wrap:anywhere}
+@media(max-width:420px){
+  .case-map>div{grid-template-columns:minmax(0,1fr);gap:2px;padding-block:10px}
+  .case-map dd{border:0;padding:0}
+}

@@ -16,7 +16,9 @@
     var here = run.o.steps.filter(function (s) { return !s.rehearsal && (s.skill || run.o.skill) === id && (s.k === 'say' || s.k === 'work') && s.p; });
     if (here.length) return here;
     var sk = C.skill(id);
-    return sk ? pagesOf(sk.meet) : [];
+    var pages = sk ? pagesOf(sk.meet) : [], activity = Casework.get(id);
+    if (activity && activity.pairs) pages.push(Casework.page(activity));
+    return pages;
   };
   function clean(p) { return L(p).replace(/^Worked:\s*/, '').replace(/^مثال محلول:\s*/, ''); }
   var ICON = {
@@ -160,7 +162,7 @@
   Aids.after = function (run, foot) {
     Aids.run = run;
     var s = run.step, st = run.st;
-    if (st < 2 || !s || s.k === 'say' || s.k === 'work' || s.k === 'sim' || s.k === 'mission' || s.k === 'body' || s.k === 'watch' || s.k === 'write') return;
+    if (st < 2 || !s || s.k === 'say' || s.k === 'look' || s.k === 'scene' || s.k === 'work' || s.k === 'sim' || s.k === 'mission' || s.k === 'body' || s.k === 'watch' || s.k === 'write') return;
     var tb = function (a, ic, t) { return '<button class="aid" data-a="' + a + '" aria-label="' + esc(L(t)) + '">' + ICON[ic] + '<span>' + esc(L(t)) + '</span></button>'; };
     var h = (run.o.exam || s.noHelp ? '' : tb('aid-back', 'book', ['Look back', 'راجع'])) + (s.k === 'pad' || s.k === 'expr' ? tb('aid-work', 'pen', ['Working', 'الحل']) : '') + (usesNumbers(run) && !s.noCalc && (s.k === 'pad' || s.k === 'expr') ? tb('aid-calc', 'calc', ['Calculator', 'الحاسبة']) : '');
     if (h) foot.insertAdjacentHTML('afterbegin', '<div class="aids">' + h + '</div>');

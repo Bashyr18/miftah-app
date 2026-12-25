@@ -69,7 +69,7 @@
     title: ['How we pray', 'كيف نصلي'], art: 'masjid',
     meet: [{ k: 'story', t: ['The Prophet ﷺ taught young men who stayed with him, then sent them home with this.', 'علّم النبي ﷺ شبابًا مكثوا عنده ثم قال لهم حين رجعوا إلى أهليهم.'], had: 'bukhari:631' }].concat(POS.map(function (p) { return Object.assign({ k: 'pose', p: null, silent: true, noPrompt: true }, p); })),
     guided: [{ k: 'order', p: ['Put the movements in order.', 'رتب الحركات.'], err: 'sequence', hint: ['Stand, bow, rise, then prostrate.', 'قيام فركوع فرفع فسجود.'], items: [{ t: ['Stand', 'القيام'] }, { t: ['Bow', 'الركوع'] }, { t: ['Rise', 'الرفع'] }, { t: ['Prostrate', 'السجود'] }, { t: ['Sit', 'الجلوس'] }] }],
-    solo: function (r) { var P = r.pick(POS.filter(function (x) { return x.say; })); var w = window.SAY[P.say]; return { k: 'choice', p: ['When do we say this?', 'متى نقول هذا؟'], q: w.ar, qAr: true, cols: 1, err: 'understanding', o: r.shuffle(POS.filter(function (x) { return x.say && x.say !== P.say; })).slice(0, 2).concat([P]).map(function (x) { return { t: x.title, ok: x === P }; }) }; },
+    solo: function (r) { var P = r.pick(POS.filter(function (x) { return x.say; })); var w = window.SAY[P.say]; return { k: 'choice', p: ['When do we say this?', 'متى نقول هذا؟'], q: w.ar, qAr: true, qHtml: '<div class="ref">' + A.esc(I.sourceLabel(w)) + '</div>', cols: 1, err: 'understanding', o: r.shuffle(POS.filter(function (x) { return x.say && x.say !== P.say; })).slice(0, 2).concat([P]).map(function (x) { return { t: x.title, ok: x === P }; }) }; },
     make: [{ k: 'mission', art: 'masjid', t: ['Pray two rakʿahs with a grown-up beside you. Go slowly: be still in each position.', 'صلِّ ركعتين بجانب كبير. وتمهل: اطمئن في كل ركن.'], adult: ['Fix one thing at a time. Prayer is learned by watching you.', 'صحح أمرًا واحدًا كل مرة. فالصلاة تُتعلم بالنظر إليك.'] }],
     review: function (r) { var i = r.int(0, 3), o = [{ t: ['Stand', 'القيام'] }, { t: ['Bow', 'الركوع'] }, { t: ['Rise', 'الرفع'] }, { t: ['Prostrate', 'السجود'] }, { t: ['Sit', 'الجلوس'] }]; return { k: 'choice', p: ['What comes after this?', 'ما الذي بعد هذا؟'], q: o[i].t, cols: 1, err: 'sequence', o: [{ t: o[i + 1].t, ok: true }, { t: o[(i + 3) % 5].t }] }; }
   });
@@ -113,14 +113,26 @@
     ['d.du.dress', ['Getting dressed', 'لبس الثوب'], 'shoe', ['dress']],
     ['d.du.rain', ['Rain, and anger', 'المطر والغضب'], 'rain', ['rain', 'angry']]
   ];
+  function homeCheck() {
+    return { k:'choice', p:['You arrive home. Which practice also applies when you begin eating?', 'وصلت إلى البيت. أيّ عمل يُشرع أيضًا عند بدء الطعام؟'],
+      o:[{t:['Mention Allah’s name','ذكر اسم الله'],ok:true},{t:['Take off your shoes','خلع الحذاء']},{t:['Knock at the door','طرق الباب']}], cols:1 };
+  }
+  function otherWords(next) {
+    function plain(t) { return t.normalize('NFD').replace(/[\u064b-\u065f\u0670،.]/g, ''); }
+    return ['الْعِلْمُ', 'النَّاسُ', 'الْقَلْبُ', 'الْخَيْرُ'].filter(function (word) { return plain(word) !== plain(next); });
+  }
   var ALLD = Object.keys(window.DUA);
   DSET.forEach(function (S) {
     C.add(S[0], {
       title: S[1], art: S[2], quiet: true, needs: [],
-      meet: S[3].map(function (k) { return { k: 'text', dua: k, memo: true, p: window.DUA[k].when, silent: true }; }),
-      solo: function (r) { var k = r.pick(S[3]), d = window.DUA[k], oth = r.shuffle(ALLD.filter(function (x) { return x !== k; })).slice(0, 2); return { k: 'choice', p: ['When do we say this?', 'متى نقول هذا؟'], qHtml: '<div class="dua-ar" lang="ar" dir="rtl" style="font-size:26px">' + d.ar + '</div>', cols: 1, err: 'memory', o: [{ t: d.when, ok: true }].concat(oth.map(function (x) { return { t: window.DUA[x].when }; })) }; }, soloN: 2,
+      meet: S[3].map(function (k) {
+        if (k === 'in') return { k:'say', art:'house', p:['Coming home','عند دخول البيت'],
+          t:['Remember Allah when you enter your home and when you begin eating.', 'اذكر الله عند دخول البيت وعند بدء الطعام.'],
+          from:['Ṣaḥīḥ Muslim 2018a','صحيح مسلم 2018a'], silent:true };
+        return { k: 'text', dua: k, memo: true, p: window.DUA[k].when, silent: true }; }),
+      solo: function (r) { var k = r.pick(S[3]); if (k === 'in') return homeCheck(); var d = window.DUA[k], oth = r.shuffle(ALLD.filter(function (x) { return x !== k; })).slice(0, 2); return { k: 'choice', p: ['When do we say this?', 'متى نقول هذا؟'], qHtml: '<div class="dua-ar" lang="ar" dir="rtl" style="font-size:26px">' + d.ar + '</div><div class="ref">' + A.esc(I.sourceLabel(d)) + '</div>', cols: 1, err: 'memory', o: [{ t: d.when, ok: true }].concat(oth.map(function (x) { return { t: window.DUA[x].when }; })) }; }, soloN: 2,
       make: [{ k: 'mission', art: S[2], t: ['Say it when the moment comes today. Say it from your heart, even a little.', 'قله إذا جاء وقته اليوم، بقلبك ولو قليلًا.'], title: ['Today’s duʿāʾ', 'دعاء اليوم'], adult: ['Say it with them. A child learns duʿāʾ by hearing you say it.', 'قله معه. فالطفل يتعلم الدعاء بسماعه منك.'] }],
-      review: function (r) { var k = r.pick(S[3]), d = window.DUA[k]; return { k: 'choice', p: ['When do we say this?', 'متى نقول هذا؟'], qHtml: '<div class="dua-ar" lang="ar" dir="rtl" style="font-size:26px">' + d.ar + '</div>', cols: 1, err: 'memory', o: [{ t: d.when, ok: true }, { t: window.DUA[r.pick(ALLD.filter(function (x) { return x !== k; }))].when }] }; }
+      review: function (r) { var k = r.pick(S[3]); if (k === 'in') return homeCheck(); var d = window.DUA[k]; return { k: 'choice', p: ['When do we say this?', 'متى نقول هذا؟'], qHtml: '<div class="dua-ar" lang="ar" dir="rtl" style="font-size:26px">' + d.ar + '</div><div class="ref">' + A.esc(I.sourceLabel(d)) + '</div>', cols: 1, err: 'memory', o: [{ t: d.when, ok: true }, { t: window.DUA[r.pick(ALLD.filter(function (x) { return x !== k; }))].when }] }; }
     });
     C.missions['du-' + S[0]] = { skill: S[0], art: S[2], t: ['Say today’s duʿāʾ at its moment.', 'قل دعاء اليوم في وقته.'], short: S[1], title: ['Today’s duʿāʾ', 'دعاء اليوم'] };
   });
@@ -181,9 +193,9 @@
     C.add('d.h' + i, {
       title: H[1], art: H[2], quiet: true, needs: i ? ['d.h' + (i - 1)] : [],
       meet: [{ k: 'text', had: H[0], memo: true, p: H[3], silent: false }],
-      solo: function (r) { var ws = window.HAD[H[0]].ar.split(' '), cut = Math.min(ws.length - 1, Math.max(2, Math.floor(ws.length / 2))); var next = ws[cut]; var dis = r.shuffle(['الْعِلْمُ', 'النَّاسُ', 'الْقَلْبُ', 'الْخَيْرُ']).slice(0, 2); return { k: 'choice', p: ['Which word comes next?', 'ما الكلمة التالية؟'], qHtml: '<div class="dua-ar" lang="ar" dir="rtl" style="font-size:25px">' + ws.slice(0, cut).join(' ') + ' …</div>', cols: 1, err: 'memory', o: [{ t: next, ar: true, ok: true }].concat(dis.map(function (d) { return { t: d, ar: true }; })) }; }, soloN: 2,
+      solo: function (r) { var ws = window.HAD[H[0]].ar.split(' '), cut = Math.min(ws.length - 1, Math.max(2, Math.floor(ws.length / 2))); var next = ws[cut]; var dis = r.shuffle(otherWords(next)).slice(0, 2); return { k: 'choice', p: ['Which word comes next?', 'ما الكلمة التالية؟'], qHtml: '<div class="dua-ar" lang="ar" dir="rtl" style="font-size:25px">' + ws.slice(0, cut).join(' ') + ' …</div><div class="ref">' + A.esc(I.sourceLabel(window.HAD[H[0]])) + '</div>', cols: 1, err: 'memory', o: [{ t: next, ar: true, ok: true }].concat(dis.map(function (d) { return { t: d, ar: true }; })) }; }, soloN: 2,
       make: [{ k: 'mission', art: H[2], t: ['Recite this hadith from memory to a parent, and say what it means for you today.', 'اقرأ الحديث من حفظك على والديك، وقل ماذا يعني لك اليوم.'], title: ['Say it to someone', 'قله لأحد'] }],
-      review: function (r) { var ws = window.HAD[H[0]].ar.split(' '), cut = Math.min(ws.length - 1, 2); return { k: 'choice', p: ['Which word comes next?', 'ما الكلمة التالية؟'], qHtml: '<div class="dua-ar" lang="ar" dir="rtl" style="font-size:25px">' + ws.slice(0, cut).join(' ') + ' …</div>', cols: 1, err: 'memory', o: [{ t: ws[cut], ar: true, ok: true }, { t: 'الْقَلْبُ', ar: true }] }; }
+      review: function (r) { var ws = window.HAD[H[0]].ar.split(' '), cut = Math.min(ws.length - 1, 2); return { k: 'choice', p: ['Which word comes next?', 'ما الكلمة التالية؟'], qHtml: '<div class="dua-ar" lang="ar" dir="rtl" style="font-size:25px">' + ws.slice(0, cut).join(' ') + ' …</div><div class="ref">' + A.esc(I.sourceLabel(window.HAD[H[0]])) + '</div>', cols: 1, err: 'memory', o: [{ t: ws[cut], ar: true, ok: true }, { t: otherWords(ws[cut])[0], ar: true }] }; }
     });
   });
   C.unit('deen', 'd-tawhid', ['Knowing Allah more deeply', 'التوحيد'], 2);
