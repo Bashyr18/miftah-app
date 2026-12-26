@@ -1,16 +1,16 @@
 {
- "updated": "2026-12-25T10:38:06Z",
+ "updated": "2026-12-26T10:04:44Z",
  "total": {
-  "android": 36,
+  "android": 37,
   "windows": 51,
-  "all": 87
+  "all": 88
  },
  "releases": [
   {
    "tag": "v2.10.0",
    "name": "Miftāḥ v2.10.0",
    "published": "2026-12-13",
-   "android": 2,
+   "android": 3,
    "windows": 3
   },
   {
@@ -319,6 +319,11 @@
   {
    "date": "2026-12-25",
    "android": 36,
+   "windows": 51
+  },
+  {
+   "date": "2026-12-26",
+   "android": 37,
    "windows": 51
   }
  ]
