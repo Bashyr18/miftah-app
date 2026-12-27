@@ -27,6 +27,7 @@
     var s = c.step;
     var html = '';
     if (s.html) html += '<div class="sc-html">' + (typeof s.html === 'function' ? s.html(c) : s.html) + '</div>';
+    if (s.code) html += A.codeHtml(s.code);
     if (s.art) html += '<div class="sc-art float">' + A.art(s.art, 150) + '</div>';
     if (s.arts) html += '<div class="sc-arts">' + s.arts.map(function (a, i) { return '<span style="--i:' + i + '">' + A.art(a, 76) + '</span>'; }).join('') + '</div>';
     if (s.big) html += '<div class="sc-big' + (s.bigAr ? ' ar' : '') + '" ' + (s.bigAr ? 'lang="ar" dir="rtl"' : '') + '>' + esc(A.num(s.big)) + '</div>';
@@ -145,7 +146,7 @@
     var s = c.step, val = '';
     /* the answer box goes where the question mark is; a bare sum gets one at the end */
     /* code reads as code, and a worded problem as what is given, with the answer box under it */
-    var kind = A.eqKind(s.eq), given = kind.code ? '<pre class="pad-code" dir="ltr">' + esc(kind.eq.replace(/;\s*/g, '\n')) + '</pre>' : kind.given ? '<div class="pad-given" dir="' + (kind.rtl ? 'rtl' : 'ltr') + '">' + (kind.rtl ? A.pow(esc(A.num(kind.text))) : A.bidi(A.pow(esc(A.num(kind.text))))) + '</div>' : '';
+    var kind = A.eqKind(s.eq), given = kind.code ? A.codeHtml(kind.eq) : kind.given ? '<div class="pad-given" dir="' + (kind.rtl ? 'rtl' : 'ltr') + '">' + (kind.rtl ? A.pow(esc(A.num(kind.text))) : A.bidi(A.pow(esc(A.num(kind.text))))) + '</div>' : '';
     if (given) s = Object.assign({}, s, { eq: '?' });
     else if (s.eq && kind.eq.indexOf('?') < 0) s = Object.assign({}, s, { eq: s.eq + ' = ?' });
     else if (kind.rtl) s = Object.assign({}, s, { eq: kind.text });

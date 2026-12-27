@@ -20,13 +20,13 @@ const getJson = u => new Promise((ok, no) => http.get(u, r => { let s = ''; r.on
     if (!target) throw new Error('No browser page found on port ' + PORT);
     ws = new WebSocket(target.webSocketDebuggerUrl);
     await new Promise((resolve, reject) => { ws.onopen = resolve; ws.onerror = reject; });
-    let id = 0; const pend = {}, errs = [];
-    ws.onmessage = m => { const d = JSON.parse(m.data); if (d.id && pend[d.id]) { pend[d.id](d); delete pend[d.id]; } else if (d.method === 'Runtime.exceptionThrown') errs.push(d.params.exceptionDetails.exception ? d.params.exceptionDetails.exception.description : d.params.exceptionDetails.text); };
+    let id = 0; const pend = {}, errs = [], on = {};
+    ws.onmessage = m => { const d = JSON.parse(m.data); if (d.method && on[d.method]) on[d.method](d.params); if (d.id && pend[d.id]) { pend[d.id](d); delete pend[d.id]; } else if (d.method === 'Runtime.exceptionThrown') errs.push(d.params.exceptionDetails.exception ? d.params.exceptionDetails.exception.description : d.params.exceptionDetails.text); };
     const send = (method, params) => new Promise(r => { const i = ++id; pend[i] = r; ws.send(JSON.stringify({ id: i, method, params: params || {} })); });
     await send('Page.enable'); await send('Runtime.enable'); await send('Network.enable'); await send('Network.setCacheDisabled', { cacheDisabled: true });
     if (ch) shutdown = () => Promise.race([send('Browser.close'), wait(800)]);
     const page = {
-      errs, wait, send,
+      errs, wait, send, on: (ev, fn) => { on[ev] = fn; },
       size: (w, h, s) => send('Emulation.setDeviceMetricsOverride', { width: w, height: h, deviceScaleFactor: s || 2, mobile: w < 700 }),
       open: async (hash) => { await send('Page.navigate', { url: ORIGIN + (hash || '') }); await wait(600); await send('Page.reload', { ignoreCache: true }); await wait(1800);
         /* a cold profile loads slowly: wait until the app is really there */

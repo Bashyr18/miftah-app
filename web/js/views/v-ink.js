@@ -141,6 +141,10 @@
       '<div class="ink-bar">' + tools + '<div class="ink-pg ink-zm"><button class="ink-t" data-z="1" aria-label="' + esc(L(['Page width or whole page', 'عرض الصفحة أو الصفحة كاملة'])) + '" title="' + esc(L(['Page width or whole page', 'عرض الصفحة أو الصفحة كاملة'])) + '"><svg class="ic" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5M8.5 11h5M11 8.5v5"/></svg></button></div><div class="ink-pg"><button class="ink-t" data-pg="-1" aria-label="' + esc(L(['Previous page', 'الصفحة السابقة'])) + '">' + A.icon('back', 20) + '</button><span class="ink-n"></span><button class="ink-t" data-pg="1" aria-label="' + esc(L(['Next page', 'الصفحة التالية'])) + '">' + A.icon('next', 20) + '</button></div>' + (hooks.extra || '') + '</div></div>';
     var stage = $('.ink-stage', host), box = $('.ink-box', host), page = $('.ink-page', host), cv = $('.ink-cv', host), g = cv.getContext('2d');
     var PW = 0, PH = 0, s = 1, cur = null;
+    var strokes = 0;
+    /* a name of its own for each stroke, in the order they were made */
+    function named(st) { st.i = (Date.now() * 1000 + (++strokes % 1000)).toString(36) + Math.floor(Math.random() * 1296).toString(36); return st; }
+    function gone(st) { sh.rub = sh.rub || {}; sh.rub[A.Sync.strokeId(st)] = 1; }
     function layer(key) { var o = sh[key] = sh[key] || {}; return o[at] = o[at] || []; }
     function paint() {
       var dpr = Math.min(devicePixelRatio || 1, 2), w = PW * s, h = PH * s;
@@ -194,15 +198,15 @@
       });
       var end = function () {
         if (!cur) return; var c = cur; cur = null;
-        if (!c.erase) { var l = layer(mine); l.push(c); undo.push({ add: c, page: at }); }
+        if (!c.erase) { var l = layer(mine); l.push(named(c)); undo.push({ add: c, page: at }); }
         syncUndo(); A.save(); paint(); if (hooks.change) hooks.change();
       };
       cv.addEventListener('pointerup', end); cv.addEventListener('pointercancel', end);
-      var rub = function (p) { var l = layer(mine); for (var i = l.length - 1; i >= 0; i--) if (hit(l[i], p[0], p[1], 14)) { undo.push({ del: l[i], page: at, i: i }); l.splice(i, 1); } syncUndo(); paint(); };
+      var rub = function (p) { var l = layer(mine); for (var i = l.length - 1; i >= 0; i--) if (hit(l[i], p[0], p[1], 14)) { undo.push({ del: l[i], page: at, i: i }); gone(l[i]); l.splice(i, 1); } syncUndo(); paint(); };
       $$('[data-c]', host).forEach(function (b) { b.onclick = function () { color = b.dataset.c; setTool('pen'); $$('[data-c]', host).forEach(function (x) { x.classList.toggle('on', x === b); }); }; });
       $$('[data-t]', host).forEach(function (b) { b.onclick = function () {
         var t = b.dataset.t;
-        if (t === 'undo') { var u = undo.pop(); if (!u) return; var l = (sh[mine] || {})[u.page] || []; if (u.add) { var j = l.indexOf(u.add); if (j >= 0) l.splice(j, 1); } else l.splice(Math.min(u.i, l.length), 0, u.del); syncUndo(); if (u.page !== at) show(u.page); else paint(); A.save(); return; }
+        if (t === 'undo') { var u = undo.pop(); if (!u) return; var l = (sh[mine] || {})[u.page] || []; if (u.add) { var j = l.indexOf(u.add); if (j >= 0) { gone(u.add); l.splice(j, 1); } } else { var again = named(Object.assign({}, u.del)); undo.forEach(function (x) { if (x.add === u.del) x.add = again; }); l.splice(Math.min(u.i, l.length), 0, again); } syncUndo(); if (u.page !== at) show(u.page); else paint(); A.save(); return; }
         setTool(t);
       }; });
     }

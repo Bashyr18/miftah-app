@@ -17,7 +17,7 @@
   /* more teaching and more questions for a lesson that exists. A maker is a question row, or a function (r) => step. */
   C.deep = function (id, pages, makers) {
     var sk = C.skills[id]; if (!sk) throw new Error('deep: no such lesson ' + id);
-    if (pages) { var m0 = sk.meet, add = pages.map(function (p) { return { k: 'say', p: p }; }); sk.meet = typeof m0 === 'function' ? function (r) { return [].concat(m0(r), add); } : (Array.isArray(m0) ? m0 : m0 ? [m0] : []).concat(add); }
+    if (pages) { var m0 = sk.meet, add = pages.map(function (p) { var s = { k: 'say', p: p.slice(0, 2) }; if (p[2]) s.code = p[2]; return s; }); sk.meet = typeof m0 === 'function' ? function (r) { return [].concat(m0(r), add); } : (Array.isArray(m0) ? m0 : m0 ? [m0] : []).concat(add); }
     var old = sk.solo, pool = (makers || []).map(function (x) { return typeof x === 'function' ? x : function () { return q(x); }; });
     if (typeof old === 'function') pool.unshift(function (r, i) { var o = old(r, i); return Array.isArray(o) ? o[0] : o; });
     else if (Array.isArray(old)) old.forEach(function (s) { pool.unshift(function () { return s; }); });

@@ -1,0 +1,68 @@
+/* The plain-facts pages (without the internet, what each year covers, privacy), the opening narration's source,
+   the one waiting task on the Family page, the workbook's next page, and the lesson photograph that can be put away. */
+.pf .card h3{display:flex;align-items:center;gap:9px}.pf .card p{color:var(--t2);line-height:1.55;font-weight:500}
+.pf-top{grid-column:1/-1}.pf-top .btn{margin-top:12px}.pf-top.ok h3 .ic{color:var(--accent)}.pf-prog{margin-top:10px}
+.pf-l{list-style:none;margin:0;padding:0}
+.pf-r{display:flex;align-items:flex-start;gap:14px;padding:14px 0;border-top:1px solid var(--line)}.pf-r:first-child{border-top:0;padding-top:2px}.pf-r:last-child{padding-bottom:2px}
+.pf-i{flex:none;width:30px;display:grid;place-items:center;color:var(--gold2);padding-top:1px}
+.pf-r .grow{min-width:0}.pf-r b{display:block;font-size:16px;line-height:1.35}.pf-r small{display:block;font-size:14px;line-height:1.5;color:var(--t2);margin-top:2px}
+.pf-s{flex:none;display:inline-flex;align-items:center;gap:6px;min-height:28px;font-size:13.5px;font-weight:700;color:var(--accent);white-space:nowrap}
+.pf-r.net .pf-s,.pf-r.part .pf-s{color:var(--t2)}
+@media (max-width:519px){.pf-r{flex-wrap:wrap}.pf-r .grow{flex:1 1 calc(100% - 60px)}.pf-s{margin-inline-start:44px}}
+.pf-y{grid-column:1/-1;padding-bottom:16px;display:grid!important;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px}.pf-y .seg{min-width:0;padding:0;display:grid;place-items:center;min-height:46px}
+@media (min-width:900px){.pf-y{grid-template-columns:repeat(14,minmax(0,1fr))}}
+.pf-sum{grid-column:1/-1}.pf-sum h2{font-size:24px;margin-bottom:4px}
+.pf-subs{display:grid;gap:10px;align-items:start}@media (min-width:760px){.pf-subs{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.pf-sub{background:var(--s1);border:1px solid var(--line);border-radius:var(--r3);padding:0 16px;min-width:0}
+.pf-sub summary{display:flex;align-items:center;gap:12px;min-height:56px;cursor:pointer;list-style:none}.pf-sub summary::-webkit-details-marker{display:none}
+.pf-sub summary::before{content:'';flex:none;width:9px;height:24px;border-radius:5px;background:var(--h2)}
+.pf-sub summary b{flex:1;font-size:16.5px;min-width:0}.pf-sub summary span{font-size:14px;color:var(--t2);font-weight:600}
+.pf-sub summary::after{content:'';flex:none;width:8px;height:8px;border:solid var(--t2);border-width:0 2px 2px 0;transform:rotate(45deg) translate(-2px,-2px)}.pf-sub[open] summary::after{transform:rotate(225deg)}
+.pf-sub>p{font-size:14px;color:var(--t2);margin:0 0 6px}.pf-sub ul{list-style:none;margin:0;padding:0 0 14px}.pf-sub li{padding:9px 0;border-top:1px solid var(--line)}.pf-sub li b{display:block;font-size:15px}.pf-sub li small{display:block;font-size:13.5px;line-height:1.55;color:var(--t2);overflow-wrap:anywhere}
+.pf-p h3 .ic{color:var(--gold2);flex:none}.pf-p ul{margin:8px 0 0;padding-inline-start:20px;display:grid;gap:9px}.pf-p li{color:var(--t2);line-height:1.55;font-weight:500;overflow-wrap:anywhere}.pf-p li::marker{color:var(--gold2)}
+#set-plain .li>.ic:first-child{color:var(--gold2)}
+
+/* the opening narration's reference opens where it comes from */
+.thr-src{display:inline-flex;align-items:center;gap:6px;min-height:44px;margin:-6px 0 -10px;padding:0;color:#f0cf95;font-size:14px;font-weight:600}.thr-src .ic{opacity:.8}
+.thr-src:hover{text-decoration:underline;text-underline-offset:3px}
+.thr-about .wel-had-ar{color:var(--t1);font-size:24px;line-height:1.9;margin-bottom:12px}
+.thr-about dl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:8px 18px;margin:0 0 18px;font-size:15.5px}.thr-about dt{color:var(--t2)}.thr-about dd{margin:0;font-weight:700}
+
+/* ---------- Family: what is waiting comes first, and it is the way to deal with it ---------- */
+.gu-hero .gu-first{display:flex;align-items:center;gap:13px;min-height:64px;padding:9px 16px 9px 11px;border-radius:16px;background:var(--ivory);color:#2a150a;max-width:560px;margin-top:14px;box-shadow:0 14px 30px -18px #000}
+[dir=rtl] .gu-hero .gu-first{padding:9px 11px 9px 16px}
+.gu-hero .gu-first .grow{min-width:0}.gu-hero .gu-first small{display:block;font-size:14px;line-height:1.35;font-weight:600;color:#6a4a2c}.gu-hero .gu-first b{display:block;font-size:17px;line-height:1.3;overflow-wrap:anywhere}
+.gu-hero .gu-first>.ic{flex:none;color:#7a4a1c}.gu-hero .gu-first:hover{background:#fff8e6}
+.fam-day{display:flex;flex-wrap:wrap;align-items:center;gap:8px}.fam-day .chip2{min-height:46px;border-radius:14px;background:var(--s1);border:1px solid var(--gu-line);font-weight:700;padding-inline:15px}.fam-day .chip2.on{background:var(--gold-soft)}.fam-day small{color:var(--t2);font-size:14px}
+@media (max-width:759px){
+  /* who you are, Settings and Updates share one quiet line on a phone */
+  body[data-view=parent] .gu-hero .family-head{flex-wrap:nowrap;gap:8px}
+  html:not(.big-t) body[data-view=parent] .gu-hero .gp-me{flex:1 1 0;min-width:0}html:not(.big-t) .gu-hero .gp-me .grow{min-width:0}html:not(.big-t) .gu-hero .gp-me small{display:none}
+  html:not(.big-t) body[data-view=parent] .gu-hero .gp-b{padding-inline:11px;gap:7px;font-size:14.5px}
+  html.big-t body[data-view=parent] .gu-hero .family-head{flex-wrap:wrap}
+}
+@media (max-width:479px){html:not(.big-t) body[data-view=parent] .gu-hero .gp-b>svg{display:none}}
+.family-actions{align-items:center}.gu-ready{padding:4px 0}
+
+/* ---------- the workbook on a wide window: the next page, large enough to read ---------- */
+.bk-next{display:none}
+@media (min-width:900px){
+  .bk-next{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,6fr);gap:clamp(28px,4vw,60px);align-items:center;margin:8px 0 30px;color:inherit}
+  .bk-next .bk-th{aspect-ratio:auto;height:min(56vh,520px);border-radius:6px 14px 14px 6px;background:#fffdf7}[dir=rtl] .bk-next .bk-th{border-radius:14px 6px 6px 14px}
+  .bk-next .bk-th .bk-svg{inset:14px 14px 14px 22px;width:calc(100% - 36px);height:calc(100% - 28px)}[dir=rtl] .bk-next .bk-th .bk-svg{inset:14px 22px 14px 14px}
+  .bk-next small{display:block;font-size:15px;font-weight:700;color:var(--gold2)}.bk-next h2{font-size:clamp(28px,2.6vw,38px);line-height:1.15;margin:4px 0 10px}[lang=ar] .bk-next h2{line-height:1.45}
+  .bk-next p{font-size:17px;line-height:1.55;color:var(--t2);max-width:44ch;margin:0 0 20px}
+  .bk-has-next .bk-first,.bk-has-next.only .bk-todo{display:none}
+}
+
+/* ---------- a lesson: the photograph can be put away to make room for long work ---------- */
+.lx-hide,.pl .pl-pic{display:none}
+@media (min-width:1000px) and (min-height:560px){
+  .lx-hide{position:absolute;z-index:2;top:16px;inset-inline-end:14px;display:inline-flex;align-items:center;gap:7px;min-height:44px;padding:0 14px;border-radius:12px;background:rgba(20,9,4,.55);border:1px solid rgba(246,234,208,.3);color:#fff6e2;font-size:14px;font-weight:700}
+  .lx-hide:hover{background:rgba(246,234,208,.22)}.lx-hide .ic{transform:rotate(180deg)}
+  html:not(.fold-book,.fold-table) body:not(.bk-dock) .pl.lx.lx-away .pl-pic{display:grid}
+  html:not(.fold-book,.fold-table) .pl.lx.lx-away:has(.pl-split,.sn,.lk,.st-page){--pw:1220px}
+  html:not(.fold-book,.fold-table) .pl.lx.lx-away{--pw:900px}
+  #app .pl.lx.lx-away .pl-work .wk-pad{aspect-ratio:auto;height:clamp(200px,calc(100dvh - 410px),620px)}
+  .pl.lx.lx-away .pl-ph .lesson-subject{display:none}
+}

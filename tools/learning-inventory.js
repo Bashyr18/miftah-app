@@ -6,7 +6,7 @@ function inventory() {
   if (!['localhost','127.0.0.1'].includes(location.hostname) || A.N.has() || A.S.profiles.length)
     throw Error('Use a fresh local test profile');
   A.now = () => new Date(2026,10,12,10);
-  A.S.profiles=[3,6,9,13,16].map((age,band)=>({id:'test'+band,name:'Test',by:2026-age,bm:1,hue:'teal',since:'2026-09-01'}));
+  A.S.profiles=[3,6,9,13,16].map((age,band)=>({id:'test'+band,name:'Test',by:2026-age,bm:1,bk:1,hue:'teal',since:'2026-09-01'}));
   Object.assign(A.S,{lang:'en',cur:'test2',data:{},motion:'off'});
   A.S.profiles.forEach(p=>A.placeDefault(p));
   const skills=C.order.flatMap(id=>C.rooms[id].units.flatMap(u=>u.skills));

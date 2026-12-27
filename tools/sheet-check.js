@@ -20,7 +20,7 @@ module.exports = async (p) => {
     var now = A.now, y = now().getFullYear(), moment = +new Date(y, 5, 1, 9);
     A.now = function () { return new Date(moment++); };
     /* three learners that cover every stage's sheets: what they know decides which questions appear */
-    A.S.profiles = [{ id: 'c6', name: 'Amina', by: y - 6, bm: 1, g: 'f' }, { id: 'c10', name: 'Yusuf Abdullah', by: y - 10, bm: 1, g: 'm' }, { id: 'c17', name: 'Khadijah', by: y - 17, bm: 1, g: 'f' }];
+    A.S.profiles = [{ id: 'c6', name: 'Amina', by: y - 6, bm: 1, bk: 1, g: 'f' }, { id: 'c10', name: 'Yusuf Abdullah', by: y - 10, bm: 1, g: 'm' }, { id: 'c17', name: 'Khadijah', by: y - 17, bm: 1, g: 'f' }];
     A.S.data = {};
     var top = { c6: 1, c10: 5, c17: 13 };
     Object.keys(top).forEach(function (pid) { Object.keys(C.rooms).forEach(function (r) { (C.rooms[r].units || []).forEach(function (u) { if (u.y <= top[pid]) u.skills.forEach(function (s) { try { M.forge(s.id, pid); } catch (e) { } }); }); }); });

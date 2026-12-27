@@ -37,7 +37,7 @@
     var make = writePrompt
       ? [{ k: 'write', p: writePrompt, check: writeCheck }]
       : [{ k: 'mission', art: 'book', t: ['Read the Arabic passage aloud twice, slowly and clearly.', 'اقرأ النص العربي بصوت عالٍ مرتين ببطء ووضوح.'] }];
-    var meet = [{ k: 'say', silent: true, p: note || ['Read the Arabic passage, or listen to it.', 'اقرأ النص العربي أو استمع إليه.'], lang: 'ar', speak: text, html: '<div class="passage" dir="rtl" lang="ar" style="font-family:var(--ar,Amiri),serif;font-size:22px;line-height:2">' + text + '</div>', autoSay: false }];
+    var meet = [{ k: 'say', silent: true, p: note || ['Read the Arabic passage, or listen to it.', 'اقرأ النص العربي أو استمع إليه.'], lang: 'ar', speak: text, html: '<div class="passage" dir="rtl" lang="ar" style="font-family:var(--ar,Amiri),serif;font-size:calc(22px*min(var(--tz,1),1.4));line-height:2">' + text + '</div>', autoSay: false }];
     C.add(id, {
       title: title, art: art, soloN: Math.min(qs.length, 4),
       meet: meet,

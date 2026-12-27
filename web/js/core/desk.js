@@ -60,6 +60,7 @@
   function rlLink(href, on, icon, label, extra) {
     return '<a class="rl-i' + (on ? ' on' : '') + '" href="' + href + '" title="' + esc(label) + '" aria-label="' + esc(label) + '">' + icon + '<span>' + esc(label) + '</span>' + (extra || '') + '</a>';
   }
+  var drawn = '';
   function drawRail() {
     var view = document.body.dataset.view || 'home', p = A.P(), parent = /^(parent|desk)$/.test(view);
     var navSrc = $('.view .nav'), items = navSrc ? $$('a', navSrc).map(function (a) { var lb = (a.textContent || '').trim(); return '<a href="' + a.getAttribute('href') + '" class="rl-i' + (a.classList.contains('on') ? ' on' : '') + '" title="' + esc(lb) + '" aria-label="' + esc(lb) + '">' + a.innerHTML + '</a>'; }).join('') : '';
@@ -74,7 +75,7 @@
     var dot = linkState.on ? '<i class="rl-dot' + (linkState.phones.length ? ' ok' : '') + '"></i>' : '';
     var foldLbl = mini ? L(['Expand sidebar', 'وسّع الشريط']) : L(['Collapse sidebar', 'ضيّق الشريط']);
     var srchLbl = L(['Search or jump', 'ابحث أو انتقل']);
-    rail.innerHTML =
+    var html =
       '<div class="rl-top"><a class="rl-brand" href="#/' + (parent ? 'parent' : 'home') + '" title="Miftāḥ"><img class="rl-mark" src="icon.svg" alt="" width="36" height="36"><span class="rl-word"><b>Miftāḥ</b><small dir="rtl">مِفْتَاح</small></span></a><button class="rl-fold" data-desk="fold" title="' + esc(foldLbl) + '" aria-label="' + esc(foldLbl) + '">' + ic('collapse', 18) + '</button></div>' +
       '<button class="rl-search" data-desk="palette" title="' + esc(srchLbl) + ' (Ctrl+K)" aria-label="' + esc(srchLbl) + '">' + ic('search', 18) + '<span>' + esc(srchLbl) + '</span>' + kbd('Ctrl K') + '</button>' + '<div class="upd-slot rl-up">' + (window.Upd ? Upd.chip() : '') + '</div>' +
       (parent ? '<div class="rl-sec">' + esc(L(['Family', 'العائلة'])) + '</div><nav class="rl-nav">' + rlLink('#/parent', location.hash === '#/parent', A.icon('grown', 20), L(['Everyone', 'الجميع'])) + pkids + '</nav>'
@@ -87,16 +88,19 @@
       rlLink('#/desk/pc', location.hash === '#/desk/pc', ic('pc', 20), L(['This computer', 'هذا الحاسوب'])) +
       '</nav><div class="grow"></div>' +
       '<div class="rl-foot"><button class="rl-tool" data-desk="focus" title="' + esc(L(['Focus: the whole screen for a lesson', 'تركيز: الشاشة كلها للدرس'])) + '" aria-label="' + esc(L(['Focus', 'تركيز'])) + '">' + ic('focus', 19) + '<span>' + esc(L(['Focus', 'تركيز'])) + '</span></button><button class="rl-tool" data-desk="keys" title="' + esc(L(['Keyboard shortcuts', 'اختصارات لوحة المفاتيح'])) + '" aria-label="' + esc(L(['Keyboard shortcuts', 'اختصارات لوحة المفاتيح'])) + '">' + ic('kbd', 19) + '<span>' + esc(L(['Keys', 'المفاتيح'])) + '</span></button>' + A.dn() + '</div>';
+    if (html !== drawn || !rail.firstChild) { rail.innerHTML = html; drawn = html; }
   }
   function placeRail() {
     var view = document.body.dataset.view || 'home';
-    var show = !IMMERSIVE[view] && !Desk.focusOn && !(view === 'home' && !A.P());
+    var show = !A.recordHold && !IMMERSIVE[view] && !Desk.focusOn && !(view === 'home' && !A.P());
     if (!rail.parentNode) document.body.insertBefore(rail, document.body.firstChild);
     document.body.classList.toggle('has-rail', show);
     document.body.classList.toggle('rail-mini', show && mini);
     if (show) {
       var focused = rail.contains(document.activeElement) ? document.activeElement : null;
       drawRail();
+      /* a page the sidebar leads straight to needs no way back of its own */
+      document.body.classList.toggle('at-rail', $$('.rl-i', rail).some(function (a) { return a.getAttribute('href') === location.hash; }) || !!$('.view .tabs'));
       $$('.rl-i.on', rail).forEach(function (a) { a.setAttribute('aria-current', 'page'); });
       if (focused) {
         var match = $$('button, a', rail).find(function (el) {
@@ -133,8 +137,7 @@
   }
   /* ---------- the wide window, filled ---------- */
   function wide() {
-    var view = document.body.dataset.view, big = document.body.classList.contains('has-rail') && innerWidth >= 1100;
-    if (view === 'room' && big && !$('.dk-room')) roomIndex();
+    var view = document.body.dataset.view, big = document.body.classList.contains('has-rail') && innerWidth > 860;
     if (view === 'parent' && A.route() === 'parent' && big && !$('.dk-fam')) familyWeek();
     if (view === 'home' && big && $('.view .t-side') && !$('.dk-subj')) teenSubjects();
     if (view === 'home' && big && $('.view .pathbox') && !$('.dk-hx')) childSide();
@@ -151,38 +154,25 @@
     } catch (e) { return ''; }
   }
   document.addEventListener('click', function (e) { var b = e.target.closest && e.target.closest('[data-ayah]'); if (!b) return; var x = b.dataset.ayah.split(':'); Voice.ayah(+x[0], +x[1]); });
-  /* a child's home on a big screen: beside the path, their week, what is new, and every room one click away */
+  /* a child's home on a big screen: their week, their sūrah and their workbook beside the path; then ideas, and every room, across the page */
   function childSide() {
-    var p = A.P(), box = $('.view .pathbox'); if (!p || !box) return;
-    var d = A.D(p.id), now = A.now(), st = A.stage(p);
-    var days = A.lastDays ? A.lastDays(p.id, 7) : [];
+    var p = A.P(), box = $('.view .pathbox'), main = $('.view .home-b'); if (!p || !box || !main) return;
+    var d = A.D(p.id), st = A.stage(p), days = A.lastDays ? A.lastDays(p.id, 7) : [];
     var topMs = Math.max.apply(null, [600000].concat(days.map(function (x) { return x.ms; })));
     var streak = 0; for (var j = days.length - 1; j >= 0; j--) { if (days[j].ms > 0) streak++; else if (!days[j].today) break; }
-    var week = now.getTime() - 7 * 864e5, fresh = Object.keys(d.keys || {}).filter(function (k) { var x = d.keys[k]; return x.forged && x.forged >= week; }).length;
-    var rooms = (C.order || Object.keys(C.rooms)).filter(function (r) { return C.rooms[r] && !(p.off || {})[r] && C.rooms[r].units.some(function (u) { return u.band == null || u.band <= st; }); });
-    var ha = $('.view .home-a'), qc = quranCard(p); if (ha && qc) ha.insertAdjacentHTML('beforeend', qc);
-    var wkChart = window.Chart && days.length ? Chart.minutes(days, topMs) : '';
-    var html = '<aside class="dk-hx"><section class="dk-hx-c"><h3>' + esc(L(['This week', 'هذا الأسبوع'])) + '<small>' + (streak > 1 ? esc(L([A.num(streak) + ' days in a row', A.arCount(streak, ['يوم واحد', 'يومان متتاليان', 'أيام متتالية', 'يومًا متتاليًا'])])) : '') + '</small></h3>' + wkChart +
-      (fresh ? '<p class="dk-hx-n"><b>' + A.num(fresh) + '</b> ' + esc(L([fresh === 1 ? 'lesson finished this week' : 'lessons finished this week', fresh === 1 ? 'درس جديد هذا الأسبوع' : 'دروس جديدة هذا الأسبوع'])) + '</p>' : '') + '</section>' +
-      '<section class="dk-hx-c"><h3>' + esc(L(['Rooms', 'الغرف'])) + '</h3><div class="dk-rooms">' + rooms.map(function (r) {
-        var rm = C.rooms[r], mark = '';
-        if (r === 'quran') {
-          var hs = window.Hifz && Hifz.state(p.id), cs = hs && window.QURAN ? QURAN.order[hs.i] : null;
-          var kn = cs && Hifz.known ? Hifz.known(cs, p.id) : null;
-          mark = cs && kn ? '<small class="dk-rm-q">' + esc(A.surahName(cs)) + ' · ' + A.num(kn.n) + ' / ' + A.num(kn.of) + '</small>' : '';
-        } else if (window.Chart) {
-          mark = Chart.room(r, p.id, { cls: 'ch-mini' });
-        }
-        return '<a class="dk-rm h-' + esc(rm.hue || 'gold') + '" href="#/room/' + r + '">' + (A.portalImg(r) ? A.portalImg(r, true) : '<span class="dk-rm-a">' + A.art(r === 'quran' ? 'rehal' : rm.art, 30) + '</span>') + '<span class="grow"><b>' + esc(L(rm.name)) + '</b>' + mark + '</span></a>';
-      }).join('') + '</div></section></aside>';
-    box.insertAdjacentHTML('beforeend', html);
-    /* the day at a glance, on the banner */
-    var sky = $('.view .sky');
-    if (sky && !$('.dk-sum', sky)) {
-      var pl = window.Plan.today(), dn = pl.stops.filter(function (x) { return x.done; }).length, tot = pl.stops.length;
-      var chip = function (n, t) { return '<span><b>' + n + '</b>' + esc(t) + '</span>'; };
-      sky.insertAdjacentHTML('beforeend', '<div class="dk-sum">' + chip(A.num(dn) + ' / ' + A.num(tot), L(['done today', 'أُنجز اليوم'])) + (streak > 1 ? chip(A.num(streak), L(['days in a row', 'أيام متتالية'])) : '') + chip(A.num(fresh), L(['new this week', 'جديد هذا الأسبوع'])) + '</div>');
-    }
+    var week = A.now().getTime() - 7 * 864e5, fresh = Object.keys(d.keys || {}).filter(function (k) { var x = d.keys[k]; return x.forged && x.forged >= week; }).length;
+    var few = main.querySelectorAll('.pstop').length <= 3, path = $('.path', main); if (path && few) path.classList.add('few');
+    var card = days.length && window.Chart ? '<section class="dk-hx-c"><h3>' + esc(L(['This week', 'هذا الأسبوع'])) + '<small>' + (streak > 1 ? esc(L([A.num(streak) + ' days in a row', A.arCount(streak, ['يوم واحد', 'يومان متتاليان', 'أيام متتالية', 'يومًا متتاليًا'])])) : '') + '</small></h3>' + Chart.minutes(days, topMs) +
+      (fresh ? '<p class="dk-hx-n"><b>' + A.num(fresh) + '</b> ' + esc(L([fresh === 1 ? 'lesson finished this week' : 'lessons finished this week', fresh === 1 ? 'درس جديد هذا الأسبوع' : 'دروس جديدة هذا الأسبوع'])) + '</p>' : '') + '</section>' : '';
+    var side = document.createElement('aside'); side.className = 'dk-hx'; side.innerHTML = quranCard(p) + card;
+    var book = $('.bk-door', main), ideas = $('.tu-ideas', main); if (book && !few) side.appendChild(book);
+    if (side.firstChild) box.appendChild(side);
+    if (ideas) box.appendChild(ideas);
+    var top = $('.home-a', box); if (top) top.classList.toggle('none', !Array.prototype.some.call(top.children, function (x) { return !x.classList.contains('upd-slot'); }));
+    var rooms = st > 0 ? (C.order || Object.keys(C.rooms)).filter(function (r) { return C.rooms[r] && !(p.off || {})[r] && (r === 'quran' || C.rooms[r].units.some(function (u) { return u.band == null || u.band <= st; })); }) : [];
+    if (rooms.length) box.insertAdjacentHTML('beforeend', '<section class="dk-hr"><div class="dk-hr-h"><h2>' + esc(L(['Rooms', 'الغرف'])) + '</h2><a href="#/rooms">' + esc(L(['See all', 'عرض الكل'])) + '</a></div><div class="dk-hr-g">' + rooms.map(function (r) {
+      return '<a href="#/room/' + r + '">' + A.portalImg(r, true) + '<span><b>' + esc(L(C.rooms[r].name)) + '</b><small>' + esc(A.roomStatus(r, p).t) + '</small></span></a>';
+    }).join('') + '</div></section>');
   }
   /* the family page: each child's card now holds their own week and what waits; a big window only adds the way to the Print Studio */
   function familyWeek() {
@@ -199,35 +189,6 @@
     }).join('');
     side.insertAdjacentHTML('beforeend', quranCard(p));
     ($('.view .t-main') || side).insertAdjacentHTML('beforeend', '<section class="dk-subj"><h2>' + esc(L(['Subjects', 'المواد'])) + '</h2><div class="dk-sps">' + rows + '</div></section>');
-  }
-  function roomIndex() {
-    var parts = A.route().split('/'), rid = parts[1], room = C.rooms[rid], p = A.P(), map = $('.view .rmap');
-    if (!room || !p || !map) return;
-    var st = A.stage(p), next = null, onYear = $('.view .ryear.on');
-    var selY = parts[2] && /^y\d+$/.test(parts[2]) ? +parts[2].slice(1) : (onYear ? +onYear.dataset.y : null);
-    var allUnits = room.units.filter(function (u) { return (u.band == null || u.band <= Math.max(st, 0)) && u.skills.length; });
-    var scoped = selY != null ? allUnits.filter(function (u) { return u.y === selY; }) : allUnits;
-    var showAll = false;
-    var box = document.createElement('div'); box.className = 'dk-room';
-    map.parentNode.insertBefore(box, map); box.appendChild(map);
-    var aside = document.createElement('aside'); aside.className = 'dk-units h-' + esc(room.hue || 'gold');
-    box.appendChild(aside);
-    function renderUnits() {
-      next = null;
-      var units = showAll || !scoped.length ? allUnits : scoped;
-      var yrTitle = selY != null && !showAll ? L(C.yearName(selY)) : L(['Every lesson here', 'كل دروس الغرفة']);
-      aside.innerHTML = '<div class="dk-units-h"><h3>' + esc(yrTitle) + '</h3>' + (scoped.length && scoped.length < allUnits.length ? '<button type="button" class="btn ghost sm" id="dk-u-all">' + esc(showAll ? L(C.yearName(selY)) : L(['All years', 'كل السنوات'])) + '</button>' : '') + '</div>' + units.map(function (u) {
-        var met = u.skills.filter(function (s) { return M.met(s.id, p.id); }).length;
-        return '<div class="dk-u"><div class="dk-u-h">' + esc(L(u.title)) + '<small>' + A.num(met) + ' / ' + A.num(u.skills.length) + '</small></div>' + u.skills.map(function (s) {
-          var m = M.met(s.id, p.id), o = !m && C.open(s, p.id), isNext = o && !next; if (isNext) next = s.id;
-          return '<button class="dk-l' + (m ? ' met' : o ? ' open' : '') + (isNext ? ' next' : '') + '" data-l="' + esc(s.id) + '"' + (m || o ? '' : ' disabled') + '><span class="st">' + (m ? A.icon('check', 13) : o ? A.icon('play', 11) : A.icon('lock', 12)) + '</span><span class="grow">' + esc(L(s.title)) + '</span></button>';
-        }).join('') + '</div>';
-      }).join('');
-      var allBtn = $('#dk-u-all', aside); if (allBtn) allBtn.onclick = function () { showAll = !showAll; renderUnits(); };
-      $$('.dk-l', aside).forEach(function (b) { b.onclick = function () { if (!b.disabled) A.go('lesson/' + b.dataset.l); }; });
-      var n = $('.dk-l.next', aside); if (n) aside.scrollTop = Math.max(0, n.offsetTop - aside.clientHeight / 2);
-    }
-    renderUnits();
   }
   /* every new screen replaces #app's child: that is the moment to redraw the rail and name the window */
   var screens = new MutationObserver(function () { after(); });
@@ -281,6 +242,7 @@
   function syncZoomUI(z) { var pct = Math.round(z * 100), zr = $('#pc-z'), zo = $('#pc-zo'); if (zr) zr.value = pct; if (zo) zo.textContent = A.num(pct) + '%'; }
   var AR = '٠١٢٣٤٥٦٧٨٩';
   document.addEventListener('keydown', function (e) {
+    if (A.recordHold) return;   /* no jumping about while the family's record is waiting for an answer */
     var k = e.key, ctrl = e.ctrlKey || e.metaKey;
     if (pal && pal.parentNode) return;   /* the command bar has its own keys */
     /* The top sheet owns Escape, Tab and the form's shortcuts, even while entering. */
@@ -453,14 +415,14 @@
 
   /* ================= files dropped on the window ================= */
   Desk.onDropMedia = function (ref, kind, name) {
-    var done = false;
+    var done = false; Files.picked(ref);
     A.askGrown(function () {
       done = true;
       var m = Media.add({ kind: kind, ref: ref, title: (name || '').replace(/\.[^.]+$/, ''), when: 'shelf', ages: [0, 1, 2, 3, 4], attach: { type: 'room', id: 'math' } });
       A.go('parent/media'); A.toast(L(['Added to Media. Choose where it belongs.', 'أُضيف إلى الوسائط. اختر مكانه.']));
     });
     /* a child who drops a file and walks away leaves nothing behind */
-    setTimeout(function () { if (!done && !$('.sheet.on')) B.mediaDelete(ref); }, 120000);
+    setTimeout(function () { if (!done && !$('.sheet.on')) { Files.unpicked(ref); B.mediaDelete(ref); } }, 120000);
   };
 
   /* ================= the phone joins its record with this one ================= */
@@ -469,17 +431,21 @@
     try {
       if (A.flushDraft) A.flushDraft();
       var o = A.Sync.readFamily(txt);
-      var r = A.Sync.merge(A.S, o, true); A.S = A.shape(r.S);
-      if (A.Books) A.Books.register();
-      if (window.Voice && Voice.refreshVoices) Voice.refreshVoices();
-      A.saveNow(); A.rerender();
+      A.Track.stamp(); var r = A.Sync.merge(A.S, o, true); A.adopt(r.S);
+      Files.changed();
+      A.rerender();
       var got = r.report.reduce(function (s, x) { return s + Math.max(0, x.lessons) + Math.max(0, x.ayat); }, 0);
-      A.toast(L(['Joined with', 'تمّ الدمج مع']) + ' ' + (phone || L(['the phone', 'الهاتف'])) + (got ? ' · +' + A.num(got) : ''));
+      A.saveNow(function (ok) {
+        A.toast(L(['Joined with', 'تمّ الدمج مع']) + ' ' + (phone || L(['the phone', 'الهاتف'])) + (ok ? got ? ' · +' + A.num(got) : '' : '. ' + L(['Not saved on this computer yet.', 'لكنه لم يُحفظ على هذا الحاسوب بعد.'])));
+      });
       linkState.last = Date.now();
       return A.Sync.stateOut();
     } catch (e) { return null; }
   };
+  var fileT = null;
   Desk.onLink = function (ev) {
+    /* photos and recordings arrive from the phone one after another: the page looks once they have settled */
+    if (ev.link === 'file') { clearTimeout(fileT); fileT = setTimeout(function () { Files.changed(); Files.refresh(); }, 900); return; }
     if (ev.link === 'paired') { A.toast(L(['Paired with', 'اقترن مع']) + ' ' + ev.name); }
     if (ev.link === 'badcode') A.toast(L(['A phone typed the wrong code', 'كتب هاتف رمزًا خاطئًا']));
     if (ev.link === 'locked') A.toast(L(['Too many wrong codes. Make a new one.', 'رموز خاطئة كثيرة. أنشئ رمزًا جديدًا.']));
@@ -530,14 +496,15 @@
     body += '</section><section class="card"><h3>' + esc(L(['Paired phones', 'الهواتف المقترنة'])) + '</h3>' +
       (phones.length ? phones.map(function (ph) { return '<div class="li"><span class="dk-phone">' + ic('phone', 20) + '</span><span class="grow"><b>' + esc(ph.name) + '</b><small>' + esc(L(['Last joined', 'آخر دمج'])) + ' · ' + esc(ago(ph.last)) + '</small></span><button class="btn ghost sm" data-forget="' + esc(ph.id) + '">' + esc(L(['Forget', 'انسَ'])) + '</button></div>'; }).join('')
         : '<p class="dk-empty">' + esc(L(['No phone yet. Once a phone is paired, it shares its record with this computer each time you open Miftāḥ on it at home.', 'لا هاتف بعد. بعد الاقتران ينضمّ الهاتف إلى هذا الحاسوب كلما فُتح مفتاح عليه في البيت.'])) + '</p>') +
-      '<h3 class="dk-gap">' + esc(L(['Or with a file', 'أو بملف'])) + '</h3><p class="dk-note">' + esc(L(['For a computer somewhere else, or a tablet without Wi-Fi. The family file holds everything, recordings too.', 'لحاسوب خارج البيت أو جهاز بلا واي فاي: ملف العائلة يحمل كل شيء مع التسجيلات.'])) + '</p><div class="dk-row2"><button class="btn ghost" id="lk-save">' + A.icon('download', 18) + '<span>' + esc(L(['Save the family file', 'احفظ ملف العائلة'])) + '</span></button><button class="btn ghost" id="lk-open">' + ic('folder', 18) + '<span>' + esc(L(['Open a family file', 'افتح ملف عائلة'])) + '</span></button></div><p class="dk-note">' + esc(L(['Tip: drop a family file anywhere on this window.', 'نصيحة: أفلت ملف العائلة في أي مكان من هذه النافذة.'])) + '</p></section></div>';
+      '</section><section class="card"><h3>' + esc(L(['Or with a file', 'أو بملف'])) + '</h3><p class="dk-note">' + esc(L(['For a computer somewhere else, or a tablet without Wi-Fi. The family file holds everything, recordings too.', 'لحاسوب خارج البيت أو جهاز بلا واي فاي: ملف العائلة يحمل كل شيء مع التسجيلات.'])) + '</p><div class="dk-row2"><button class="btn ghost" id="lk-save">' + A.icon('download', 18) + '<span>' + esc(L(['Save the family file', 'احفظ ملف العائلة'])) + '</span></button><button class="btn ghost" id="lk-open">' + ic('folder', 18) + '<span>' + esc(L(['Open a family file', 'افتح ملف عائلة'])) + '</span></button></div><p class="dk-note">' + esc(L(['Tip: drop a family file anywhere on this window.', 'نصيحة: أفلت ملف العائلة في أي مكان من هذه النافذة.'])) + '</p></section>' + Files.card() + '</div>';
     return {
       cls: 'dkv', html: page(L(['Phone and computer', 'الهاتف والحاسوب']), '', body, ic('wifi', 26)),
       mount: function (v) {
         bindSwitches(v);
         var nb = $('#lk-new', v); if (nb) nb.onclick = function () { showCode(v); };
         $$('[data-forget]', v).forEach(function (b) { b.onclick = function () { B.forgetPhone(b.dataset.forget); A.rerender(); }; });
-        $('#lk-save', v).onclick = function () { A.N.call('exportFamily', 'Miftah-family-' + A.day() + '.zip', A.Sync.stateOut()); };
+        $('#lk-save', v).onclick = function () { Files.send('save'); };
+        Files.bind(v);
         $('#lk-open', v).onclick = function () { A.N.call('importFile', 'merge'); };
       },
       unmount: function () { clearInterval(codeT); try { B.pairEnd(); } catch (e) { } }
@@ -612,10 +579,9 @@
     return { title: ds + tm, sub: L(['Before restore', 'قبل الاسترجاع']) };
   }
   function restore(name) {
-    var txt = B.backup(name); var o; try { o = A.Sync.parse(txt); } catch (e) { o = null; }
-    if (!o || !Array.isArray(o.profiles)) { A.toast(L(['That backup could not be read', 'تعذّرت قراءة النسخة'])); return; }
+    var txt = B.backup(name); var o, info = {}; try { o = A.Sync.readFamily(txt, info); } catch (e) { A.toast(L(info.why === 'newer' ? A.Sync.NEWER : ['That backup could not be read', 'تعذّرت قراءة النسخة'])); return; }
     var meta = bkLabel(name, true), d = meta.sub ? meta.title + ' (' + meta.sub + ')' : meta.title;
-    A.sheet(L(['Go back to', 'ارجع إلى']) + ' ' + d, '<p class="dk-note">' + esc(L(['The record goes back to how it was that day. What came after is not lost: today is saved as a backup first.', 'يعود السجل كما كان ذلك اليوم. ما بعده يُحفظ جانبًا ولا يضيع: يُحفظ اليوم نسخةً أولًا.'])) + '</p><div class="dk-row2"><button class="btn pri" id="bk-go">' + esc(L(['Go back', 'ارجع'])) + '</button><button class="btn ghost" id="bk-no">' + esc(L(['Keep today', 'أبقِ اليوم'])) + '</button></div>', function (sh) {
+    A.sheet(L(['Go back to', 'ارجع إلى']) + ' ' + d, '<p class="dk-note">' + esc(L(['The record goes back to how it was that day. What came after is not lost: today is saved as a backup first.', 'يعود السجل كما كان ذلك اليوم. ما بعده يُحفظ جانبًا ولا يضيع: يُحفظ اليوم نسخةً أولًا.'])) + '</p>' + (info.faults.length ? '<p class="dk-note"><b>' + esc(L(A.Sync.PARTLY)) + '</b></p>' : '') + '<div class="dk-row2"><button class="btn pri" id="bk-go">' + esc(L(['Go back', 'ارجع'])) + '</button><button class="btn ghost" id="bk-no">' + esc(L(['Keep today', 'أبقِ اليوم'])) + '</button></div>', function (sh) {
       $('#bk-no', sh).onclick = A.closeSheet;
       $('#bk-go', sh).onclick = function () {
         if (A.flushDraft) A.flushDraft();
@@ -625,9 +591,9 @@
           A.toast(L(['Could not save today’s backup first', 'تعذّر حفظ نسخة اليوم أولًا']));
           return;
         }
-        A.S = A.shape(Object.assign(o, keep));
-        if (A.Books) A.Books.register();
-        A.saveNow(); A.closeSheet(); A.go('parent'); A.toast(L(['The record is as it was on', 'السجل كما كان في']) + ' ' + d);
+        A.adopt(A.Track.restored(A.S, A.shape(Object.assign(o, keep))));
+        A.closeSheet(); A.go('parent');
+        A.saveNow(function (ok) { A.toast(ok ? L(['The record is as it was on', 'السجل كما كان في']) + ' ' + d : A.T('Not saved')); });
       };
     });
   }

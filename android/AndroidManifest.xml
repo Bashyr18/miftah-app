@@ -3,11 +3,13 @@
     package="com.miftah.app">
     <!-- the version comes from version.txt, set by build.sh -->
 
-    <!-- INTERNET is used only for a video or simulation a grown-up adds; lessons, audio and the Quran are all bundled, and every other request is blocked in MainActivity -->
-    <!-- only when a parent records a voice, or a child records a recitation -->
+    <!-- INTERNET: Quran recitations beyond al-Fatihah and Juz Amma, fetched once and kept; a video or simulation a grown-up adds; the update check a grown-up
+         asks for or turns on (not in the store build); and the family's own computer on the home Wi-Fi. Lessons, text and the duas are bundled. MainActivity blocks every other request.
+         The same list, in plain words, is in the app under Settings, Privacy (web/js/views/v-plain.js) and in docs/privacy/index.html: keep the three together. -->
     <uses-permission android:name="android.permission.INTERNET" />
     <!-- only to hand a downloaded, checksum-verified update to the system installer, when a grown-up presses Update -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+    <!-- only when a parent records a voice, or a child records a recitation -->
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.VIBRATE" />

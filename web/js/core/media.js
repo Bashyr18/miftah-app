@@ -28,7 +28,7 @@
     var it = Object.assign({ id: 'v' + A.Sync.id(), t: A.now().getTime(), when: 'shelf', ages: [0, 1, 2], attach: { type: 'room', id: 'math' } }, o);
     Media.list().push(it); A.saveNow(); return it;
   };
-  Media.remove = function (id) { var m = Media.get(id); A.S.media = Media.list().filter(function (x) { return x.id !== id; }); if (m && m.kind !== 'youtube') A.N.call('mediaDelete', m.ref); A.saveNow(); };
+  Media.remove = function (id) { var m = Media.get(id); A.S.media = Media.list().filter(function (x) { return x.id !== id; }); if (m) Files.unpicked(m.ref); A.saveNow(); };   /* its file is put aside once this is saved (core/files.js) */
 
   /* ---------- the engine's rule: right child, right stage, right moment ---------- */
   function roomOf(m) { var a = m && m.attach; if (!a) return null; if (a.type === 'room') return a.id; if (a.type === 'unit') return C.units[a.id] && C.units[a.id].room; var s = C.skill(a.id); return s && s.room; }
@@ -77,6 +77,7 @@
       if (navigator.onLine === false) return '<div class="vid-off">' + A.art('cloud', 90) + '<p>' + esc(T('This video needs the internet. Everything else keeps working without it.')) + '</p></div>';
       return '<div class="vid"><iframe src="' + esc(frameUrl(m)) + '" title="' + esc(m.title) + '" allow="autoplay; encrypted-media; picture-in-picture" referrerpolicy="strict-origin-when-cross-origin" sandbox="allow-scripts allow-same-origin allow-presentation"></iframe></div>';
     }
+    if (!Files.has('media', m.ref)) return '<div class="vid-off">' + A.art('cloud', 90) + '<p>' + esc(L(['This is not on this device yet. A grown-up can bring it over from the device it was added on.', 'لم يصل هذا إلى هذا الجهاز بعد. يستطيع أحد الكبار نقله من الجهاز الذي أُضيف عليه.'])) + '</p></div>';
     var src = 'media/' + encodeURIComponent(m.ref);
     if (m.kind === 'image') return '<div class="vid img"><img src="' + src + '" alt=""></div>';
     if (m.kind === 'audio') return '<div class="vid-off">' + A.art('ear', 90) + '<audio controls src="' + src + '" controlslist="nodownload"></audio></div>';
@@ -103,5 +104,5 @@
       html: '<div class="pl h-' + (r ? r.hue : 'gold') + ' quiet"><div class="pl-top"><a class="backp" href="#/' + (preview ? 'parent/media' : 'room/' + esc(room)) + '">' + A.icon('back', 18) + '<span>' + esc(preview ? L(['Media', 'الوسائط']) : r ? L(r.name) : T('Today')) + '</span></a></div><div class="pl-head"><div class="pl-p">' + esc(m.title) + '</div></div><div class="pl-body"><div class="step">' + Media.playerHtml(m) + (m.note ? '<p class="sc-t">' + esc(m.note) + '</p>' : '') + '</div></div></div>'
     };
   };
-  window.__native.onMediaPicked = function (ref, kind, name) { if (Media.onPicked) Media.onPicked(ref, kind, name); };
+  window.__native.onMediaPicked = function (ref, kind, name) { Files.picked(ref); if (Media.onPicked) Media.onPicked(ref, kind, name); };
 })();

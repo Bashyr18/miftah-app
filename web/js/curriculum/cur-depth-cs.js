@@ -80,9 +80,9 @@
     [['x = 4. Is "x > 2 and x < 4" true?', 'x = 4. هل "x > 2 و x < 4" صحيح؟'], ['No', 'لا'], ['Yes', 'نعم'], ['Error', 'خطأ']],
     [['x = 4. Is "x < 2 or x == 4" true?', 'x = 4. هل "x < 2 أو x == 4" صحيح؟'], ['Yes', 'نعم'], ['No', 'لا'], ['Error', 'خطأ']]
   ]);
-  deep('k8.loop', [['Worked: total = 0; for i in 1 to 3: total += i. Trace it: 1, then 3, then 6. Writing the table by hand is what programmers do.', 'مثال محلول: total = 0 ثم لكل i من ١ إلى ٣ أضف i. التتبع: ١ ثم ٣ ثم ٦. وكتابة الجدول باليد عادة المبرمجين.']], [
+  deep('k8.loop', [['Worked: Trace the total as the loop goes round. It is 1, then 3, then 6. So 6 is printed. Writing the table by hand is what programmers do.', 'مثال محلول: تتبّع المجموع مع كل دورة. يصير ١ ثم ٣ ثم ٦. فيطبع ٦. وكتابة الجدول باليد عادة المبرمجين.', 'total = 0; for i in 1..3: total += i; print(total)']], [
     function (r) { var k = r.int(3, 9); return { k: 'pad', p: OUT, eq: 't = 0; for i in 1..' + k + ': t += i; print(t)', a: k * (k + 1) / 2, err: 'understanding' }; },
-    function (r) { var k = r.int(2, 6), a = r.int(2, 5); return { k: 'pad', p: ['How many times does the inner line run?', 'كم مرة ينفذ السطر الداخلي؟'], eq: 'for i in 1..' + k + ': for j in 1..' + a, a: k * a, err: 'understanding' }; },
+    function (r) { var k = r.int(2, 6), a = r.int(2, 5); return { k: 'pad', p: ['How many times does the inner line run?', 'كم مرة ينفذ السطر الداخلي؟'], eq: 'for i in 1..' + k + ': for j in 1..' + a + ': print("hi")', a: k * a, err: 'understanding' }; },
     function (r) { var a = r.int(2, 4); return { k: 'pad', p: OUT, eq: 'x = 1; repeat ' + a + ' times: x = x * 2; print(x)', a: Math.pow(2, a), err: 'understanding' }; }
   ]);
   deep('k8.debug', null, [
@@ -155,7 +155,7 @@
     function (r) { var b = r.pick([4, 8]); return n(['Size of the most negative value (ignore the sign).', 'مقدار أصغر قيمة سالبة.'], b + ' bits', Math.pow(2, b - 1)); },
     [['Why compare floats with a small tolerance?', 'لماذا تُقارن الأعداد العشرية بهامش صغير؟'], ['They are stored approximately', 'تُخزن تقريبيًا'], ['They are too slow', 'بطيئة جدًا'], ['They cannot be negative', 'لا تكون سالبة']]
   ]);
-  deep('k11b.stack', [['Worked: def f(n): return 1 if n == 0 else n * f(n − 1). f(3) waits on f(2), which waits on f(1), then f(0). Answers return in reverse: 1, 1, 2, 6.', 'مثال محلول: f(3) تنتظر f(2) ثم f(1) ثم f(0)، وترجع الأجوبة بالعكس: ١، ١، ٢، ٦.']], [
+  deep('k11b.stack', [['Worked: This function calls itself. f(3) waits on f(2), which waits on f(1), then f(0). Answers return in reverse: 1, 1, 2, 6. It prints 6.', 'مثال محلول: هذه الدالة تستدعي نفسها. f(3) تنتظر f(2) ثم f(1) ثم f(0). وترجع الأجوبة بالعكس: ١، ١، ٢، ٦. يطبع ٦.', 'def f(n):\n    if n == 0:\n        return 1\n    return n * f(n - 1)\n\nprint(f(3))']], [
     function (r) { var k = r.int(3, 6), a = 1; for (var i = 2; i <= k; i++) a *= i; return n(['Factorial: what is returned?', 'المضروب: ما الناتج؟'], 'f(' + k + ')', a); },
     function (r) { var k = r.int(3, 9); return n(['Deepest number of calls on the stack.', 'أقصى عدد للاستدعاءات في المكدس.'], 'f(' + k + ') down to f(0)', k + 1); },
     [['Recursion with no base case causes:', 'الاستدعاء الذاتي بلا حالة أساس يسبب:'], ['Stack overflow', 'فيضان المكدس'], ['A faster program', 'برنامجًا أسرع'], ['A syntax error always', 'خطأ نحويًا دائمًا']]

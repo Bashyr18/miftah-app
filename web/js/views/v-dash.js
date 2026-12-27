@@ -91,22 +91,28 @@
           esc(action.label) + '</b><small>' + esc(action.sub || '') + '</small></span>' + A.icon('next', 16) + '</a>';
       }).join('');
       var evidence = (d.led || []).filter(function (entry) { return entry.t >= A.now().getTime() - 7 * DAY && entry.by === 'parent'; }).length;
-      return '<section class="card"><h2>' + esc(p.name) + '</h2><p style="color:var(--t2);font-size:13.5px;line-height:1.45;margin:2px 0 6px">' + esc(L(!evidence ? ['No parent notes recorded yet this week', 'لا ملاحظات من وليّ الأمر هذا الأسبوع بعد'] :
+      return '<section class="card"><h2>' + esc(p.name) + '</h2><p style="color:var(--t2);font-size:calc(13.5px*var(--tz,1));line-height:1.45;margin:2px 0 6px">' + esc(L(!evidence ? ['No parent notes recorded yet this week', 'لا ملاحظات من وليّ الأمر هذا الأسبوع بعد'] :
         [N(evidence) + (evidence === 1 ? ' parent note this week' : ' parent notes this week'), 'ملاحظات وليّ الأمر هذا الأسبوع: ' + N(evidence)])) + '</p>' +
         (rows ? '<div class="lst">' + rows + '</div>' : '<p>' + esc(L(['Nothing waiting for you this week.', 'لا يوجد عمل بانتظارك هذا الأسبوع.'])) + '</p>') + '</section>';
     }).join('');
     return { html: appbar(title, '', 'parent') + '<div class="dwrap fgrid">' + cards + '</div>' };
   }
   function matchCandidate(profile, other) {
-    return profile !== other && profile.by === other.by &&
+    /* the year can be one apart: each device works it out from the age and month it was told */
+    return profile !== other && Math.abs(profile.by - other.by) <= 1 && !(profile.bk === 1 && other.bk === 1 && profile.bm !== other.bm) &&
       profile.name.trim().toLowerCase() === other.name.trim().toLowerCase();
   }
+  A.acts['stage-ok'] = function (t) { var p = A.grownOpen() && A.profile(t.dataset.p); if (!p) return; p.stSeen = +t.dataset.n; A.saveNow(); A.rerender(); };
+  A.acts['stage-keep'] = function (t) { var p = A.grownOpen() && A.profile(t.dataset.p); if (!p) return; p.stage = +t.dataset.n; A.D(p.id).path = null; A.saveNow(); A.rerender(); };
   A.acts['fam-match'] = function (target) {
     if (!A.grownOpen()) return;
     var keep = A.profile(target.dataset.id);
     if (!keep) return;
     var candidates = A.S.profiles.filter(function (p) { return matchCandidate(keep, p); });
-    function birth(p) { return p.name + ' · ' + N(p.bm || 1) + '/' + N(p.by); }
+    function birth(p) {
+      var n = A.age(p), s = p.since ? new Date(p.since + 'T12:00:00').toLocaleDateString(A.ar() ? 'ar-u-nu-arab' : 'en-GB', { day: 'numeric', month: 'long', year: 'numeric' }) : '';
+      return p.name + ' · ' + L(['age ' + n, 'العمر ' + N(n)]) + (s ? ' · ' + L(['added ' + s, 'أُضيف في ' + s]) : '');
+    }
     function confirm(id) {
       var other = A.profile(id);
       if (!other || !matchCandidate(keep, other)) return;
@@ -120,7 +126,7 @@
           if (!A.Sync.saveRestorePoint()) { A.toast(L(['Could not save today’s record first.', 'تعذّر حفظ سجل اليوم أولًا.'])); return; }
           var links = Object.assign({}, A.S.profileLinks);
           links[other.id] = keep.id;
-          A.S = A.shape(A.Sync.merge(A.S, { profiles: [], profileLinks: links }, true).S);
+          A.Track.stamp(); A.adopt(A.Sync.merge(A.S, { profiles: [], profileLinks: links }, true).S);
           A.closeSheet(); A.saveNow(); A.rerender();
         };
       });
@@ -154,11 +160,12 @@
   function family() {
     var kids = A.S.profiles, weeks = kids.map(function (p) { return A.lastDays(p.id, 7); });
     var top = Math.max.apply(null, [30 * 60000].concat(weeks.map(function (w) { return Math.max.apply(null, w.map(function (x) { return x.ms; })); })));
-    var waiting = 0;
+    var waiting = 0, first = null;
     var cards = kids.map(function (p, ki) {
       var s = stats(p), r = A.dayRead(p.id), line = todayLine(p, r), nx = nextFor(p), st = A.stage(p), fresh = st >= 2 && !s.keys && !Object.keys(A.D(p.id).placed || {}).length, acts = actionsFor(p);
       var stuck = st > 0 ? M.stuck(p.id).filter(function (x) { return !!C.skill(x); }) : []; waiting += acts.length + stuck.length;
       if (stuck.length) acts.push({ href: '#/parent/' + p.id + '/today', ic: 'hand', label: L(['Needs a hand with this', A.arHe(p, 'يحتاج مساعدتك في هذا', 'تحتاج مساعدتك في هذا')]), sub: L(C.skill(stuck[0]).title) + (stuck.length > 1 ? ' +' + N(stuck.length - 1) : '') });
+      if (acts.length && !first) first = { p: p, act: acts[0] };
       return '<div class="fc h-' + esc(p.hue || 'gold') + '"><a class="fc-top" href="#/parent/' + p.id + '"><div class="fc-h">' + avatar(p, 52) + '<div class="fc-n"><b>' + esc(p.name) + '</b><small>' + esc(yearLine(p)) + '</small></div>' + A.icon('next', 18) + '</div><div class="fc-day"><b>' + esc(line.big) + '</b>' + (line.small ? '<small>' + esc(line.small) + '</small>' : '') + dayPath(r) + '</div></a>' +
         '<div class="fc-need">' + (acts.length ? acts.slice(0, 3).map(function (act) { return '<a class="fc-go fc-act" href="' + esc(act.href) + '">' + A.icon(act.ic, 20) + '<span class="grow"><small>' + esc(act.label) + '</small><b>' + esc(act.sub) + '</b></span>' + A.icon('next', 14) + '</a>'; }).join('') + (acts.length > 3 ? '<a class="fc-more" href="#/parent/' + p.id + '/today">' + esc(L([(acts.length - 3) + ' more', N(acts.length - 3) + ' أخرى'])) + '</a>' : '') : '<p class="fc-ok">' + A.icon('check', 18) + '<span>' + esc(L(['Nothing waiting for you', 'لا شيء ينتظرك'])) + '</span></p>') +
         (fresh ? '<a class="fc-go fc-lvl" href="#/parent/' + p.id + '/rooms">' + A.icon('flag', 18) + '<span class="grow">' + esc(L(['Set their starting level', A.arHe(p, 'حدّد مستواه أولًا', 'حدّد مستواها أولًا')])) + '</span>' + A.icon('next', 14) + '</a>' : '') +
@@ -185,12 +192,14 @@
     var me = '<section class="gp"><a class="gp-me" href="#/parent/me">' + A.grownAvatar(40) + '<span class="grow"><small>' + esc(g ? L(A.ROLES[g.role] || A.ROLES.parent) + (g.org ? ' · ' + g.org : '') : L(['Your profile', 'ملفّك'])) + '</small><b>' + esc(g ? g.name : L(['Add your name', 'أضف اسمك'])) + '</b></span></a>' +
       '<div class="gp-acts"><a class="gp-b" href="#/parent/settings">' + A.icon('gear', 20) + '<span>' + esc(L(['Settings', 'الإعدادات'])) + '</span></a>' +
       '<a class="gp-b' + (updNew ? ' new' : '') + '" href="#/parent/updates">' + UPD + '<span>' + esc(L(['Updates', 'التحديثات'])) + '</span>' + (updNew ? '<i class="gp-dot"></i>' : '') + '</a></div></section>';
-    var day = kids.length ? '<div class="fday"><div class="fday-r">' + (paused ? '' : '<button class="chip2' + (allOff ? ' on' : '') + '" data-a="fam-off">' + esc(L(['Day off', 'يوم راحة'])) + '</button>') + breakButton + breakDates + '</div></div>' : '';
+    /* the first thing waiting is the first thing on the page to press */
+    var go1 = first ? '<a class="gu-first" href="' + esc(first.act.href) + '">' + avatar(first.p, 42) + '<span class="grow"><small>' + esc(first.p.name + ' · ' + first.act.label) + '</small><b>' + esc(first.act.sub || '') + '</b></span>' + A.icon('next', 18) + '</a>' : '';
+    var day = kids.length ? '<div class="fam-day" role="group" aria-label="' + esc(L(['Today', 'اليوم'])) + '">' + (paused ? '' : '<button class="chip2' + (allOff ? ' on' : '') + '" data-a="fam-off">' + esc(L(['Day off', 'يوم راحة'])) + '</button>') + breakButton + breakDates + '</div>' : '';
     var need = ready.length && !allOff ? '<div class="gu-ready"><b>' + esc(L(['Have ready today', 'جهّز لليوم'])) + '</b><span>' + ready.slice(0, 5).map(function (m) { return esc(m); }).join('</span><span>') + '</span></div>' : '';
     var tools = '<div class="tl-groups"><section class="tl-grp"><h2 class="tl-h">' + esc(L(['Teaching tools', 'أدوات التدريس'])) + '</h2><div class="tl-grid">' + (kids.length ? tile('week', 'note', ['This week’s teaching', 'تدريس هذا الأسبوع']) : '') + tile('books', 'book', ['Courses', 'المقررات']) + tile('media', 'video', ['Media', 'الوسائط']) + tile('voices', 'mic', ['My voice', 'صوتي']) + tile('about', 'help', ['Guide and credits', 'الدليل والمصادر']) + '</div></section>' +
       '<section class="tl-grp"><h2 class="tl-h">' + esc(L(['Share', 'شارك'])) + '</h2><div class="tl-grid">' + btile('s-sync', SYNC, ['Devices', 'الأجهزة']) + btile('grp-open', A.icon('talk', 24), ['Group', 'المجموعة']) + '</div></section></div>';
-    return { html: '<header class="gu-hero">' + A.woodHead() + '<div class="gu-hero-in"><div class="gu-hero-b"><a class="abtn" href="#/home" aria-label="' + esc(L(['Back', 'رجوع'])) + '">' + A.icon('back', 20) + '</a><span class="abar">' + A.dn() + '</span></div><div class="gu-hero-t"><b class="dates">' + Voice.dateLine() + '</b><h1>' + esc(L(teach ? ['Class', 'الصف'] : ['Family', 'الأسرة'])) + '</h1><p>' + esc(sum) + '</p></div><div class="family-head">' + me + day + '</div></div></header>' +
-      '<div class="dwrap family-desk n' + Math.min(4, kids.length) + '"><div class="upd-band-slot">' + (window.Upd ? Upd.band() : '') + '</div>' + (need || nudge ? '<div class="family-actions">' + need + nudge + '</div>' : '') + '<div class="fgrid">' + cards + '<a class="fc fc-add" href="#/parent/add">' + PLUS + '<span>' + esc(L(teach ? ['Add a learner', 'أضف متعلّمًا'] : ['Add a child', 'أضف طفلًا'])) + '</span></a></div>' + tools + '</div>' };
+    return { html: '<header class="gu-hero">' + A.woodHead() + '<div class="gu-hero-in"><div class="gu-hero-b"><a class="abtn" href="#/home" aria-label="' + esc(L(['Back', 'رجوع'])) + '">' + A.icon('back', 20) + '</a><span class="abar">' + A.dn() + '</span></div><div class="gu-hero-t"><b class="dates">' + Voice.dateLine() + '</b><h1>' + esc(L(teach ? ['Class', 'الصف'] : ['Family', 'الأسرة'])) + '</h1><p>' + esc(sum) + '</p>' + go1 + '</div><div class="family-head">' + me + '</div></div></header>' +
+      '<div class="dwrap family-desk n' + Math.min(4, kids.length) + '"><div class="upd-band-slot">' + (window.Upd ? Upd.band() : '') + '</div>' + (A.recordCard ? A.recordCard() : '') + (need || nudge || day ? '<div class="family-actions">' + need + day + nudge + '</div>' : '') + '<div class="fgrid">' + cards + '<a class="fc fc-add" href="#/parent/add">' + PLUS + '<span>' + esc(L(teach ? ['Add a learner', 'أضف متعلّمًا'] : ['Add a child', 'أضف طفلًا'])) + '</span></a></div>' + tools + '</div>' };
   }
   /* ---------- one child ---------- */
   function subjectRows(p) {
@@ -215,8 +224,8 @@
   function activity(p) {
     var d = A.D(p.id), ev = [];
     d.led.forEach(function (e) { if (e.k === 'forge') { var s = C.skill(e.s); if (s) ev.push({ t: e.t, ic: 'keys', x: L(s.title), y: L(C.rooms[s.room].name) }); } });
-    (d.exams || []).forEach(function (x) { ev.push({ t: x.t, ic: 'target', x: L(C.rooms[x.r].name) + ' · ' + L(C.yearName(x.y)), y: N(x.p) + '%' }); });
-    (d.certs || []).forEach(function (x) { ev.push({ t: x.t, ic: 'star', x: L(C.rooms[x.r].name) + ' · ' + L(C.yearName(x.y)), y: L(['Certificate', 'شهادة']) }); });
+    A.ofRooms(d.exams).forEach(function (x) { ev.push({ t: x.t, ic: 'target', x: L(C.rooms[x.r].name) + ' · ' + L(C.yearName(x.y)), y: N(x.p) + '%' }); });
+    A.ofRooms(d.certs).forEach(function (x) { ev.push({ t: x.t, ic: 'star', x: L(C.rooms[x.r].name) + ' · ' + L(C.yearName(x.y)), y: L(['Certificate', 'شهادة']) }); });
     ev.sort(function (a, b) { return b.t - a.t; });
     return ev.slice(0, 4).map(function (e) { return '<div class="ev2">' + A.icon(e.ic, 18) + '<span class="grow"><b>' + esc(e.x) + '</b><small>' + esc(e.y) + '</small></span><time>' + new Date(e.t).toLocaleDateString(A.ar() ? 'ar-u-nu-arab' : 'en-GB', { day: 'numeric', month: 'short' }) + '</time></div>'; }).join('');
   }
@@ -234,7 +243,10 @@
     if (x.k === 'sheet') {
       sub += ' · ' + day(x.sheet.sub || x.sheet.t) + (x.twin ? ' · ' + x.sheet.id : '');
       if (!x.mark) btns = b('sec', 'data-sdone="' + esc(x.sheet.id) + '"', L(['Done', 'أُنجزت'])) + b('ghost', 'data-sskip="' + esc(x.sheet.id) + '"', L(['Not used', 'لم تُستعمل']));
+      /* a print that was cancelled looks the same to the app as one that came out, so a grown-up can always put it away */
+      else if (!x.sheet.scr) btns = '<a class="btn sec" href="' + esc(x.href) + '">' + esc(L(['Mark it', 'صحّحها'])) + '</a>' + b('ghost', 'data-sskip="' + esc(x.sheet.id) + '"', L(['Not used', 'لم تُستعمل']));
     }
+    if (x.k === 'stage') btns = b('sec', 'data-a="stage-ok" data-p="' + pid + '" data-n="' + x.up.now + '"', L(['That is fine', 'حسنًا'])) + b('ghost', 'data-a="stage-keep" data-p="' + pid + '" data-n="' + x.up.was + '"', L(['Stay in ' + A.STAGES[x.up.was].name[0], 'البقاء في «' + A.STAGES[x.up.was].name[1] + '»']));
     if (x.k === 'promise') btns = b('sec', 'data-kept="' + esc(x.id) + '"', A.T('Kept it'));
     var body = pic + '<span class="grow"><b>' + esc(x.t) + '</b><small>' + esc(sub) + '</small></span>';
     return btns ? '<div class="gu-need">' + body + '<span class="li-acts">' + btns + '</span></div>' : '<a class="gu-need" href="' + esc(x.href) + '">' + body + go + '</a>';
@@ -326,7 +338,7 @@
   }
   A.acts['m-add'] = function () {
     var opt = function (a, ic, t) { return '<button class="ao" data-add="' + a + '">' + (ic.charAt(0) === '<' ? ic : A.icon(ic, 26)) + '<span>' + esc(L(t)) + '</span></button>'; };
-    A.sheet(L(['Add', 'إضافة']), '<div class="ao-g">' + opt('link', 'play', ['YouTube', 'يوتيوب']) + opt('image/*', PHOTO, ['Image', 'صورة']) + opt('video/*', 'video', ['Video', 'فيديو']) + opt('audio/*', 'speak', ['Audio', 'صوت']) + opt('text/html', 'sparkle', ['Simulation', 'محاكاة']) + '</div>', function (sh) {
+    A.sheet(L(['Add', 'إضافة']), '<div class="ao-g">' + opt('link', 'play', ['YouTube', 'يوتيوب']) + opt('image/*', PHOTO, ['Image', 'صورة']) + opt('video/*', 'video', ['Video', 'فيديو']) + opt('audio/*', 'speak', ['Audio', 'صوت']) + opt('text/html', 'sparkle', ['Simulation', 'محاكاة']) + '</div><p class="ref" style="margin-top:12px">' + esc(L(['Files can be up to 1 GB each. They stay on your family’s own devices.', 'يصل حجم الملف الواحد إلى ١ غيغابايت، وتبقى الملفات على أجهزة أسرتك فقط.'])) + '</p>', function (sh) {
       $$('[data-add]', sh).forEach(function (b) { b.onclick = function () {
         var t = b.dataset.add;
         if (t === 'link') { linkSheet(); return; }

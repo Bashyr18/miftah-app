@@ -4,7 +4,7 @@ function exerciseCases(lang, sample, index) {
       (!window.__caseHost && A.S.profiles.length)) throw Error('Use a clean local profile');
   if (!window.__caseHost) {
     A.now = () => new Date(2026,10,12,10);
-    A.S.profiles = [3,6,9,13,16].map((age,i) => ({id:'kid'+i,name:'Test',by:2026-age,bm:1,hue:'teal',since:'2026-09-01'}));
+    A.S.profiles = [3,6,9,13,16].map((age,i) => ({id:'kid'+i,name:'Test',by:2026-age,bm:1,bk:1,hue:'teal',since:'2026-09-01'}));
     Object.assign(A.S,{data:{},motion:'off',sound:false});
     A.S.profiles.forEach(p => A.placeDefault(p));
     const host = window.__caseHost = document.createElement('section');

@@ -5,9 +5,10 @@
 (function () {
   'use strict';
   var C = window.C;
+  /* a third part in the list is a program, shown laid out above the words */
   function D(id, worked, watch) {
     var sk = C.skills[id]; if (!sk || sk.teach) return;
-    var add = [worked, watch].filter(Boolean).map(function (p) { return { k: 'say', p: p }; }), m0 = sk.meet;
+    var add = [worked, watch].filter(Boolean).map(function (p) { var s = { k: 'say', p: p.slice(0, 2) }; if (p[2]) s.code = p[2]; return s; }), m0 = sk.meet;
     sk.meet = typeof m0 === 'function' ? function (r) { return [].concat(m0(r), add); } : (Array.isArray(m0) ? m0 : m0 ? [m0] : []).concat(add);
   }
   C.depthUp = D;

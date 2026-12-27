@@ -18,10 +18,15 @@
   };
   function sceneKey() {
     var el = $('#wc'), had = window.HAD && window.HAD['muslim:2699'];
-    var quote = had ? '<blockquote class="thr-q"><p class="wel-had-ar" lang="ar" dir="rtl">' + esc(had.ar) + '</p>' + (A.S.lang === 'en' ? '<p class="wel-had-en"><small>' + esc(T('Translation')) + '</small> “' + esc(had.en) + '”</p>' : '') + '<cite>' + esc(L([had.ref, had.refa])) + '</cite></blockquote>' : '';
-    el.innerHTML = '<div class="thr-n"><span lang="ar">مِفْتَاح</span><h1>Miftāḥ</h1></div><p class="thr-s">' + esc(L(['A complete Islamic homeschool for ages 2 to 18. It works without the internet.', 'مدرسة إسلامية كاملة في البيت، من عمر ٢ إلى ١٨. تعمل دون إنترنت.'])) + '</p>' + quote +
+    var quote = had ? '<blockquote class="thr-q"><p class="wel-had-ar" lang="ar" dir="rtl">' + esc(had.ar) + '</p>' + (A.S.lang === 'en' ? '<p class="wel-had-en"><small>' + esc(T('Translation')) + '</small> “' + esc(had.en) + '”</p>' : '') + '<button type="button" class="thr-src" data-src>' + esc(L([had.ref, A.num(had.refa)])) + A.icon('help', 16) + '<span class="vh">' + esc(L(['About this narration', 'عن هذا الحديث'])) + '</span></button></blockquote>' : '';
+    el.innerHTML = '<div class="thr-n"><span lang="ar">مِفْتَاح</span><h1>Miftāḥ</h1></div><p class="thr-s">' + esc(L(['A guided Islamic homeschool for ages 2 to 18, a little each day. Lessons work without the internet.', 'تعليم إسلامي منزلي موجّه من عمر ٢ إلى ١٨، قليل كل يوم. وتعمل الدروس دون إنترنت.'])) + '</p>' + quote +
       '<div class="thr-l" role="group" aria-label="' + esc(L(['Language', 'اللغة'])) + '"><button data-lang="en">English</button><button data-lang="ar">العربية</button></div><button class="btn hs-go" id="wel-go">' + esc(L(['Begin', 'ابدأ'])) + A.icon('next', 22) + '</button>';
     $$('[data-lang]', el).forEach(function (b) { b.classList.toggle('on', b.dataset.lang === A.S.lang); b.setAttribute('aria-pressed', String(b.dataset.lang === A.S.lang)); b.onclick = function () { A.S.lang = b.dataset.lang; A.applyTheme(); A.saveNow(); sceneKey(); $('.thr-l .on', el).focus({ preventScroll: true }); }; });
+    var src = $('[data-src]', el); if (src) src.onclick = function () {
+      A.sheet(L(['About this narration', 'عن هذا الحديث']), '<div class="thr-about"><p lang="ar" dir="rtl" class="wel-had-ar">' + esc(had.ar) + '</p><dl><dt>' + esc(L(['Source', 'المصدر'])) + '</dt><dd>' + esc(L([had.ref, A.num(had.refa)])) + '</dd><dt>' + esc(L(['Grade', 'الدرجة'])) + '</dt><dd>' + esc(L([had.g, 'صحيح'])) + '</dd><dt>' + esc(L(['Shown here', 'المعروض هنا'])) + '</dt><dd>' + esc(L(['Part of a longer narration', 'جزء من حديث أطول'])) + '</dd></dl><button class="btn sec wide" id="thr-read">' + A.icon('globe', 18) + '<span>' + esc(L(['Read all of it on sunnah.com', 'اقرأه كاملًا على sunnah.com'])) + '</span></button></div>', function (sh) {
+        $('#thr-read', sh).onclick = function () { if (A.N.has()) A.N.call('openUrl', had.url); else window.open(had.url, '_blank', 'noopener'); };
+      });
+    };
     var done = false, begin = function () {
       if (done) return; done = true; Fx.tap();
       /* the first door opens, onto the question of who is learning */
@@ -35,21 +40,24 @@
     var title = $('.form-h', host); title.tabIndex = -1; title.focus({ preventScroll: true }); host.scrollTop = 0;
   }
 
+  function monthName(m) { return new Date(2026, m - 1, 15).toLocaleDateString(A.ar() ? 'ar-u-nu-arab' : 'en-GB', { month: 'long' }); }
   /* the child form, shared with the parent area */
   A.V.__form = function (el, prof, done) {
-    var thisYear = A.now().getFullYear(), p = prof || { name: '', by: thisYear - 6, bm: 1, g: 'm' };
+    var p = prof || { name: '', g: 'm' };
     var inCard = !!(el && el.closest && el.closest('.card'));
     el.innerHTML = (inCard ? '<h3>' + esc(T('Edit child')) + '</h3>' : '<h2 class="form-h">' + esc(prof ? T('Edit child') : T('Who is learning?')) + '</h2>') +
       '<div class="field"><label for="f-n">' + esc(T('Name')) + '</label><input class="input" id="f-n" required dir="auto" aria-describedby="f-err" autocomplete="off" maxlength="24" value="' + esc(p.name) + '"><span class="name-error" id="f-err" role="alert"></span></div>' +
       '<div class="field"><label>' + esc(T('Age')) + '</label><div class="segs" id="f-age" style="display:grid;grid-template-columns:repeat(5,1fr)">' + [2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18].map(function (a) { return '<button class="seg" data-age="' + a + '">' + A.num(a) + '</button>'; }).join('') + '</div></div>' +
       '<div class="field"><label>' + esc(T('For the prayer pictures')) + '</label><div class="segs" id="f-g"><button class="seg" data-g="m">' + esc(T('Boy')) + '</button><button class="seg" data-g="f">' + esc(T('Girl')) + '</button></div></div>' +
-      '<div class="stagehint" style="min-height:22px;color:var(--t2);font-size:14px"></div>' +
+      '<div class="stagehint" style="min-height:22px;color:var(--t2);font-size:calc(14px*var(--tz,1))"></div>' +
+      '<div class="field"><label for="f-m">' + esc(L(['Month of birth (optional)', 'شهر الميلاد (اختياري)'])) + '</label><select class="input" id="f-m" aria-describedby="f-mh"><option value="0">' + esc(L(['Not given', 'غير محدد'])) + '</option>' + [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12].map(function (m) { return '<option value="' + m + '">' + esc(monthName(m)) + '</option>'; }).join('') + '</select><small id="f-mh" class="f-hint">' + esc(L(['So their age goes up at the right time.', 'ليزيد العمر في وقته الصحيح.'])) + '</small></div>' +
       '<button class="btn pri big wide" id="f-go" style="max-width:400px">' + esc(prof ? T('Save') : T('Open the door')) + '</button>';
-    var age = thisYear - p.by, g = p.g || 'm';
+    var age = prof ? Math.max(2, Math.min(18, A.age(prof))) : 6, month = prof && (prof.bk === 1 || (!prof.bk && prof.bm > 1)) ? prof.bm : 0, age0 = age, month0 = month, g = p.g || 'm';
+    $('#f-m', el).value = String(month);
     function paint() {
       $$('[data-age]', el).forEach(function (b) { b.classList.toggle('on', +b.dataset.age === age); b.setAttribute('aria-pressed', String(+b.dataset.age === age)); });
       $$('[data-g]', el).forEach(function (b) { b.classList.toggle('on', b.dataset.g === g); b.setAttribute('aria-pressed', String(b.dataset.g === g)); });
-      var st = age < 5 ? 0 : age < 8 ? 1 : age < 12 ? 2 : age < 15 ? 3 : 4;
+      var st = A.stageAt(age);
       $('.stagehint', el).textContent = L(A.STAGES[st].name) + ' · ' + L([['You sit with them. Mostly real play', 'يجلس كبير بجانبه، ومعظمه لعب حقيقي'], ['Big buttons and a voice to help, with you nearby', 'أزرار كبيرة وتعليمات منطوقة وكبير قريب'], ['Reads alone and follows a daily plan', 'يقرأ التعليمات ويتبع خطة اليوم'], ['Runs their own day, on a calmer screen', 'يتولى خطته بتصميم أهدأ'], ['Studies alone, with practice exams and longer reading', 'يدير دراسته بنفسه مع الاختبارات والكتب']][st]);
     }
     $$('[data-age]', el).forEach(function (b) { b.onclick = function () { age = +b.dataset.age; Fx.tap(); paint(); }; });
@@ -66,8 +74,15 @@
         if (!A.reduced()) Fx.shake(input);
         input.focus(); return;
       }
-      if (prof) { prof.name = nm; prof.by = thisYear - age; prof.g = g; delete prof.stage; if (done) done(prof); return; }
-      var np = { id: 'c' + Date.now().toString(36), name: nm, by: thisYear - age, bm: 1, g: g, hue: HUES[A.S.profiles.length % HUES.length], since: A.day() };
+      month = +$('#f-m', el).value;
+      if (prof) {
+        /* a new name changes the name alone: the stage a parent chose stays. A new age sets the stage again, as the line under the ages says */
+        prof.name = nm; prof.g = g;
+        if (age !== age0 || month !== month0) Object.assign(prof, A.born(age, month));
+        if (age !== age0) { delete prof.stage; delete prof.stSeen; A.D(prof.id).path = null; }
+        if (done) done(prof); return;
+      }
+      var b = A.born(age, month), np = { id: 'c' + Date.now().toString(36), name: nm, by: b.by, bm: b.bm, bk: b.bk, g: g, hue: HUES[A.S.profiles.length % HUES.length], since: A.day() };
       A.S.profiles.push(np); A.S.cur = np.id;
       if (done) done(np);
     };
@@ -102,7 +117,7 @@
   /* a real photograph for a step of the day: the lesson's own picture, or its room's. Steps away from the screen keep their drawing. */
   A.stopPic = function (st) {
     var sk = st.t === 'lesson' && C.skill(st.s), room = sk ? sk.room : st.t === 'hifz' ? 'quran' : st.room || (st.t === 'check' && C.units[st.unit] || {}).room;
-    var own = sk && window.Look && Look.forSkill(sk.id)[0]; if (own) return '<img class="room-img" src="' + Look.src(own.id) + '" alt="" loading="lazy" decoding="async">';
+    var own = sk && window.Look && Look.forSkill(sk.id)[0]; if (own) return '<img class="room-img" src="' + Look.small(own.id) + '" alt="" loading="lazy" decoding="async">';
     return room && window.ROOMSRC && A.portalImg(room, true) || '';
   };
   function minutes(n) { return A.num(Math.max(1, Math.round(n))) + ' ' + T('min'); }
@@ -201,6 +216,7 @@
     var nx = C.next(id);
     return { t: nx ? T('Next') + ': ' + L(nx.title) : T('Every door is open'), n: n, of: of };
   }
+  A.roomStatus = roomStatus;
   A.V.rooms = function () {
     if (!A.P()) return { redirect: 'home' };
     var p = A.P(); if (A.stage(p) === 0) return { redirect: 'home' };
@@ -235,10 +251,10 @@
       return '<button class="ryear' + (n === year ? ' on' : '') + (all && met === all ? ' full' : '') + '" data-a="room-year" data-r="' + r.id + '" data-y="' + n + '"><b>' + esc(L(C.yearName(n))) + '</b><i style="--p:' + (all ? Math.round(met / all * 100) : 0) + '%"></i></button>';
     }).join('') + '</div>';
     /* the lesson's marker is a real picture: a letter for a letter, its own photograph, or a part of the room's */
-    function face(sk, i) { return sk.glyph ? '<span class="mapg" lang="ar">' + esc(sk.glyph) + '</span>' : A.lessonPic(sk.id, { i: i }) || A.art(sk.art || r.art, 64); }
+    function face(sk, i) { return sk.glyph ? '<span class="mapg' + (sk.glyph.indexOf(' ') > 0 ? ' two' : '') + '" lang="ar">' + esc(sk.glyph) + '</span>' : A.lessonPic(sk.id, { i: i }) || A.art(sk.art || r.art, 64); }
     function badge(sk, done, open) { return done ? '<span class="mapk">' + keyIcon(sk.id, 26) + '</span>' : !open ? '<span class="mapl">' + A.icon('lock', 16) + '</span>' : ''; }
     /* a road to walk for the young; from eight, a contents page to read */
-    var list2 = st >= 2;
+    var desk = !!window.MIFTAH_DESKTOP && innerWidth > 860, list2 = st >= 2 || desk;
     mine.filter(function (u) { return u.y === year; }).forEach(function (u) {
       var list = u.skills.filter(function (sk) { return sk.band <= st; }); if (!list.length) return;
       if (list2) nodes += '<section class="rl-u"><h2>' + esc(L(u.title)) + '</h2><div class="rl-g">';
@@ -253,8 +269,8 @@
           nodes += '<button class="mapn h-' + r.hue + (done ? ' done' : isNext ? ' now' : open ? ' open' : ' lock') + '" data-a="room-open" data-id="' + esc(sk.id) + '"><span class="mapm">' + face(sk, idx) + badge(sk, done, open) + '</span><span class="rl-t"><b>' + esc(L(sk.title)) + '</b><small>' + esc(stateText(sk.id, open) || (isNext ? T('Next') : '')) + '</small></span></button>';
           idx++; return;
         }
-        nodes += '<button class="mapn h-' + r.hue + (done ? ' done' : isNext ? ' now' : open ? ' open' : ' lock') + '" style="left:' + x.toFixed(1) + '%;top:' + y + 'px" data-a="room-open" data-id="' + esc(sk.id) + '"><span class="mapm">' + (sk.glyph ? '<span class="mapg" lang="ar">' + esc(sk.glyph) + '</span>' : face(sk, idx)) + badge(sk, done, open) + '</span><b>' + esc(L(sk.title)) + '</b><small>' + esc(stateText(sk.id, open)) + '</small></button>';
-        y += ROW; idx++;
+        nodes += '<button class="mapn h-' + r.hue + (done ? ' done' : isNext ? ' now' : open ? ' open' : ' lock') + '" style="left:' + x.toFixed(1) + '%;top:' + y + 'px" data-a="room-open" data-id="' + esc(sk.id) + '"><span class="mapm">' + (sk.glyph ? '<span class="mapg' + (sk.glyph.indexOf(' ') > 0 ? ' two' : '') + '" lang="ar">' + esc(sk.glyph) + '</span>' : face(sk, idx)) + badge(sk, done, open) + '</span><b>' + esc(L(sk.title)) + '</b><small>' + esc(stateText(sk.id, open)) + '</small></button>';
+        y += ROW + (L(sk.title).length > 15 ? 22 : 0) + (stateText(sk.id, open) || isNext ? 18 : 0); idx++;   /* a long name or a line about the key needs its own room before the next arch */
       });
       if (list2) nodes += '</div></section>';
     });
@@ -263,8 +279,8 @@
     for (var i = 1; i < pts.length; i++) { var c = seg(pts[i - 1], pts[i]); dAll += c; if (i <= Math.max(0, lastDone + (next ? 1 : 0))) dDone += c; }
     return {
       hue: r.hue,
-      html: '<div class="ph rp h-' + r.hue + '">' + (A.portalImg(r.id) ? '<span class="ph-portal">' + A.portalImg(r.id) + '</span>' : '<svg class="girih" viewBox="0 0 100 100">' + A.girih(null, .55) + '</svg>') + '<a class="backp" href="#/rooms">' + A.icon('back', 18) + '<span>' + esc(A.stage() >= 3 ? L(['Subjects', 'المواد']) : T('Rooms')) + '</span></a><h1>' + esc(L(r.name)) + '</h1><p>' + esc(L(r.tag)) + '</p></div>' + yearBar + '<div class="wrap">' + shelfHtml(r.id) + (list2 ? '<div class="rmap rlist h-' + r.hue + '">' + nodes + '</div></div>' + NAVBAR('rooms') : '<div class="rmap h-' + r.hue + '" style="height:' + y + 'px"><svg class="rmap-line" viewBox="0 0 100 ' + y + '" preserveAspectRatio="none" aria-hidden="true"><path d="' + dAll + '" class="ml-b"/><path d="' + dAll + '" class="ml-t"/>' + (lastDone >= 0 || next ? '<path d="' + dDone + '" class="ml-d"/>' : '') + '</svg>' + nodes + '</div></div>' + NAVBAR('rooms')),
-      mount: function (v) { var n = $('.mapn.now', v), yb = $('.ryear.on', v); if (yb && yb.scrollIntoView) yb.scrollIntoView({ inline: 'center', block: 'nearest' }); /* the header stays in view unless the child's place really is further down */
+      html: '<div class="ph rp h-' + r.hue + '">' + (A.portalImg(r.id) ? '<span class="ph-portal">' + A.portalImg(r.id) + '</span>' : '<svg class="girih" viewBox="0 0 100 100">' + A.girih(null, .55) + '</svg>') + '<a class="backp" href="#/rooms">' + A.icon('back', 18) + '<span>' + esc(A.stage() >= 3 ? L(['Subjects', 'المواد']) : T('Rooms')) + '</span></a><h1>' + esc(L(r.name)) + '</h1><p>' + esc(L(r.tag)) + '</p></div>' + (desk && next ? '<div class="t-nx"><div class="t-nx-in"><span class="grow"><small>' + esc(L(['Next lesson', 'الدرس التالي'])) + (hereU && hereU.y !== year ? ' · ' + esc(L(C.yearName(hereU.y))) : '') + '</small><b>' + esc(L(next.title)) + '</b></span><button class="btn pri" data-a="room-open" data-id="' + esc(next.id) + '">' + esc(L(['Start', 'ابدأ'])) + A.icon('next', 18) + '</button></div></div>' : '') + yearBar + '<div class="wrap">' + shelfHtml(r.id) + (list2 ? '<div class="rmap rlist h-' + r.hue + '">' + nodes + '</div></div>' + NAVBAR('rooms') : '<div class="rmap h-' + r.hue + '" style="height:' + y + 'px"><svg class="rmap-line" viewBox="0 0 100 ' + y + '" preserveAspectRatio="none" aria-hidden="true"><path d="' + dAll + '" class="ml-b"/><path d="' + dAll + '" class="ml-t"/>' + (lastDone >= 0 || next ? '<path d="' + dDone + '" class="ml-d"/>' : '') + '</svg>' + nodes + '</div></div>' + NAVBAR('rooms')),
+      mount: function (v) { if (desk) return; var n = $('.mapn.now', v), yb = $('.ryear.on', v); if (yb && yb.scrollIntoView) yb.scrollIntoView({ inline: 'center', block: 'nearest' }); /* the header stays in view unless the child's place really is further down */
         if (n && n.scrollIntoView) setTimeout(function () { if (n.isConnected && n.getBoundingClientRect().bottom > innerHeight - 100) n.scrollIntoView({ block: 'center' }); }, 30); }
     };
   };
@@ -305,8 +321,13 @@
       return '<div class="lamp-rows">' + C.order.filter(function (r) { return by[r]; }).map(function (r) { var g = by[r], R = C.rooms[r]; return '<div class="lamp-row h-' + R.hue + '"><span class="lamp' + (g.lit ? ' lit' : '') + '">' + A.art('lantern', 28) + '</span><span class="grow"><b>' + esc(L(R.name)) + '</b>' + (window.Chart ? Chart.lamps(g.list) : '<i class="lamp-bar"><i style="width:' + Math.round(g.lit / g.n * 100) + '%"></i></i>') + '</span><span class="num">' + A.num(g.lit) + ' / ' + A.num(g.n) + '</span></div>'; }).join('') + '</div>';
     })() + '<p>' + esc(T('Finish every lesson in a unit to light its lantern.')) + '</p></div>';
   }
-  A.V.keys = function () {
+  /* years of keys: the newest nine of a subject are drawn with the page. The rest are only drawn when someone opens them, a few rows at a time, so a
+     long record opens as quickly as a short one. `opened` remembers which subjects were open, and which key was used, for the way back. */
+  var opened = {}, FIRST = 9, ROWS = 36;
+  A.V.keys = function (args, route) {
     if (!A.P()) return { redirect: 'home' };
+    var pid = A.P().id, was = route && route.again && opened[pid] || {}, rest = {};
+    opened[pid] = {};
     var d = A.D(), c = M.counts(), any = false, ring = [];
     var groups = C.order.map(function (id) {
       var r = C.rooms[id], ks = [];
@@ -317,19 +338,40 @@
       var tile = function (sk, i) {
         if (sk.hifz) return '<div class="keyt"><span class="keyt-p"><span class="mapg" lang="ar">' + esc(sk.title[1]) + '</span></span><small>' + esc(L(sk.title)) + '</small></div>';
         var l = M.light(sk.id), old = l < .72;
-        return '<button class="keyt' + (old ? ' old' : '') + '" data-a="key-open" data-id="' + sk.id + '" style="--l:' + l.toFixed(2) + '"><span class="keyt-p">' + (sk.glyph ? '<span class="mapg" lang="ar">' + esc(sk.glyph) + '</span>' : A.lessonPic(sk.id, { i: i }) || A.art(sk.art || r.art, 42)) + '<span class="mapk">' + keyIcon(sk.id, 24) + '</span></span><small>' + esc(L(sk.title)) + (old ? '<em>' + esc(T('Needs polishing')) + '</em>' : '') + '</small></button>';
+        return '<button class="keyt' + (old ? ' old' : '') + '" data-a="key-open" data-id="' + sk.id + '" style="--l:' + l.toFixed(2) + '"><span class="keyt-p">' + (sk.glyph ? '<span class="mapg' + (sk.glyph.indexOf(' ') > 0 ? ' two' : '') + '" lang="ar">' + esc(sk.glyph) + '</span>' : A.lessonPic(sk.id, { i: i }) || A.art(sk.art || r.art, 42)) + '<span class="mapk">' + keyIcon(sk.id, 24) + '</span></span><small>' + esc(L(sk.title)) + (old ? '<em>' + esc(T('Needs polishing')) + '</em>' : '') + '</small></button>';
       };
       /* the newest first, and the rest of a long ring folded away */
       ks.sort(function (a, b) { return a.hifz || b.hifz ? 0 : (d.keys[b.id].forged || 0) - (d.keys[a.id].forged || 0); });
       ring.push([r, ks.length, ks.reduce(function (n, sk) { return n + (sk.hifz ? 1 : M.light(sk.id)); }, 0) / ks.length]);
-      return '<section class="kgroup h-' + r.hue + '"><h3>' + esc(L(r.name)) + '<span>' + A.num(ks.length) + '</span></h3><div class="keys-grid">' + ks.slice(0, 9).map(tile).join('') + '</div>' + (ks.length > 9 ? '<details><summary>' + esc(L(['Show the rest', 'أظهر الباقي'])) + ' (' + A.num(ks.length - 9) + ')</summary><div class="keys-grid">' + ks.slice(9).map(tile).join('') + '</div></details>' : '') + '</section>';
+      if (ks.length > FIRST) rest[id] = {
+        n: ks.length - FIRST,
+        html: function (from, to) { return ks.slice(FIRST + from, FIRST + to).map(function (sk, i) { return tile(sk, from + i); }).join(''); },
+        at: function (key) { return ks.map(function (sk) { return sk.id; }).indexOf(key) - FIRST; }
+      };
+      return '<section class="kgroup h-' + r.hue + '"><h3>' + esc(L(r.name)) + '<span>' + A.num(ks.length) + '</span></h3><div class="keys-grid">' + ks.slice(0, FIRST).map(tile).join('') + '</div>' + (rest[id] ? '<details data-keys="' + id + '"><summary>' + esc(L(['Show the rest', 'أظهر الباقي'])) + ' (' + A.num(rest[id].n) + ')</summary><div class="keys-grid"></div></details>' : '') + '</section>';
     }).join('');
     return {
       html: '<div class="ph pg kp"><h1>' + esc(T('My keys')) + '</h1><p>' + esc(T('A key shines while you remember it. When it goes dim, it is time to practise.')) + '</p></div><div class="wrap">' +
-        (any ? ringHtml(ring) : '') + (A.stage() >= 1 ? A.practiceWeek(A.P().id) : '') + (any ? '<div class="kstats">' + [[c.forged, T('Forged'), ['Learned', 'تعلّمه وأظهره'], 1], [c.proven, T('Proven'), ['Remembered after a break', 'ما زال صحيحًا بعد مدة'], 2], [c.deep, T('Deep'), ['Remembered for months', 'ثابت منذ شهور'], 3]].map(function (x) { return '<div class="kst"><i class="kst-lv l' + x[3] + '" aria-hidden="true"><em></em><em></em><em></em></i><b>' + A.num(x[0]) + '</b><span>' + esc(x[1]) + '</span><small>' + esc(L(x[2])) + '</small></div>'; }).join('') + '</div>' + '<div class="key-columns">' + lanternsHtml() + '<div>' + groups + '</div></div>' : '<div class="empty kr0">' + ringHtml([]) + '<p>' + esc(T('Finish today’s first lesson to earn your first key.')) + '</p><a class="btn pri" href="#/home">' + esc(T('Go to today')) + '</a></div>') + '</div>' + NAVBAR('keys')
+        (any ? ringHtml(ring) : '') + (A.stage() >= 1 ? A.practiceWeek(A.P().id) : '') + (any ? '<div class="kstats">' + [[c.forged, T('Forged'), ['Learned', 'تعلّمه وأظهره'], 1], [c.proven, T('Proven'), ['Remembered after a break', 'ما زال صحيحًا بعد مدة'], 2], [c.deep, T('Deep'), ['Still there two weeks later', 'ثابت بعد أسبوعين'], 3]].map(function (x) { return '<div class="kst"><i class="kst-lv l' + x[3] + '" aria-hidden="true"><em></em><em></em><em></em></i><b>' + A.num(x[0]) + '</b><span>' + esc(x[1]) + '</span><small>' + esc(L(x[2])) + '</small></div>'; }).join('') + '</div>' + '<div class="key-columns">' + lanternsHtml() + '<div>' + groups + '</div></div>' : '<div class="empty kr0">' + ringHtml([]) + '<p>' + esc(T('Finish today’s first lesson to earn your first key.')) + '</p><a class="btn pri" href="#/home">' + esc(T('Go to today')) + '</a></div>') + '</div>' + NAVBAR('keys'),
+      mount: function (view) {
+        var fill = function (box, key) {
+          var get = rest[box.dataset.keys], grid = $('.keys-grid', box), n = 0; if (!get || box.dataset.full) return; box.dataset.full = 1;
+          var more = function (to) {
+            if (n && !grid.isConnected) return;
+            var part = document.createElement('div'); part.innerHTML = get.html(n, to); n = to; A.arWrap(part);
+            while (part.firstChild) grid.appendChild(part.firstChild);
+            if (n < get.n) setTimeout(function () { more(n + ROWS); }, 30);
+          };
+          more(Math.max(ROWS, key ? get.at(key) + 1 : 0));
+        };
+        view.addEventListener('click', function (e) { var s = e.target.closest('.kgroup summary'); if (s) fill(s.parentNode); });
+        /* a fold can also be opened without a click, by a screen reader for one */
+        view.addEventListener('toggle', function (e) { var b = e.target, id = b.dataset && b.dataset.keys; if (!id || !view.isConnected) return; if (b.open) { fill(b); opened[pid][id] = opened[pid][id] || ''; } else delete opened[pid][id]; }, true);
+        A.$$('details[data-keys]', view).forEach(function (b) { var id = b.dataset.keys; if (was[id] == null) return; opened[pid][id] = was[id]; fill(b, was[id]); b.open = true; });
+      }
     };
   };
-  A.acts['key-open'] = function (t) { var sk = C.skill(t.dataset.id); if (Plan.over()) { A.go('rest'); return; } Fx.door(C.rooms[sk.room].hue, 'lesson/' + sk.id); };
+  A.acts['key-open'] = function (t) { var sk = C.skill(t.dataset.id), fold = t.closest('details[data-keys]'); if (fold && opened[A.P().id]) opened[A.P().id][fold.dataset.keys] = sk.id; if (Plan.over()) { A.go('rest'); return; } Fx.door(C.rooms[sk.room].hue, 'lesson/' + sk.id); };
 
   /* ===== running a lesson ===== */
   function keyReveal(size) {
@@ -365,7 +407,7 @@
     /* from 12, a clear result and on with the work */
     if (A.stage() >= 3) {
       var nxI = Plan.nextStop(), nxS = nxI != null && nxI >= 0 && Plan.today().stops[nxI], nxT = nxS && !nxS.done ? L(A.stopInfo(nxS).title) : '';
-      host.innerHTML = '<div class="tres tresp ' + (passed ? 'ok' : 'no') + '">' + endPic(sk.id) + '<div class="tres-top"><span class="tres-art">' + A.art('key', 60) + '</span>' + (res.solo ? '<span class="tres-sc"><b>' + A.num(res.soloOk) + '<i>/' + A.num(res.solo) + '</i></b><small>' + esc(L(['correct on your own', 'صحيحة وحدك'])) + '</small></span>' : '') + '</div><small class="tres-k">' + esc(L(passed ? ['Lesson complete', 'اكتمل الدرس'] : ['Not yet', 'ليس بعد'])) + '</small><h2>' + esc(L(sk.title)) + '</h2><p>' + esc(L(passed ? ['This will come back just before you forget it.', 'سيعود للمراجعة حين تبدأ بنسيانه.'] : ['We will come back to this soon, starting with an easier step.', 'سيعود قريبًا مع ما يبنى عليه.'])) + '</p>' + (function () { var ui = Flow.usedIn ? Flow.usedIn(sk.id) : []; return passed && ui.length ? '<p style="font-size:14px">' + esc(L(['You will use this later in: ', 'ستستعمله في: '])) + ui.slice(0, 3).map(function (k) { return esc(L(k.title)) + ' (' + esc(L(C.rooms[k.room].name)) + ')'; }).join(', ') + '</p>' : ''; })() + (passed ? '' : '<a class="btn sec wide tu-after" href="#/bridge/' + sk.id + '">' + A.icon('target', 18) + '<span>' + esc(L(['Go over what comes before it', 'لنجد ما ينقص'])) + '</span></a>') + '<button class="btn pri wide" id="fgo">' + esc(T('Continue')) + A.icon('next', 18) + '</button>' + (nxT ? '<p class="tres-next">' + esc(L(['Next: ', 'التالي: '])) + esc(nxT) + '</p>' : '') + '</div>';
+      host.innerHTML = '<div class="tres tresp ' + (passed ? 'ok' : 'no') + '">' + endPic(sk.id) + '<div class="tres-top"><span class="tres-art">' + A.art('key', 60) + '</span>' + (res.solo ? '<span class="tres-sc"><b>' + A.num(res.soloOk) + '<i>/' + A.num(res.solo) + '</i></b><small>' + esc(L(['correct on your own', 'صحيحة وحدك'])) + '</small></span>' : '') + '</div><small class="tres-k">' + esc(L(passed ? ['Lesson complete', 'اكتمل الدرس'] : ['Not yet', 'ليس بعد'])) + '</small><h2>' + esc(L(sk.title)) + '</h2><p>' + esc(L(passed ? ['This will come back just before you forget it.', 'سيعود للمراجعة حين تبدأ بنسيانه.'] : ['We will come back to this soon, starting with an easier step.', 'سيعود قريبًا مع ما يبنى عليه.'])) + '</p>' + (function () { var ui = Flow.usedIn ? Flow.usedIn(sk.id) : []; return passed && ui.length ? '<p style="font-size:calc(14px*var(--tz,1))">' + esc(L(['You will use this later in: ', 'ستستعمله في: '])) + ui.slice(0, 3).map(function (k) { return esc(L(k.title)) + ' (' + esc(L(C.rooms[k.room].name)) + ')'; }).join(', ') + '</p>' : ''; })() + (passed ? '' : '<a class="btn sec wide tu-after" href="#/bridge/' + sk.id + '">' + A.icon('target', 18) + '<span>' + esc(L(['Go over what comes before it', 'لنجد ما ينقص'])) + '</span></a>') + '<button class="btn pri wide" id="fgo">' + esc(T('Continue')) + A.icon('next', 18) + '</button>' + (nxT ? '<p class="tres-next">' + esc(L(['Next: ', 'التالي: '])) + esc(nxT) + '</p>' : '') + '</div>';
       $('#fgo', host).onclick = after; return;
     }
     host.innerHTML = '<div class="forge h-' + hue + '"><div class="forge-rays" style="' + (passed ? '' : 'display:none') + '"></div></div>';

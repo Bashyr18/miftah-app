@@ -4,7 +4,7 @@ const { boot, tally } = require('./tutor-kit.js');
 const { ok, done } = tally('tutor pages');
 const START = '2026-11-05T09:00:00';
 const wait = ms => new Promise(r => setTimeout(r, ms));
-const kid = age => ({ id: 'c1', name: 'Amina', by: 2026 - age, bm: 1, g: 'f', hue: 'emerald', since: '2026-09-01' });
+const kid = age => ({ id: 'c1', name: 'Amina', by: 2026 - age, bm: 1, bk: 1, g: 'f', hue: 'emerald', since: '2026-09-01' });
 const EASTERN = '٠١٢٣٤٥٦٧٨٩';
 
 async function family(age, lang) {

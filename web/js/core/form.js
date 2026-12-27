@@ -79,6 +79,29 @@
     } else F.fold = null;
   }
 
+  /* ---------- larger text ----------
+     The phone's own setting, up to twice the size, arrives before the page does (MainActivity: __textScale). WebView could enlarge every letter
+     by itself, but then the labels in a diagram and the words on a printed page would outgrow their places. So the app does it: each size in the
+     style sheets is multiplied by --tz, and css/25-text-size.css sets --tz back to 1 inside drawings and paper, and makes room everywhere else.
+     At the normal size nothing here runs. */
+  F.text = 1;
+  var grown = false;
+  function grow(rules) {
+    for (var i = 0; i < rules.length; i++) {
+      var r = rules[i], v = r.style && r.style.fontSize;
+      /* em, rem and % already follow a size that grows */
+      if (v && /\d(px|v[wh]|svh|dvh)/.test(v) && !/[\d.]r?em|%|--tz/.test(v)) r.style.setProperty('font-size', 'calc((' + v + ')*var(--tz))', r.style.getPropertyPriority('font-size'));
+      else if (v && /--tz/.test(v)) r.style.setProperty('font-size', 'calc((' + v + ')*var(--tz))', r.style.getPropertyPriority('font-size'));
+      if (r.cssRules && r.type !== 7) grow(r.cssRules);
+    }
+  }
+  F.grow = grow;
+  F.setText = function (k) {
+    k = Math.max(1, Math.min(2, Math.round((+k || 1) * 100) / 100)); if (k < 1.05) k = 1; F.text = k;
+    if (k > 1 && !grown) { grown = true; Array.prototype.forEach.call(document.styleSheets, function (s) { try { grow(s.cssRules); } catch (e) { } }); }
+    root.style.setProperty('--tz', k); root.classList.toggle('big-t', k >= 1.25); root.classList.toggle('huge-t', k >= 1.6);
+  };
+
   addEventListener('resize', function () { segments(); apply(); });
-  segments(); apply();
+  segments(); apply(); if (window.__textScale > 1) F.setText(window.__textScale);
 })();

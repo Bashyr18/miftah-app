@@ -26,10 +26,14 @@ function boot(stored, iso) {
     w.eval(fs.readFileSync(path.join(root, s), 'utf8'));
     if (s === 'js/core/core.js') w.A.quranAll = function (done) { if (done) done(); };
   }
-  return { w, A: w.A, errors, go: (h) => { w.location.hash = '#/' + h; w.A.rerender(); } };
+  /* everything this suite makes the app save must be a record the app itself would accept back without a repair */
+  const sound = s => { if (!s || w.A.recordHold) return; saves++; const c = w.A.Record.check(w.JSON.parse(s)); (c.fatal ? [c.fatal] : c.faults).forEach(f => { unsound[f] = unsound[f] || String(new Error().stack).split('\n').filter(l => /smoke\.js/.test(l)).pop(); }); };
+  const save0 = w.A.saveNow; w.A.saveNow = function () { const out = save0.apply(this, arguments); sound(w.localStorage.getItem('miftah.v1')); return out; };
+  return { w, A: w.A, errors, go: (h) => { w.location.hash = '#/' + h; w.A.rerender(); if (++opens % 10 === 0) sound(JSON.stringify(w.A.S)); } };
 }
+const unsound = {}; let saves = 0, opens = 0;
 const year = 2026;
-const kid = (age, id) => ({ id: id || 'c1', name: 'Amina', by: year - age, bm: 1, g: 'f', hue: 'emerald', since: '2026-11-05' });
+const kid = (age, id) => ({ id: id || 'c1', name: 'Amina', by: year - age, bm: 1, bk: 1, g: 'f', hue: 'emerald', since: '2026-11-05' });
 
 { /* Preserve source information on every teaching surface. */
   const t = boot({ profiles:[kid(9)], cur:'c1' }, '2026-11-05T09:00:00');
@@ -42,7 +46,7 @@ const kid = (age, id) => ({ id: id || 'c1', name: 'Amina', by: year - age, bm: 1
     ok(!I.ayahHtml(1,2,3).includes('class="bsm"'), 'no extra opening in an excerpt');
     for (const d of [...Object.values(w.DUA),...Object.values(w.SAY),...Object.values(w.HAD)]) {
       host.innerHTML = I.evidenceHtml(d);
-      ok(host.querySelector('.ref').textContent.includes(lang === 'ar' ? d.refa : d.ref), 'evidence reference '+d.ref);
+      ok(host.querySelector('.ref').textContent.includes(lang === 'ar' ? A.num(d.refa) : d.ref), 'evidence reference '+d.ref);
       ok(!!host.querySelector('.tx-l') === (lang === 'en'), 'translation labelled '+d.ref);
     }
     const home = C.skill('d.du.home');
@@ -1071,6 +1075,7 @@ const unlock = (TT) => { TT.go('parent'); const qq = TT.A.$('.gate p').textConte
   const imp2 = A.Cards.importText(exportedCards);
   ok(imp2.added === 7 && A.D('g').cards[0].f === '#1\nLine 2' && A.D('g').cards[0].b === 'First\nanswer' && A.D('g').cards[1].f === 'Term' && A.D('g').cards[2].b === 'V = IR', 'Cards.text round-trips multiline cards, #1, Term/Definition and equations losslessly');
 })().then(() => {
+  ok(saves > 100 && !Object.keys(unsound).length, 'every record made here (' + saves + ') can be read back as it is: ' + JSON.stringify(unsound));
   console.log(pass + ' passed, ' + fail + ' failed');
   process.exit(fail ? 1 : 0);
 }).catch(e => { console.error(e); process.exit(1); });

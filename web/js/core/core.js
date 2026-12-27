@@ -15,7 +15,7 @@
      (a fallback font drew some vowels off their letters) and it reads at the same size as the words around it */
   var ARUN = /[؀-ۿݐ-ݿﭐ-﷿ﹰ-﻿][؀-ۿݐ-ݿﭐ-﷿ﹰ-﻿\sً-ْٰـ،؛؟]*/g;
   A.arWrap = function (root) {
-    if (!root || (root.closest && root.closest('[lang=ar]'))) return;
+    if (!root || (A.S && A.ar()) || (root.closest && root.closest('[lang=ar]'))) return;
     var w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, null), list = [], n;
     while ((n = w.nextNode())) {
       if (!/[؀-ۿ]/.test(n.nodeValue)) continue;
@@ -98,11 +98,12 @@
 
   /* ---------- state ---------- */
   var KEY = 'miftah.v1';
+  A.PIN_WAIT_MAX = 240000;
   function defaults() {
     return {
       v: 1, lang: 'en', theme: 'auto', sound: false, motion: 'calm', speakRate: 1, reciter: 'h',
       pin: '', doorDay: '', lastBackup: 0, lastSync: 0, sndV: 0, savedAt: 0,
-      gate: { a: 0 }, media: [], profiles: [], cur: null, created: A.day(), remind: { on: false, h: 9, m: 0 }, seen: {},
+      gate: { a: 0, until: 0 }, media: [], profiles: [], cur: null, created: A.day(), remind: { on: false, h: 9, m: 0 }, seen: {},
       data: {}, schoolBreak: null
     };
   }
@@ -136,44 +137,69 @@
     /* one-time move: touch sounds became opt-in */
     if (!out.sndV) { out.sound = false; out.sndV = 1; }
     if (['calm', 'full', 'off'].indexOf(out.motion) < 0) out.motion = 'calm';
+    /* the wait after wrong PINs outlives a restart, and a wrong clock can never make it longer than the longest wait there is */
+    out.gate = { a: Math.max(0, Math.min(99, Math.floor(out.gate.a) || 0)), until: Math.min(out.gate.until || 0, Date.now() + A.PIN_WAIT_MAX) };
     return out;
   }
   A.shape = shape;
+  /* another whole record takes this one's place: opened, joined or put back. Nothing in it counts as a change made here (core/track.js) */
+  A.adopt = function (st) { A.S = shape(st); if (A.Books) A.Books.register(); A.Track.begin(); return A.S; };
+  /* The copies of the record: the app's own file and the page's. The newest one that is sound is opened (core/record.js), so neither a full
+     browser store nor a damaged file can put old or empty data in place of the family's work. What was damaged is set aside whole first. */
+  A.recordHold = null;   /* 'lost' | 'newer' | 'aside': nothing may be saved until a grown-up has chosen what to do (views/v-record.js) */
   A.load = function () {
-    /* two copies exist: the browser's and the app's own file. The newer one wins, so a full browser store can never bring back old data. */
-    var local = null, file = null;
-    try { local = JSON.parse(localStorage.getItem(KEY)); } catch (e) { }
-    var m = A.N.call('loadState'); if (m) { try { file = JSON.parse(m); } catch (e) { } }
-    var raw = local && file ? ((file.savedAt || 0) >= (local.savedAt || 0) ? file : local) : (local || file);
-    A.S = shape(raw || {});
-    if (A.Books) A.Books.register();
+    var local = null; try { local = localStorage.getItem(KEY); } catch (e) { }
+    var join = function (part, spare) { return A.Sync.merge(shape(part), shape(spare), true).S; };
+    var got = A.Record.choose([A.N.call('loadState'), local], A.spares, join);
+    A.recordHold = got.hold || null; A.damaged = got.aside || null;
+    if (got.aside && !A.keepDamaged(got.aside) && !A.recordHold) A.recordHold = 'aside';
+    A.adopt(got.state || {});
+    if (got.note) A.S.recordNote = { k: got.note.k, at: got.note.at || 0, t: Date.now() };
+    if (got.note && !A.recordHold) A.saveNow();
   };
-  var saveT = null, saveSeq = 0, waitingSave = null;
-  function notifySave(ok, done) {
-    if (done) done(ok);
-    else if (!ok) A.toast(A.L(['Changes could not be saved. Keep Miftāḥ open and free up storage.', 'تعذّر حفظ التغييرات. أبقِ مفتاح مفتوحًا وحرّر مساحة تخزين.']));
+  /* earlier daily copies, newest first, each read only if it is asked for */
+  A.spares = function () {
+    var names = []; try { names = JSON.parse(A.N.call('spares') || '[]'); } catch (e) { }
+    return names.slice(0, 30).map(function (n) { return function () { return A.N.call('spare', n); }; });
+  };
+  A.keepDamaged = function (text) {
+    if (window.AndroidBridge && window.AndroidBridge.keepDamaged) return A.N.call('keepDamaged', text) === true;
+    try { localStorage.setItem(KEY + '.damaged', text); return true; } catch (e) { return false; }
+  };
+
+  /* Saving. "Saved" is said only for a copy that will still be there after a restart: the app's file, or on a phone or in a browser the page's own
+     copy too. On a computer the page's copy is cleared at every start (windows/shim.js), so there only the file counts. */
+  var saveT = null, saveSeq = 0, waiting = null;
+  A.unsaved = false;
+  function settle(ok, dones) {
+    var was = A.unsaved; A.unsaved = !ok;
+    if (A.onSaved && was !== A.unsaved) A.onSaved(ok);
+    if (ok && A.onKept) A.onKept();
+    dones.forEach(function (f) { try { f(ok); } catch (e) { console.error(e); } });
   }
   A.saveNow = function (done) {
-    if (typeof done !== 'function') done = waitingSave && waitingSave.done;
+    var dones = (waiting ? waiting.dones : []).concat(typeof done === 'function' ? [done] : []);
     if (saveT) { clearTimeout(saveT); saveT = null; }
+    if (A.recordHold) { waiting = null; dones.forEach(function (f) { f(false); }); return; }
+    A.Track.stamp();
     A.S.savedAt = Math.max(Date.now(), (A.S.savedAt || 0) + 1);
-    var s = JSON.stringify(A.S), local = false, seq = ++saveSeq;
-    try { localStorage.setItem(KEY, s); local = true; } catch (e) { }
-    var bridge = window.AndroidBridge;
-    if (bridge && bridge.saveState) {
-      waitingSave = local ? null : { seq: seq, done: done || (waitingSave && waitingSave.done) };
+    A.S.recordFormat = A.Record.FORMAT;
+    var s = JSON.stringify(A.S), local = false, seq = ++saveSeq, bridge = window.AndroidBridge, file = !!(bridge && bridge.saveState);
+    if (!(file && window.MIFTAH_DESKTOP)) { try { localStorage.setItem(KEY, s); local = true; } catch (e) { } }
+    if (file) {
+      waiting = { seq: seq, dones: dones, local: local };
       A.N.call('saveState', s, seq);
-      if (!local) setTimeout(function () { window.__native.onStateSaved(seq, false); }, 15000);
-      else if (done) done(true);
-    } else {
-      waitingSave = null;
-      notifySave(local, done);
-    }
+      setTimeout(function () { window.__native.onStateSaved(seq, false); }, 15000);
+    } else { waiting = null; settle(local, dones); }
     A.N.sync && A.N.sync();
   };
   A.save = function () { if (saveT) clearTimeout(saveT); saveT = setTimeout(A.saveNow, 250); };
-  document.addEventListener('visibilitychange', function () { if (document.hidden && saveT) A.saveNow(); });
-  window.addEventListener('pagehide', function () { if (saveT) A.saveNow(); });
+  /* the app is going away: what is still being typed goes into the record first */
+  function leaving() { if (A.flushDraft) A.flushDraft(); if (saveT) A.saveNow(); }
+  document.addEventListener('visibilitychange', function () { if (document.hidden) leaving(); });
+  window.addEventListener('pagehide', leaving);
+  /* save, then say so: the words appear only when the copy that lasts has been written */
+  A.saveSay = function (msg) { A.saveNow(function (ok) { A.toast(ok ? msg : A.T('Not saved')); }); };
 
   /* profiles */
   A.P = function () { var S = A.S; for (var i = 0; i < S.profiles.length; i++) if (S.profiles[i].id === S.cur) return S.profiles[i]; return null; };
@@ -196,9 +222,23 @@
     if (d.seenWeek == null) d.seenWeek = 0;
     return d;
   };
-  A.age = function (p) { if (!p || !Number.isFinite(+p.by)) return 7; var n = A.now(); return Math.max(0, n.getFullYear() - (+p.by) - ((n.getMonth() + 1) < (p.bm || 1) ? 1 : 0)); };
+  /* age goes up in the month of birth where a parent gave it (bk 1). Where they did not, it goes up a year after they told us the age:
+     in that month (bk 2), or for a learner added before the app asked, in the month they were added. Never all together at New Year. */
+  function birthMonth(p) { return p.bk || p.bm > 1 ? p.bm || 1 : parseInt(String(p.since || '').slice(5, 7), 10) || 1; }
+  A.age = function (p, when) { if (!p || !Number.isFinite(+p.by)) return 7; var n = when || A.now(); return Math.max(0, n.getFullYear() - (+p.by) - ((n.getMonth() + 1) < birthMonth(p) ? 1 : 0)); };
+  /* what to keep for a child who is `age` today, born in month `m` (0: not known) */
+  A.born = function (age, m) { var n = A.now(), now = n.getMonth() + 1, mm = m || now; return { by: n.getFullYear() - age - (now < mm ? 1 : 0), bm: mm, bk: m ? 1 : 2 }; };
   /* the stage governs presentation; levels are per room and per skill */
-  A.stage = function (p) { p = p || A.P(); if (!p) return 1; if (p.stage != null && p.stage >= 0) return p.stage; var a = A.age(p); return a < 5 ? 0 : a < 8 ? 1 : a < 12 ? 2 : a < 15 ? 3 : 4; };
+  /* results and certificates for subjects this copy of the app has; one from a newer version stays in the record and is not shown */
+  A.ofRooms = function (list) { return (list || []).filter(function (x) { return x && window.C.rooms[x.r]; }); };
+  A.stage = function (p) { p = p || A.P(); if (!p) return 1; if (p.stage != null && p.stage >= 0) return p.stage; return A.stageAt(A.age(p)); };
+  A.stageAt = function (a) { return a < 5 ? 0 : a < 8 ? 1 : a < 12 ? 2 : a < 15 ? 3 : 4; };
+  /* a learner whose age has just moved them to the next stage, for the parent to hear about: { was, now }. Not one whose stage a parent chose, or who has been told of already */
+  A.movedUp = function (p) {
+    if (!p || (p.stage != null && p.stage >= 0)) return null;
+    var t = A.now(), then = new Date(t.getTime() - 45 * 864e5); if (!p.since || p.since > A.day(then)) return null;
+    var was = A.stageAt(A.age(p, then)), now = A.stageAt(A.age(p)); return now > was && p.stSeen !== now ? { was: was, now: now } : null;
+  };
   A.STAGES = [
     { id: 0, name: ['Little Steps', 'الخطوات الأولى'], ages: ['2 to 4', '٢ إلى ٤'], minutes: 10, stops: 2 },
     { id: 1, name: ['Explorers', 'المستكشفون'], ages: ['5 to 7', '٥ إلى ٧'], minutes: 20, stops: 5 },
@@ -217,11 +257,11 @@
     haptic: function (k) { if (!A.N.call('haptic', k || 'tick') && navigator.vibrate && !A.N.has()) { try { navigator.vibrate(k === 'success' ? [12, 40, 20] : 8); } catch (e) { } } }
   };
   window.__native = window.__native || {};
+  /* the app has written the file, or could not. Only the latest save matters: it holds everything the earlier ones did */
   window.__native.onStateSaved = function (seq, ok) {
-    if (!waitingSave || seq !== waitingSave.seq) return;
-    var done = waitingSave.done;
-    waitingSave = null;
-    notifySave(ok, done);
+    if (!waiting || seq !== waiting.seq) return;
+    var w = waiting; waiting = null;
+    settle(ok || w.local, w.dones);
   };
 
   /* ---------- the router ---------- */
@@ -234,10 +274,118 @@
 
   /* a redraw of the same screen (after a tap, on resume, after printing) keeps its place and does not fade: only a new screen enters */
   var lastHash = null, inVT = false;
+  /* the release keeps the written lessons, their moving pictures and the workbook pages in a second file, read as soon as the first page is on the screen.
+     The first page never waits for it; a page that needs it does, with the page before it left in place. (tools/bundle.py makes the file) */
+  var LIGHT = { home: 1, who: 1, welcome: 1, rooms: 1, recover: 1 }, textWait = false, textThen = null;
+  /* what still opens when the lessons cannot be read: nothing here teaches or scores one */
+  var OPEN = { hifz: 1, quran: 1, surah: 1, look: 1, cabinet: 1, watch: 1, rest: 1, keys: 1, nursery: 1, cards: 1, room: 1, lab: 1, write: 1 };
+  var packAsked = false, packRan = false, packThen = null, packTimer = 0, packTries = 0, packSeen = 0, waitTimer = 0;
+  A.packed = !window.MIFTAH_PACK;
+  A.packFailed = null;   /* load: not there; other: from another version; broken: stopped half way; short: something is missing; slow: not here yet */
+  A.packCount = function () { return { lessons: Full.ids().length + Full.shown().length, pictures: Scene.ids().length, pages: Book.own().length, practice: Casework.ids().length }; };
+  function packEnd(why) {
+    clearTimeout(packTimer); clearTimeout(waitTimer);
+    if (why) console.error('lessons: ' + why);
+    var f = packThen || (A.packFailed && lastHash === null ? render : null); A.packFailed = why || null; A.packed = !why; packThen = null; if (f) f();
+  }
+  /* the second file hands itself in here: it must be from this build, run to its end, and hold all that this build was made with */
+  A.packIn = function (id, run) {
+    var b = window.MIFTAH_BUILD || {}, n, k;
+    if (A.packed || packRan) return;
+    if (!b.id || id !== b.id) { packEnd('other'); return; }
+    packRan = true;
+    try { run(); n = A.packCount(); } catch (e) { console.error(e); packEnd('broken'); return; }
+    if (!b.n) { packEnd('short'); return; }
+    for (k in b.n) if (n[k] !== b.n[k]) { packEnd('short'); return; }
+    packEnd();
+  };
+  A.pack = function (then) {
+    if (then) packThen = then; if (A.packed || packAsked) return; packAsked = true;
+    packTimer = setTimeout(function () { if (!A.packed && !A.packFailed) packEnd('slow'); }, window.MIFTAH_PACK_WAIT || 20000);
+    if (window.MIFTAH_PACK === 'inline') return;
+    var s = document.createElement('script'); s.src = window.MIFTAH_PACK; s.async = true;
+    function gone() {
+      if (A.packed || packRan || A.packFailed) return;
+      /* once more by itself: a phone waking up can drop a read */
+      if (!packTries++) { clearTimeout(packTimer); packAsked = false; setTimeout(function () { if (!packAsked) A.pack(); }, 400); return; }
+      packEnd('load');
+    }
+    s.onerror = gone; s.onload = gone;   /* read, but never handed in: it is cut short */
+    document.head.appendChild(s);
+  };
+  A.packAgain = function () {
+    if (packRan) { if (saveT) A.saveNow(); location.reload(); return; }   /* part of it is already here: only a clean start is safe */
+    A.packFailed = null; packAsked = false; waitPage(); A.pack(render);
+  };
+  function needsPack(r) { return !(LIGHT[r.name] || OPEN[r.name] || (r.name === 'parent' && !/^(books|sheet|mark)$/.test(r.args[1] || ''))); }
+  function plainPage(html) {
+    if (cur && cur.unmount) { try { cur.unmount(); } catch (e) { console.error(e); } } cur = null; lastHash = null;
+    document.body.classList.remove('is-bare'); delete document.body.dataset.hue; document.body.dataset.view = 'wait';
+    A.$('#app').innerHTML = '<div class="view"><div class="errbox">' + (A.art ? '<div class="errkey">' + A.art('key', 64) + '</div>' : '') + html + '</div></div>'; A.applyTheme();
+  }
+  function waitPage() { plainPage('<h2 role="status">' + A.esc(A.L(['Getting the lessons ready…', 'نجهّز الدروس…'])) + '</h2>'); }
+  function failPage() {
+    plainPage('<h2 tabindex="-1">' + A.esc(A.L(['The lessons did not open', 'لم تُفتح الدروس'])) + '</h2><p>' + A.esc(A.L(['Nothing is lost. Your work is saved, and this lesson will open where you left it.', 'لم يضع شيء. عملك محفوظ، وسيُفتح الدرس حيث توقّفت.'])) + '</p><button class="btn pri" id="pack-again">' + A.esc(A.L(['Try again', 'أعد المحاولة'])) + '</button><a class="btn sec" href="#/home">' + A.esc(A.L(['Back to the courtyard', 'العودة إلى الفناء'])) + '</a>' +
+      (packRan || packSeen++ || A.packFailed === 'other' ? '<p>' + A.esc(A.L(['If this keeps happening, install Miftāḥ again over this copy. Do not remove it first: that would erase the family’s record.', 'إن تكرّر هذا فثبّت «مفتاح» من جديد فوق هذه النسخة. ولا تحذفها أولًا، فحذفها يمحو سجلّ العائلة.'])) + '</p>' : ''));
+    A.$('#pack-again').onclick = A.packAgain; A.$('.errbox h2').focus();
+  }
+  /* ---------- where the keyboard and a screen reader are ----------
+     A page is drawn afresh, so whatever had the focus is gone each time. A new page starts at its heading. Going back returns to what was
+     opened from there. The same page drawn again keeps its place. Nothing else ever moves the focus. */
+  var cameBack = false, places = {}, KEEP = /^(data-(?!arm$|ui$|n$)|href$|name$|id$|value$)/;
+  A.place = function (el) {   /* how to find this control again on a page that has been redrawn */
+    if (!el || el === document.body || !el.closest || !el.closest('#app,#rail')) return null;
+    var q = el.id ? '[id="' + el.id + '"]' : el.tagName.toLowerCase() + Array.prototype.filter.call(el.attributes, function (a) { return KEEP.test(a.name) && a.value.length < 200; }).map(function (a) { return '[' + a.name + '="' + a.value.replace(/["\\]/g, '\\$&') + '"]'; }).join('');
+    try { return { q: q, i: Array.prototype.indexOf.call(document.querySelectorAll(q), el), t: (el.textContent || '').trim().slice(0, 60) }; } catch (e) { return null; }
+  };
+  A.tabSeen = function (t) {
+    var bar = t && t.parentNode; if (!bar || !bar.getBoundingClientRect || bar.scrollWidth <= bar.clientWidth) return;
+    var a = bar.getBoundingClientRect(), b = t.getBoundingClientRect(); bar.scrollLeft += (b.left + b.width / 2) - (a.left + a.width / 2);
+  };
+  document.addEventListener('keydown', function (e) {
+    var t = e.target, bar = t && t.getAttribute && t.getAttribute('role') === 'tab' && t.closest('[role=tablist]'); if (!bar || e.ctrlKey || e.metaKey || e.altKey) return;
+    var l = Array.prototype.slice.call(bar.querySelectorAll('[role=tab]')), i = l.indexOf(t), rtl = document.documentElement.dir === 'rtl', to = { ArrowRight: i + (rtl ? -1 : 1), ArrowLeft: i + (rtl ? 1 : -1), Home: 0, End: l.length - 1 }[e.key]; if (to == null) return;
+    e.preventDefault(); to = (to + l.length) % l.length; l[to].click();
+    /* choosing a tab can draw the whole bar again: the focus goes to the one now chosen */
+    var now = l[to].isConnected ? l[to] : document.querySelector('[role=tablist] [role=tab][aria-selected=true]'); if (now) { now.focus({ preventScroll: true }); A.tabSeen(now); }
+  });
+  function seen(e) { return !e.getClientRects || !!e.getClientRects().length; }
+  A.placed = function (m) {
+    if (!m) return null; var l, bare = m.q.indexOf('[') < 0;
+    try { l = Array.prototype.filter.call(document.querySelectorAll(m.q), function (e) { return !e.disabled && seen(e); }); } catch (e) { return null; }
+    /* a plain button with nothing to tell it apart is only the same one if it says the same */
+    if (bare) l = l.filter(function (e) { return (e.textContent || '').trim().slice(0, 60) === m.t; });
+    return (bare ? l[0] : l[m.i] || (l.length === 1 ? l[0] : null)) || null;
+  };
+  A.toHeading = function (view) {
+    var h = A.$$('h1,h2,[data-h]', view).filter(function (e) { return !e.closest('[hidden],[aria-hidden=true],.vh') && (e.textContent || '').trim() && seen(e); });
+    var el = h.filter(function (e) { return e.tagName === 'H1'; })[0] || h[0] || view;
+    if (!el.hasAttribute('tabindex')) el.tabIndex = -1;
+    el.classList.add('no-ring'); el.focus({ preventScroll: true });
+  };
+  function settleFocus(view, same, was, back) {
+    if (view.contains(document.activeElement) || document.querySelector('.sheet[aria-modal]')) return;   /* the page has already chosen */
+    if (same && !was) return;
+    var to = same || was && was.tab ? A.placed(was) : back ? A.placed(back) : null;
+    if (to) { to.focus({ preventScroll: !back }); if (document.activeElement === to) return; }
+    if (!same || !document.activeElement || document.activeElement === document.body) A.toHeading(view);
+  }
   function render() {
-    var r = parse(A.route());
+    var r = parse(A.recordHold ? 'recover' : A.route());
+    if (textWait && r.name !== 'who') { textThen = render; return; }
+    if (!A.packed && !A.packFailed && !(LIGHT[r.name] || (r.name === 'parent' && !r.args.length))) {
+      clearTimeout(waitTimer); waitTimer = setTimeout(function () { if (!A.packed && !A.packFailed && packThen) waitPage(); }, 700);
+      A.pack(render); return;
+    }
+    if (!A.packed) { packThen = null; clearTimeout(waitTimer); }
+    if (A.packFailed && needsPack(r)) { failPage(); return; }
+    if (!A.packed && !packAsked && !A.packFailed) requestAnimationFrame(function () { setTimeout(A.pack, 30); });
     if (A.grownOpen) A.grownOpen();
-    var el = A.$('#app'), same = r.hash === lastHash, y = same ? window.scrollY : 0, vy = same && A.$('.view', el) ? A.$('.view', el).scrollTop : 0, ey = same ? el.scrollTop : 0;
+    var el = A.$('#app'), same = r.hash === lastHash, y = same ? window.scrollY : 0, vy = same && A.$('.view', el) ? A.$('.view', el).scrollTop : 0, ey = same ? el.scrollTop : 0,
+      moved = !same && !!(window.scrollY || window.scrollX), inner = !same && !!el.scrollTop;   /* asked before anything changes: asked later, the whole old page would be laid out again just to be thrown away */
+    var act = document.activeElement, was = A.place(act), from = lastHash, back = !same && cameBack ? places[r.hash] : null; r.again = same || cameBack; cameBack = false;   /* again: the page is being drawn over, or returned to, and may open where it was left */
+    if (was && act.closest('.tabs')) was.tab = true;
+    if (!same && from != null && was && !was.tab && act.closest('#app')) places[from] = was;
     lastHash = r.hash;
     try {
       // Hash navigation (including browser Back) must not leave a prior profile's dialog open.
@@ -247,7 +395,8 @@
       if (cur && cur.unmount) { try { cur.unmount(); } catch (e) { console.error(e); } }
       if (A.Sync) A.Sync.applyPending(!same);
       if (window.Voice) Voice.stop();
-      var fn = A.V[r.name] || A.V.home;
+      if (!A.V[r.name]) r.name = 'home';
+      var fn = A.V[r.name];
       var v = fn(r.args, r) || {};
       if (v.redirect) { A.go(v.redirect, { replace: true }); return; }
       cur = v;
@@ -256,13 +405,10 @@
       document.body.dataset.motion = A.motion();
       document.body.classList.toggle('is-bare', !!v.bare);
       if (v.hue) document.body.dataset.hue = v.hue; else delete document.body.dataset.hue;
-      // Clear the previous scroll position before mounting. Avoid forcing layout on a fresh view.
-      if (!same) {
-        if (window.scrollY || window.scrollX) window.scrollTo(0, 0);
-        if (el.scrollTop) el.scrollTop = 0;
-        document.body.classList.remove('scrolled');
-      }
+      if (!same) document.body.classList.remove('scrolled');
       el.innerHTML = '<div class="view' + (same ? ' still' : inVT ? '' : ' enter') + (v.cls ? ' ' + v.cls : '') + '">' + (v.html || '') + '</div>';
+      if (moved) window.scrollTo(0, 0);
+      if (inner) el.scrollTop = 0;
       var view = el.firstElementChild;
       if (v.mount) v.mount(view);
       A.$$('.nav a.on,.tabs a.on', el).forEach(function (link) { link.setAttribute('aria-current', 'page'); });
@@ -270,6 +416,7 @@
       /* Arabic inside English lines, on every screen: its own font, and a short run (a word, a few letters) never split across lines */
       if (A.arWrap) { try { A.arWrap(view); } catch (e) { } }
       if (same) { view.scrollTop = vy; el.scrollTop = ey; window.scrollTo(0, y); }
+      if (from != null) settleFocus(view, same, was, back);
     } catch (e) {
       console.error(e);
       el.innerHTML = '<div class="view"><div class="errbox"><div class="errkey">' + (A.art ? A.art('key', 64) : '') + '</div><h2>' + A.T('That door is stuck') + '</h2><p>' + A.esc(String(e.message || e).split('\n')[0]) + '</p><a class="btn pri" href="#/home">' + A.T('Back to the courtyard') + '</a></div></div>';
@@ -281,7 +428,8 @@
   /* change the screen as one cross-fade: the old picture stays until the new one is drawn and its images are decoded (a short wait at most),
      so there is never a blank or half-drawn frame. Without the browser's view transitions, the change is simply instant. */
   A.morph = function (change) {
-    var still = A.reduced() || document.hidden || !document.startViewTransition;
+    /* on a computer a page is simply there: a cross-fade of a whole window holds every click until it has finished */
+    var still = A.reduced() || document.hidden || !document.startViewTransition || (window.MIFTAH_DESKTOP && innerWidth > 860);
     if (still || inVT) { change(); return; }
     inVT = true;
     var vt;
@@ -289,14 +437,14 @@
       vt = document.startViewTransition(function () {
         change();
         var imgs = Array.prototype.slice.call(document.querySelectorAll('#app img')).filter(function (im) { return !im.complete; }).slice(0, 12);
-        return Promise.race([Promise.all(imgs.map(function (im) { return im.decode ? im.decode().catch(function () { }) : null; })), new Promise(function (ok) { setTimeout(ok, 160); })]);
+        return Promise.race([Promise.all(imgs.map(function (im) { return im.decode ? im.decode().catch(function () { }) : null; })), new Promise(function (ok) { setTimeout(ok, 60); })]);
       });
     } catch (e) { inVT = false; change(); return; }
     vt.finished.then(function () { inVT = false; }, function () { inVT = false; });
   };
   window.addEventListener('hashchange', function () {
     var h = A.route();
-    if (stack[stack.length - 2] === h) stack.pop(); else if (stack[stack.length - 1] !== h) stack.push(h);
+    if (stack[stack.length - 2] === h) { stack.pop(); cameBack = true; } else if (stack[stack.length - 1] !== h) stack.push(h);
     if (stack.length > 40) stack.shift();
     if (A.isTransitioning && A.isTransitioning()) return;
     A.morph(render);
@@ -450,7 +598,12 @@
     if (Q.all) { if (done) done(true); return; }
     if (quranWaiters) { if (done) quranWaiters.push(done); return; }
     quranWaiters = done ? [done] : [];
-    var s = document.createElement('script'), timer = setTimeout(finish, 2500);
+    var s = document.createElement('script'), timer = setTimeout(late, 2500);
+    /* a slow phone: go on without it, take it when it comes, and draw the page again then */
+    function late() {
+      var w = quranWaiters; quranWaiters = []; w.forEach(function (fn) { fn(false); });
+      quranWaiters.push(function (all) { if (all && /^(hifz|quran|surah|home|)$/.test(parse(A.route()).name)) render(); });
+    }
     function finish() {
       clearTimeout(timer);
       s.onload = s.onerror = null;
@@ -478,7 +631,12 @@
   };
   A.boot = function () {
     A.load(); A.applyTheme(); if (A.preloadArt) A.preloadArt();
-    if (A.needsQuranAll()) { A.quranAll(A.boot2); return; }
+    if (A.needsQuranAll()) {
+      /* "who is learning?" asks nothing of the Qurʾān, so it is shown at once while the whole text is read; the next page waits for that if it must */
+      if (A.S.profiles.length > 1 && (A.route() === '' || A.route() === 'home' || A.route() === 'who')) { textWait = true; A.boot2(); A.quranAll(function () { textWait = false; var f = textThen; textThen = null; if (f) f(); }); }
+      else A.quranAll(A.boot2);
+      return;
+    }
     A.boot2();
   };
   A.boot2 = function () {

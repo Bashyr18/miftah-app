@@ -87,7 +87,7 @@
   A.needs=function(p){
     var pid=p.id, d=A.D(pid), st=A.stage(p), base='#/parent/'+pid, out=[], P=window.Print;
     if(window.Tutor&&Tutor.flags)Tutor.flags(pid).forEach(function(f){out.push({k:'flag',ic:'flag',id:f.id,skill:f.s,t:L(['Issue reported','بلاغ عن مشكلة']),sub:L(Tutor.FLAGS[f.w])+' · '+L(C.skill(f.s).title)+(f.q?' · “'+f.q+'”':''),href:base+'/today'});});
-    if(st>0&&window.Book&&Book.waiting)Book.waiting(pid).forEach(function(x){out.push({k:'page',ic:'note',page:x,t:L(['Workbook page to review','صفحة تنتظر مراجعتك']),sub:Book.title(x.skill),href:base+'/book/'+x.skill+'/'+x.page});});
+    if(st>0&&window.Book&&Book.waiting)Book.waiting(pid).forEach(function(x){out.push({k:'page',ic:'note',page:x,t:L(Book.returned(x.d)?['Corrected page to look at again','صفحة صُحّحت وتنتظر نظرة أخرى']:['Workbook page to review','صفحة تنتظر مراجعتك']),sub:Book.title(x.skill),href:base+'/book/'+x.skill+'/'+x.page});});
     var sheets=(d.sheets||[]).filter(function(x){return P?P.waiting(x):x.q&&x.q.length&&!x.marked;}).reverse();
     sheets.forEach(function(x){
       var mark=!!(x.q||(x.scr&&x.sub));
@@ -103,6 +103,8 @@
       if(shared.length)out.push({k:'work',ic:'note',n:shared.length,t:L(['Read the work they shared','راجع العمل المُشارَك']),sub:shared[0].title+(shared.length>1?' +'+N(shared.length-1):''),href:'#/marking/'+encodeURIComponent(pid)});
     }
     (p.promises||[]).forEach(function(x){if(x.fired&&!x.kept)out.push({k:'promise',ic:'star',id:x.id,t:L(['A promise earned','وعد استحقه']),sub:x.what,href:base+'/today'});});
+    var up=A.movedUp(p);
+    if(up)out.push({k:'stage',ic:'next',up:up,t:L([p.name+' has moved up to '+A.STAGES[up.now].name[0],'انتقل الملف إلى مرحلة «'+A.STAGES[up.now].name[1]+'»: '+p.name]),sub:L(['Now '+A.age(p)+', so the screens and the daily plan have changed.','بلغ العمر '+N(A.age(p))+'، فتغيّر شكل الشاشات وخطة اليوم.']),href:base+'/set'});
     return out;
   };
 

@@ -1,0 +1,237 @@
+/* One frame for every page in the Windows app. Loaded last, and the only place that decides where a desktop page begins and ends.
+   --fx is the space at each side: every header, tab strip and body starts and ends on it, so nothing shifts as pages change.
+   Three heads, and no others: the door (home), a photograph (inside a subject), or a plain title. Grown-up pages share one carved bar.
+   Space goes in steps of 8: 16 inside a group, 24 between cards, 40 between sections. */
+@media (min-width:861px){
+html.is-desk body.has-rail{--fw:1240px;--fx:max(36px,calc((100% - var(--fw))/2));--h-home:348px;--h-photo:216px}
+html.is-desk body.has-rail #app .view{padding-bottom:0}
+
+/* ---------- the edges ---------- */
+html.is-desk body.has-rail #app :is(.wrap,.dwrap,.tw,.lab-wrap,.pathbox){max-width:none;margin:0;padding:32px var(--fx) 64px}
+html.is-desk body.has-rail #app :is(.tabs,.ryears,.t-nx-in,.t-door-in,.hs-top,.hs-now,.lab-banner-in,.gu-hero-in,.th:not(.t-door)){max-width:none;margin:0;padding-inline:var(--fx)}
+html.is-desk body.has-rail #app :is(.ph,.abar){max-width:none;margin:0;padding-inline:var(--fx)}
+html.is-desk body.has-rail #app .ph.rp .backp{inset-inline-start:var(--fx)}   /* only where it floats on a photograph: elsewhere it stands in line before the heading */
+html.is-desk body.has-rail #app .page-intro{max-width:none;margin:22px 0 -12px;padding-inline:var(--fx)}
+/* the sidebar already shows where this page is: a way back is for pages below it */
+html.is-desk body.has-rail.at-rail #app :is(.ph,.abar,.gu-hero-b,.t-head) .backp{display:none}
+html.is-desk body.has-rail #app .t-head .backp{margin-bottom:8px}
+
+/* ---------- a plain title ---------- */
+html.is-desk body.has-rail:not([data-view=parent]) #app :is(.ph.pg,.th.t-head){display:block;min-height:0;padding-block:36px 0;background:none}
+html.is-desk body.has-rail:not([data-view=parent]) #app :is(.ph.pg,.t-head) h1{font-size:36px;line-height:1.2;letter-spacing:-.015em;margin:0;max-width:none}
+html[lang=ar].is-desk body.has-rail:not([data-view=parent]) #app :is(.ph.pg,.t-head) h1{letter-spacing:0;line-height:1.45}
+html.is-desk body.has-rail:not([data-view=parent]) #app :is(.ph.pg,.t-head) p{font-size:16px;line-height:1.5;margin:6px 0 0;max-width:72ch}
+html.is-desk body.has-rail #app .ph.pg .backp{position:static;margin:0 0 12px}
+html.is-desk body.has-rail #app :is(.ph.pg,.t-head)+:is(.wrap,.tw){padding-top:28px}
+
+/* ---------- a photograph ---------- */
+html.is-desk body.has-rail #app :is(.ph.rp,.ph.rp.t-rp,.lab-banner){min-height:var(--h-photo);box-sizing:border-box}
+html.is-desk body.has-rail #app .ph.rp{padding-block:72px 28px}
+html.is-desk body.has-rail #app .ph.rp h1,html.is-desk body.has-rail #app .lab-banner h1{font-size:44px;line-height:1.12;letter-spacing:-.015em}
+html[lang=ar].is-desk body.has-rail #app .ph.rp h1,html[lang=ar].is-desk body.has-rail #app .lab-banner h1{letter-spacing:0;line-height:1.35}
+html.is-desk body.has-rail #app :is(.ph.rp,.lab-banner) p{font-size:16px;line-height:1.45;margin-top:4px;max-width:64ch}
+html.is-desk body.has-rail #app .ph.rp .backp{top:20px}
+html.is-desk body.has-rail #app .lab-banner{padding:20px 0 28px;display:grid}
+html.is-desk body.has-rail #app .lab-banner-in{grid-template-rows:auto 1fr;gap:0;width:100%;box-sizing:border-box}
+html.is-desk body.has-rail #app .lab-banner-row{align-self:end}
+html.is-desk body.has-rail #app .lab-banner-bg{inset-inline-start:38%}
+html.is-desk body.has-rail #app .lab-banner-bg img{opacity:1}
+html.is-desk body.has-rail #app .lab-banner::after{inset-inline-start:38%;background:linear-gradient(to right,var(--wood-dd),rgba(20,9,4,.45) 45%,rgba(20,9,4,.12))}
+html[dir=rtl].is-desk body.has-rail #app .lab-banner::after{background:linear-gradient(to left,var(--wood-dd),rgba(20,9,4,.45) 45%,rgba(20,9,4,.12))}
+html.is-desk body.has-rail #app .ryears{padding-block:12px 0;gap:8px;background:none}
+html.is-desk body.has-rail #app .t-years{padding-block:0}
+html.is-desk body.has-rail #app .t-years .ryear:first-child{margin-inline-start:-12px}
+html.is-desk body.has-rail #app .t-nx-in{padding-block:20px}
+
+/* ---------- the carved bar of the grown-up pages ---------- */
+html.is-desk body.has-rail[data-view=parent] #app :is(.ph,.view>.abar),html.is-desk body.has-rail #app .dk-h{min-height:84px;padding-block:12px;box-sizing:border-box}
+html.is-desk body.has-rail #app .dk{max-width:none;margin:0;padding:0 0 64px}
+html.is-desk body.has-rail #app .dk>*{margin-inline:var(--fx)}
+html.is-desk body.has-rail #app .dk-h{display:flex;align-items:center;gap:14px;margin:0 0 32px;padding-inline:var(--fx);color:#fff6e2;background:linear-gradient(to right,rgba(20,9,4,.95) 18%,rgba(20,9,4,.74) 58%,rgba(20,9,4,.4)),url(../img/door/leaves-s.webp) 50% 34%/cover}
+html[dir=rtl].is-desk body.has-rail #app .dk-h{background-image:linear-gradient(to left,rgba(20,9,4,.95) 18%,rgba(20,9,4,.74) 58%,rgba(20,9,4,.4)),url(../img/door/leaves-s.webp)}
+html.is-desk body.has-rail #app .dk-h-ic{display:none}
+html.is-desk body.has-rail #app .dk-h h1{font-size:27px;line-height:1.2;letter-spacing:-.01em;color:#fff9ec}
+html[lang=ar].is-desk body.has-rail #app .dk-h h1{letter-spacing:0;line-height:1.45}
+html.is-desk body.has-rail #app .dk-h p{color:#ecdcbd;margin:0}
+html.is-desk body.has-rail #app .gu-hero-in{padding-block:32px 28px;gap:24px}
+html.is-desk body.has-rail.at-rail #app .gu-hero-b{display:none}
+html.is-desk body.has-rail #app .gu-hero h1{font-size:44px;line-height:1.12}
+html[lang=ar].is-desk body.has-rail #app .gu-hero h1{line-height:1.35}
+html.is-desk body.has-rail #app .gu-hero p{font-size:17px}
+html.is-desk body.has-rail #app .tabs .tab:first-child{margin-inline-start:-12px}
+html.is-desk body.has-rail #app .dk-grid2{gap:24px;align-items:stretch;grid-template-columns:repeat(2,minmax(0,1fr))}
+html.is-desk body.has-rail #app .dk>section+section,html.is-desk body.has-rail #app .dk>.dk-grid2+section,html.is-desk body.has-rail #app .dk>section+.dk-grid2{margin-top:24px}
+html.is-desk body.has-rail #app .dk-hero2{margin-bottom:0}
+html.is-desk body.has-rail #app .dk-hero2+.dk-grid2>.card:first-child{grid-column:1/-1}
+html.is-desk body.has-rail #app .dk-bk:not(:has(button)){display:block}
+html.is-desk body.has-rail #app .dk-row2 .btn{font-size:16px}
+html.is-desk body.has-rail #app .dk-studio{gap:32px;grid-template-columns:minmax(0,1fr) 340px}
+
+/* ---------- home: the door across the top, the day under it ---------- */
+html.is-desk body.has-rail #app .house{display:block}
+html.is-desk body.has-rail #app .house .hs-door{position:relative;top:auto;min-height:var(--h-home)}
+html.is-desk body.has-rail #app .house .hs-d{inset:0;inset-inline-start:42%}
+html.is-desk body.has-rail #app .house .hs-d::after{content:"";position:absolute;inset:0;z-index:1;background:linear-gradient(to right,var(--wood-dd),rgba(20,9,4,.55) 26%,rgba(20,9,4,0) 52%)}
+html[dir=rtl].is-desk body.has-rail #app .house .hs-d::after{background:linear-gradient(to left,var(--wood-dd),rgba(20,9,4,.55) 26%,rgba(20,9,4,0) 52%)}
+html.is-desk body.has-rail #app .hs-top{margin:0;padding-block:24px 0;background:none}
+html.is-desk body.has-rail #app .hs-now{position:relative;inset:auto;padding-block:0 32px;background:none;grid-template-columns:auto minmax(0,1fr);column-gap:24px;row-gap:2px;align-items:center}
+html.is-desk body.has-rail #app .hs-now:not(:has(>.hs-art)){column-gap:0}   /* no picture, no gap: the words stand on the page's line */
+html.is-desk body.has-rail #app .hs-now>*{grid-column:2;justify-self:start}
+html.is-desk body.has-rail #app .hs-now>.hs-art{grid-column:1;grid-row:1 / span 4;width:124px;height:124px;margin:0;border-radius:28px}
+html.is-desk body.has-rail #app .hs-art .art{width:100px;height:100px}
+html.is-desk body.has-rail #app .hs-now .btn{margin-top:16px;min-height:52px;min-width:200px;font-size:17px}
+html.is-desk body.has-rail #app .hs-now .again-r .btn{flex:none}
+html.is-desk body.has-rail #app .house .hello h1,html.is-desk body.has-rail #app .t-door h1{font-size:28px;line-height:1.2}
+html.is-desk body.has-rail #app :is(.hs-now,.t-now) h2{font-size:38px;line-height:1.15}
+html[lang=ar].is-desk body.has-rail #app :is(.hs-now,.t-now) h2{line-height:1.4}
+html.is-desk body.has-rail #app .hs-now p{font-size:16.5px}
+html.is-desk body.has-rail .house .topbtns .dn{display:none}
+html.is-desk body.has-rail #app .t-door-in{min-height:var(--h-home);box-sizing:border-box;padding-block:24px 32px;gap:16px;justify-content:space-between}
+html.is-desk body.has-rail #app .t-cols{padding-top:0;gap:24px 56px}
+html.is-desk body.has-rail #app .t-home{padding-top:28px}
+
+html.is-desk body.has-rail #app .house .pathbox{display:grid;grid-template-columns:minmax(0,1fr) 372px;gap:40px 48px;align-items:start;border-radius:0;background:none;box-shadow:none}
+html.is-desk body.has-rail #app .house :is(.home-a,.home-b){max-width:none;margin:0}
+html.is-desk body.has-rail #app .house .home-a{grid-column:1/-1}
+html.is-desk body.has-rail #app .house .home-a.none{display:none}
+html.is-desk body.has-rail #app .house .hello-up{display:none}
+html.is-desk body.has-rail #app .house .sec-h{margin:0 0 4px}
+html.is-desk body.has-rail #app .house :is(.sec-h h2,.tu-h h2,.dk-hr h2){font-size:23px;line-height:1.3;margin:0}
+html.is-desk body.has-rail #app .house .dayprog{margin:0 0 12px}
+html.is-desk body.has-rail #app .house .path{gap:0}
+html.is-desk body.has-rail #app .house .pstop{min-height:80px;padding:12px 0;gap:18px;border-radius:0;border-top:1px solid var(--line);transform:none}
+html.is-desk body.has-rail #app .house .pstop:first-child{border-top:0}
+html.is-desk body.has-rail #app .house .pstop::before{display:none}
+html.is-desk body.has-rail #app .house .ptxt b{font-size:18px;line-height:1.3}
+html.is-desk body.has-rail #app .house :is(.ptxt small,.pmin){font-size:14.5px;color:var(--t2)}
+html.is-desk body.has-rail #app .house .home-b>:is(.bk-door,.lk-door){margin:20px 0 0}
+/* two or three steps, for the youngest: large enough for a small hand */
+html.is-desk body.has-rail #app .house .path.few{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px;margin-top:16px}
+html.is-desk body.has-rail #app .house .path.few .pstop{flex-direction:column;align-items:flex-start;justify-content:flex-start;gap:14px;padding:20px;border:1px solid var(--line2);border-radius:22px;background:var(--s1)}
+html.is-desk body.has-rail #app .house .path.few .pstop.now{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent)}
+html.is-desk body.has-rail #app .house .path.few .pmed{width:100%;height:132px;border-radius:14px;box-shadow:none}
+html.is-desk body.has-rail #app .house .path.few .pmed>.art{width:96px;height:96px}
+html.is-desk body.has-rail #app .house .path.few .ptxt{flex:none;width:100%}
+/* the side: the week, the sūrah, the workbook */
+html.is-desk body.has-rail #app .dk-hx{display:grid;gap:24px;grid-column:auto;grid-row:auto}
+html.is-desk body.has-rail #app .dk-hx>*{margin:0;border-radius:20px;box-shadow:none}
+html.is-desk body.has-rail #app .dk-hx-c{padding:20px}
+html.is-desk body.has-rail #app .dk-hx-c h3{font-size:17px;margin-bottom:14px;justify-content:space-between}
+html.is-desk body.has-rail #app .dk-q-f{flex-wrap:nowrap;white-space:nowrap}
+/* ideas, three abreast; then every room, as it looks inside */
+html.is-desk body.has-rail #app .house .tu-ideas{grid-column:1/-1;margin:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px 24px}
+html.is-desk body.has-rail #app .house .tu-ideas .tu-h{grid-column:1/-1;margin:0}
+html.is-desk body.has-rail #app .house .tu-ideas .tu-idea{margin:0}
+html.is-desk body.has-rail #app .house .tu-ideas .tu-go{height:100%;align-items:flex-start}
+.dk-hr{grid-column:1/-1;min-width:0}
+.dk-hr-h{display:flex;align-items:baseline;justify-content:space-between;gap:16px;margin-bottom:16px}
+.dk-hr-h a{font-weight:700;color:var(--accent)}
+.dk-hr-g{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:16px}
+.dk-hr-g a{position:relative;display:block;height:132px;border-radius:18px;overflow:hidden;background:#1a120c;color:#fffaf0}
+.dk-hr-g img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 42%;transition:transform .5s var(--out)}
+.dk-hr-g a::after{content:"";position:absolute;inset:0;background:linear-gradient(to top,rgba(16,9,5,.9),rgba(16,9,5,.5) 40%,rgba(16,9,5,.05) 75%)}
+.dk-hr-g span{position:absolute;z-index:1;inset:auto 16px 13px;display:grid;gap:1px}
+.dk-hr-g b{font-size:18px;line-height:1.25}.dk-hr-g small{font-size:13.5px;color:#eadcc4;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+/* ---------- the rooms, and one room ---------- */
+html.is-desk body.has-rail #app .rms{grid-template-columns:repeat(5,minmax(0,1fr))!important;gap:20px}
+html.is-desk body.has-rail #app .rms .portal{grid-column:auto;aspect-ratio:auto;height:290px;padding:0}
+html.is-desk body.has-rail #app .rms .portal b{font-size:23px}
+html.is-desk body.has-rail #app .rm-more{gap:20px;margin-top:40px}
+html.is-desk body.has-rail #app .rmap.rlist{gap:40px;padding:0;max-width:none}
+html.is-desk body.has-rail #app .rl-g{grid-template-columns:repeat(3,minmax(0,1fr));gap:0 40px}
+html.is-desk body.has-rail #app .rlist .mapn:nth-child(-n+3){border-top:0}
+html.is-desk body.has-rail #app .ph.rp~.wrap .lib-row{margin-bottom:24px}
+/* for five to seven, the lesson's arch itself, in rows */
+html.is-desk body.has-rail[data-age="1"] #app .rl-u{display:grid;grid-template-columns:200px minmax(0,1fr);gap:0 40px;padding-top:32px;border-top:1px solid var(--line2)}
+html.is-desk body.has-rail[data-age="1"] #app .rl-u:first-child{padding-top:0;border-top:0}
+html.is-desk body.has-rail[data-age="1"] #app .rmap.rlist{gap:32px}
+html.is-desk body.has-rail[data-age="1"] #app .rl-g{grid-template-columns:repeat(6,minmax(0,1fr));gap:28px 24px}
+html.is-desk body.has-rail[data-age="1"] #app .rlist .mapn{flex-direction:column;align-items:center;gap:14px;text-align:center;border:0;padding:0;min-height:0}
+html.is-desk body.has-rail[data-age="1"] #app .rmap.rlist .mapn .mapm{width:104px;height:124px;border-radius:52px 52px 14px 14px;margin:4px 0 0}
+html.is-desk body.has-rail[data-age="1"] #app .rlist .mapn .rl-t{flex:none;width:100%}
+html.is-desk body.has-rail[data-age="1"] #app .rlist .mapn b{font-size:16px}
+html.is-desk body.has-rail[data-age="1"] #app .rlist .mapg:not(.two){font-size:48px!important}
+
+/* ---------- my keys ---------- */
+html.is-desk body.has-rail[data-view=keys] #app .wrap{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:32px 24px;align-items:stretch}
+html.is-desk body.has-rail[data-view=keys] #app .wrap>*{grid-column:1/-1;margin:0}
+html.is-desk body.has-rail[data-view=keys] #app .wrap>:is(.kr,.week-panel){grid-column:auto;height:auto;min-height:360px}
+html.is-desk body.has-rail[data-view=keys] #app .wrap>.labl{order:2}
+html.is-desk body.has-rail[data-view=keys] #app .wrap>.key-columns{order:3}
+html.is-desk body.has-rail #app .key-columns{display:grid;grid-template-columns:minmax(0,1fr);gap:32px}
+html.is-desk body.has-rail #app .key-columns>*{margin:0}
+html.is-desk body.has-rail #app .lamp-rows{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px 32px}
+html.is-desk body.has-rail #app .lamp-rows>.lamp-row:nth-child(-n+3){border-top:0}
+html.is-desk body.has-rail #app .key-columns>:last-child{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:24px;align-items:start}
+html.is-desk body.has-rail #app .key-columns .kgroup{margin:0;min-width:0}
+
+/* ---------- the picture cabinet: each name is the first tile of its own row of pictures ---------- */
+html.is-desk body.has-rail #app .lk-cab{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:28px 20px;align-items:start}
+html.is-desk body.has-rail #app .lk-cab .lk-grid{display:contents}
+html.is-desk body.has-rail #app .lk-cab h2{margin:0;aspect-ratio:4/5;display:flex;align-items:flex-end;padding:18px;border-radius:16px;background:linear-gradient(to top,rgba(20,9,4,.92),rgba(20,9,4,.62)),url(../img/door/leaves-s.webp) 50% 30%/260% auto;color:#fffaf0;font-size:21px;line-height:1.25}
+
+/* ---------- papers and the Lab ---------- */
+html.is-desk body.has-rail #app .t-rp+.xm-w{max-width:none;margin:0;padding:32px var(--fx) 64px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:24px 56px;align-items:start}
+html.is-desk body.has-rail #app .t-rp+.xm-w>.xm-sec{margin:0}
+html.is-desk body.has-rail #app .t-rp+.xm-w>.xm-own{grid-column:1/-1}
+html.is-desk body.has-rail #app .xm .t-rp>.backp{inset-inline-start:var(--fx)}
+html.is-desk body.has-rail #app .lab-wrap{gap:32px}
+html.is-desk body.has-rail #app .lab-grid{gap:16px 24px}
+@media(max-width:1180px){html.is-desk body.has-rail:not(.rail-mini) #app .lab-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+/* only a few experiments, as for the youngest: the subjects stand side by side instead of one card to a row */
+html.is-desk body.has-rail #app .lab-few{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:32px 24px;align-items:start}
+html.is-desk body.has-rail #app .lab-few .lab-grid{grid-template-columns:minmax(0,1fr)}
+
+/* one long unit reads in two columns, as several units do */
+html.is-desk body.has-rail #app .t-units.one{columns:1}
+html.is-desk body.has-rail #app .t-units.one .tl{columns:2;column-gap:56px}
+html.is-desk body.has-rail #app .t-units.one .ti{break-inside:avoid;width:100%;border-top:1px solid var(--line)}
+html.is-desk body.has-rail #app .bk-shelf .bk-grid{grid-template-columns:repeat(5,minmax(0,1fr));gap:24px}
+html.is-desk body.has-rail #app .bk-none{max-width:62ch}
+
+/* ---------- the family ---------- */
+html.is-desk body.has-rail[data-view=parent] #app :is(.wrap,.dwrap){padding:32px var(--fx) 64px}
+html.is-desk body.has-rail[data-view=parent] #app .fgrid{gap:24px}
+html.is-desk body.has-rail #app .t-units{column-gap:56px}
+html.is-desk body.has-rail #app .t-two{gap:0 56px}
+html.is-desk body.has-rail #app .t-two .t-h{min-height:46px;align-items:center}
+}
+/* a long page draws only what is near the window; the rest waits its turn and keeps its place */
+#app :is(.rl-u,.kgroup,.kitem){content-visibility:auto;contain-intrinsic-size:auto 280px;overflow-clip-margin:24px}
+#app .kitem{contain-intrinsic-size:auto 72px}
+@media (min-width:1180px) and (max-width:1399px){
+html.is-desk body.has-rail[data-age="1"] #app .rl-g{grid-template-columns:repeat(5,minmax(0,1fr))}
+}
+/* a smaller window keeps the same frame with less beside it */
+@media (min-width:861px) and (max-width:1179px){
+html.is-desk body.has-rail #app .house .pathbox{grid-template-columns:minmax(0,1fr) 300px;gap:32px}
+html.is-desk body.has-rail #app .house .tu-ideas{grid-template-columns:minmax(0,1fr)}
+.dk-hr-g{grid-template-columns:repeat(3,minmax(0,1fr))}
+html.is-desk body.has-rail #app :is(.rl-g,.lamp-rows,.lab-few){grid-template-columns:repeat(2,minmax(0,1fr))}
+html.is-desk body.has-rail #app .rms .portal b{font-size:19px}
+html.is-desk body.has-rail #app .rlist .mapn:nth-child(3){border-top:1px solid var(--line2)}
+html.is-desk body.has-rail[data-age="1"] #app .rl-g{grid-template-columns:repeat(4,minmax(0,1fr))}
+html.is-desk body.has-rail[data-age="1"] #app .rlist .mapn:nth-child(3){border-top:0}
+html.is-desk body.has-rail #app .lk-cab{grid-template-columns:repeat(4,minmax(0,1fr))}
+}
+@media (min-width:861px) and (max-width:1039px){
+html.is-desk body.has-rail #app .rms .portal b{font-size:16.5px}
+html.is-desk body.has-rail #app .house .pathbox,html.is-desk body.has-rail[data-view=keys] #app .wrap,html.is-desk body.has-rail #app .key-columns>:last-child,html.is-desk body.has-rail #app .t-rp+.xm-w,html.is-desk body.has-rail #app .dk-studio{grid-template-columns:minmax(0,1fr)}
+}
+@media (min-width:2200px){html.is-desk body.has-rail{--fw:1440px;--h-home:400px;--h-photo:260px}}
+@media (min-width:861px) and (max-height:720px){html.is-desk body.has-rail{--h-home:312px;--h-photo:190px}}
+
+/* the side column never grows past its share of the page */
+#app .t-side{grid-template-columns:minmax(0,1fr)}#app .t-side>*{min-width:0;max-width:100%}
+
+/* looking closely: the page's own two lines, the picture on the first and the words beside it */
+html.is-desk body.has-rail #app .lk-page{max-width:none;margin:0;padding:28px var(--fx) 64px}
+html.is-desk body.has-rail #app .lk-page header{margin-bottom:22px}
+html.is-desk body.has-rail #app .lk-page h1{font-size:34px}
+html.is-desk body.has-rail #app .lk-page .lk{max-width:none;margin:0;gap:28px 56px}
+html.is-desk body.has-rail #app .lk-page .lk-pic{justify-items:start}
+html.is-desk body.has-rail #app .lk-page .lk-side{max-width:520px;margin:0}
+html.is-desk body.has-rail #app .lk-more{max-width:none;margin:44px 0 0;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:12px 24px}
+html.is-desk body.has-rail #app .lk-more h2{grid-column:1/-1;margin:0;font-size:21px}
+html.is-desk body.has-rail #app .lk-more>.tu-opt{margin:0}

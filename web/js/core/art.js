@@ -154,7 +154,8 @@
   var OUT = 'M12 248V106C12 62 62 34 100 4c38 30 88 58 88 102v142z', INN = 'M44 248V116c0-30 34-50 56-70 22 20 56 40 56 70v132z';
   /* a real photograph for each room (tools/room_prep.py) */
   var SHOT = { quran: 1, deen: 1, arabic: 1, think: 1, life: 1, english: 1, math: 1, science: 1, world: 1, computing: 1, engineering: 1 };
-  A.portalImg = function (room, small) { if (SHOT[room]) return '<img class="portal-img room-img" src="' + A.asset('img/rooms/' + room + (small ? '-s' : '') + '.webp') + '" alt="" draggable="false" decoding="async">'; var f = 'portal-' + room; if (!HAS[f]) return ''; return '<img class="portal-img" src="' + A.imgUrl(small && HAS[f + '-s'] ? f + '-s' : f) + '" alt="" draggable="false" decoding="async">'; };
+  /* the small copy, a few kilobytes, is shown at once behind the large one, so a card is never a dark square while its picture is read */
+  A.portalImg = function (room, small) { if (SHOT[room]) return '<img class="portal-img room-img"' + (small ? '' : ' style="background-image:url(' + A.asset('img/rooms/' + room + '-s.webp') + ')"') + ' src="' + A.asset('img/rooms/' + room + (small ? '-s' : '') + '.webp') + '" alt="" draggable="false" decoding="async">'; var f = 'portal-' + room; if (!HAS[f]) return ''; return '<img class="portal-img" src="' + A.imgUrl(small && HAS[f + '-s'] ? f + '-s' : f) + '" alt="" draggable="false" decoding="async">'; };
   A.portal = function (hue) {
     var h = HEX[hue] || HEX.gold, id = 'p' + hue;
     return '<svg class="portal-svg" viewBox="0 0 200 250" aria-hidden="true"><defs><linearGradient id="' + id + 'a" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="' + h[0] + '"/><stop offset="1" stop-color="' + h[1] + '"/></linearGradient><radialGradient id="' + id + 'b" cx=".5" cy=".62" r=".7"><stop offset="0" stop-color="#fff0c2"/><stop offset=".42" stop-color="' + h[0] + '"/><stop offset="1" stop-color="#05060a"/></radialGradient></defs>' +

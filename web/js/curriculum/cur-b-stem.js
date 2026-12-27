@@ -3,6 +3,7 @@
   'use strict';
   var C = window.C, U = C.yunit, Topic = C.topic, P = C.padQ, X = C.exprQ;
   var OUT = ['What does it print?', 'ماذا يطبع؟'];
+  var ACCOUNT = 'class Account:\n    def __init__(self, b):\n        self.balance = b\n    def deposit(self, x):\n        self.balance += x\n\n';
 
   /* ---------- maths, Year 8 ---------- */
   U('math', 'x8m', ['Shape, graphs and number sense', 'الأشكال والرسوم وحس الأعداد'], 3, 8, true);
@@ -243,7 +244,7 @@
     function (r) { var n = r.int(20, 90); return P(OUT, 'c = 0; n = ' + n + '; while n > 0: n −= 10, c += 1; print(c)', Math.ceil(n / 10)); }
   ]);
   Topic('x9k.nested', ['Nested loops and grids', 'الحلقات المتداخلة والشبكات'], 'box', [['A loop inside a loop visits every pair. A 3 × 4 grid takes 12 steps. Images, game boards and spreadsheets are all grids. Double the size of a square grid, and the work goes up four times.', 'حلقة داخل حلقة تزور كل زوج. وشبكة ٣ × ٤ تأخذ ١٢ خطوة. وبمضاعفة الشبكة المربعة تتضاعف الخطوات أربعًا.']], [
-    function (r) { var a = r.int(2, 12), b = r.int(2, 12); return P(['How many times does the inner line run?', 'كم ينفذ السطر الداخلي؟'], 'for x in ' + a + ' items: for y in ' + b + ' items', a * b); },
+    function (r) { var a = r.int(2, 12), b = r.int(2, 12); return P(['How many times does the inner line run?', 'كم ينفذ السطر الداخلي؟'], 'for x in ' + a + ' items: for y in ' + b + ' items: print("hi")', a * b); },
     function (r) { var w = r.int(2, 9) * 10, h = r.int(2, 9) * 10; return P(['How many pixels does the image have?', 'كم بكسلًا في الصورة؟'], w + ' × ' + h + ' image', w * h); },
     function (r) { var n = r.int(3, 9); return P(OUT, 'c = 0; for i in 1..' + n + ': for j in 1..i: c += 1; print(c)', n * (n + 1) / 2); }
   ]);
@@ -268,8 +269,8 @@
     [['A dictionary is best for:', 'القاموس أنسب لـ:'], ['Looking up a value by name', 'البحث عن قيمة بالاسم'], ['Keeping items sorted', 'إبقاء العناصر مرتبة'], ['Storing a video', 'تخزين فيديو']]
   ]);
   Topic('x10k.class', ['Your first class', 'أول صنف تكتبه'], 'gear', [['A class bundles data with what it can do. class Account has a balance and a deposit method. Objects made from it each keep their own balance. Use one when data and behaviour belong together.', 'الصنف يجمع البيانات وأفعالها. وكل كائن يحتفظ بقيمه. واستعمله إذا اجتمعت البيانات والسلوك.']], [
-    function (r) { var a = r.int(2, 50), b = r.int(2, 50); return P(OUT, 'a = Account(' + a + '); a.deposit(' + b + '); print(a.balance)', a + b); },
-    function (r) { var a = r.int(2, 50), b = r.int(2, 50); return P(['After this code runs, what is q’s balance?', 'بعد تشغيل هذا الكود: ما رصيد q؟'], 'p = Account(' + a + '); q = Account(' + b + '); p.deposit(5)', b); },
+    function (r) { var a = r.int(2, 50), b = r.int(2, 50); return P(OUT, ACCOUNT + 'a = Account(' + a + ')\na.deposit(' + b + ')\nprint(a.balance)', a + b); },
+    function (r) { var a = r.int(2, 50), b = r.int(2, 50); return P(['After this code runs, what is q’s balance?', 'بعد تشغيل هذا الكود: ما رصيد q؟'], ACCOUNT + 'p = Account(' + a + ')\nq = Account(' + b + ')\np.deposit(5)', b); },
     [['In a class, “self” refers to:', 'في الصنف "self" تشير إلى:'], ['This particular object', 'هذا الكائن'], ['The file', 'الملف'], ['The computer', 'الحاسوب']]
   ]);
   Topic('x10k.web', ['APIs and the web', 'الواجهات البرمجية والويب'], 'worldmap', [['A browser sends a GET request, and a server replies with a status and data. 200 means fine, 404 not found, 500 server error. An API is the same idea for programs, often replying in JSON.', 'يرسل المتصفح طلبًا ويرد الخادم بحالة وبيانات. ٢٠٠ سليم و٤٠٤ غير موجود و٥٠٠ خطأ خادم. والواجهة البرمجية مثله للبرامج.']], [

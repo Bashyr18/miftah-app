@@ -25,7 +25,7 @@ F5 charts ─┘   P5 the Lab ──────┤
 | F4 | Paper and pen: kinds of page, handwriting, marking, printing | `lesson/book*.js`, `core/pen.js`, `core/print.js` | `book-1..3` pass; printed pages looked at | **Closed** (A4 EN & Letter AR PDFs visually checked with zero cut pages; RTL SVG `text-anchor` fixed in `book-pages.js`) |
 | F5 | One chart kit for all progress | `views/charts.js`, `css/23-charts.css`, `tools/chart-check.js` | `tools/chart-check.js` passes; no overflow from 320 to 1600 | **Closed** (`chart-check.js`: 621/0; wired across child, teen, parent, Qurʾān, books, and desktop rail) |
 | F7 | What pictures are made of: light, shadow, grain, glass. A scene says only a colour, the kit does the rest | `lesson/scene.js` (`Scene.K`, `Scene.dress`), `lesson/scene-grain.js` (made by `tools/grain_build.py`) | Every scene draws, 60 frames a second, seen on screen and on paper | **Closed** (seen on screen and on paper) |
-| F6 | One command for every check | `node tools/checks.js` | Runs all suites, fails if one fails | **Closed** (16 suites including `charts` and `lab`, all passing) |
+| F6 | One command for every check | `node tools/checks.js` | Runs all suites, fails if one fails | **Closed** (28 suites on 27 December, all passing) |
 
 ## Pages
 
@@ -56,6 +56,7 @@ To count what is written: `grep -cE '^\s*F\(' web/js/curriculum/cur-full-*.js`.
 
 1. **V1 Join.** Done: all foundations, pages, lessons, sync hooks (`LAB.merge`), and natural English copy joined cleanly; `bundle.py` ignores temp/dot files in `web/sims/`.
 2. **V2 Every check.** Done again at the end of 25 December, after the wording pass below: `node tools/checks.js` passes all 16 suites, and every browser check in the table below passes in English and Arabic. The bundled form of the app was made in a temporary folder and its reader, on-screen sheet, printing and workbook checks pass too.
+   On 26 December the audit's findings were fixed as nine more builds, listed with their proof in [FIXES](FIXES.md), and all suites pass. On 27 December a last outside review found thirteen more faults, fixed as R10 in the same file.
 3. **V3 Real devices.** Next: an Android test build and a Windows build, start time and memory measured, upgrade over a copy of old records, pen and touch tried. Not installed over the family's own copy.
 4. **V4 People.** Next: a scholar for Living Islam, a native Arabic editor, a teacher per subject, and a family week with real children. Nothing is described as reviewed until this has happened.
 5. **Release** only when the owner asks for it.
@@ -70,10 +71,28 @@ Serve `web` on port 5191, then `node tools/cdp.js <script> <output folder> <port
 | `tools/page-fit.js` | All 565 workbook pages fit their paper | `LANG2`, `PART=1/2` and `2/2` |
 | `tools/print-fit.js` | Every printable, for the ages 3, 6, 9, 13 and 16, fits its sheet | `LANG2`, `KIDS=0,1`, `PDF=1` keeps the PDF |
 | `tools/sheet-check.js` | 3,950 question sheets at true size | |
+| `tools/desk-fit.js` | Every Windows page at six window sizes: edges, overflow, speed | `FIT=0` to `5`, `SPEED=0` |
+| `tools/design-check.js` | Every page of the finished design-review file, opened from the disk | `AT="390,844,ar,dark"`, `PART=1/2`, `PANEL=1`, `SHOTS=1` |
 | `tools/ink-test.js` | A sheet sent to the child, written on, handed in and marked | |
 | `tools/teach-screens.js`, `e2e-honesty.js`, `reader-regression.js` | Every step of every taught lesson; no credit for guessing; the Qurʾān reader | |
 | `tools/text-sweep.js` | No code names or technical words on any screen | `LANG_UI=ar` |
 | `tools/craft-check.js`, `case-check.js`, `studio-check.js`, `studio-gallery-check.js`, `studio-age-check.js`, `library-check.js` | Layout of the older lesson parts, case studies, studios and library; every studio opens from its lessons | The last two take two minutes or more |
+
+## The Windows app: one frame, and quick
+
+**Layout.** `web/css/24-frame.css` is loaded last and is the only place that decides where a desktop page begins and ends. `--fx` is the space at each side; every header, tab strip and body starts and ends on it.
+There are three heads (the door on the home page, a photograph inside a subject, a plain title) and one carved bar for grown-up pages. A new page uses one of `.wrap`, `.tw`, `.dk` or `.lab-wrap` and gets the frame for nothing. Do not give a page its own `max-width`.
+
+**Speed.** What keeps it quick, and must stay:
+
+1. `tools/css_fast.py` rewrites the release stylesheet so that a rule ending in a list, `.view :is(.a,.b)`, is not tried on every element. Write the short form in the source as before. A rule that ends in `*` or `:not(...)` alone is still tried on everything, so end a rule in a class.
+2. `tools/bundle.py` puts the written lessons, their pictures and the workbook pages in `lessons.js`, read after the first page is on the screen. `render()` holds a page that needs them until they are there. New files called `cur-full-*`, `scenes-*` or `book-own*` join it by name, so they may only add to lists: nothing in the main file may read them while it loads.
+3. The door is made ready in quiet moments. If it is not ready when tapped, the page simply opens.
+4. Never read `scrollY`, `offsetWidth` or the like after changing `body` and before changing the page: the old page is laid out again for nothing.
+5. Tiles in a list use `Look.small`; only a picture to be looked into uses `Look.src`.
+6. On a computer a new page appears at once, with no cross-fade: a fade holds every click until it ends.
+
+**The check.** `node tools/cdp.js tools/desk-fit.js <outdir> <port>` turns desktop mode on and walks 38 pages in six windows. The phone checks never did, which is how a broken desktop once passed them all. `FIT=0` to `5` picks one window so they can run side by side; `CDP_GPU=1` also times the door.
 
 ## Wording and formulas: the rules
 
@@ -93,7 +112,7 @@ Serve `web` on port 5191, then `node tools/cdp.js <script> <output folder> <port
 
 ## If work stops
 
-- Nothing is committed. Everything is in the working folder on `main`. Never reset it, and do not use a separate checkout: it would not contain this work.
+- The second build is committed on the branch `build-2-prep` (`47ef35d`), with the Windows layout and speed work, the ten builds in [FIXES](FIXES.md) and the design-review tools in the commit after it. Both are pushed to `build-2-prep` on GitHub. `main` is still the released v2.10.0: nothing is merged, released or installed until the owner asks.
 - Give each worker the files in one row above and no others. Only the lead edits `web/index.html`.
 - Do not build an app while a row in Pages or Lessons is half-written: run `node tools/checks.js` first.
 - Before continuing a row, open the app at its pages and read its files; the state column is only as fresh as its last update.

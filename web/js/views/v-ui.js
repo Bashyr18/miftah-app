@@ -169,7 +169,7 @@
     A.$$('.tabs', app).forEach(foldTabs);
     var r = route();
     if (r === 'parent/settings') { A.$$('.card[data-fold]', app).forEach(function (c, i) { foldCard(c, i === 0, true); }); }
-    if (/^parent\/[^/]+\/log$/.test(r)) { A.$$('.card', app).filter(function (c) { return !c.classList.contains('pending'); }).forEach(function (c, i) { foldCard(c, i === 0, false); }); }
+    if (/^parent\/[^/]+\/log$/.test(r)) { /* the subjects fold; this week and the year exams are short, so they always show */ A.$$('.card[class*="h-"]', app).forEach(function (c) { foldCard(c, false, false); }); }
     if (/^parent\/[^/]+\/set$/.test(r)) { A.$$('.card[data-fold]', app).forEach(function (c) { foldCard(c, false, false); }); }
   }
   window.__tidyNow = tidy;

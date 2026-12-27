@@ -11,7 +11,7 @@ async function checkExperience(lang, theme, extended = false) {
       ['u9','Yusuf',9,'teal'], ['t16','Maryam',16,'rose'], ['k3','Zayd',3,'emerald'],
       ['k6','Amina',6,'amber'], ['t13','عبدالرحمن عبدالله الحسن',13,'violet']
     ];
-    A.S.profiles = people.map(([id,name,age,hue])=>({id,name,by:2026-age,bm:1,g:'m',hue,since:'2026-09-01'}));
+    A.S.profiles = people.map(([id,name,age,hue])=>({id,name,by:2026-age,bm:1,bk:1,g:'m',hue,since:'2026-09-01'}));
     Object.assign(A.S,{data:{},theme:'light',lang:'en',cur:'u9',motion:'off'});
     A.S.profiles.forEach(p=>A.placeDefault(p));
     A.applyTheme(); A.go('home',{replace:true});

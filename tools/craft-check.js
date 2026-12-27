@@ -7,7 +7,7 @@ async function checkCraft(lang, sample) {
     host.style.cssText='position:fixed;inset:0;z-index:35;background:var(--bg)';
     document.body.appendChild(host);
     A.now=()=>new Date(2026,11,20,10);
-    A.S.profiles=[{id:'p',name:'Test',by:2018,bm:1,g:'m',hue:'teal',since:'2026-01-01'}];
+    A.S.profiles=[{id:'p',name:'Test',by:2018,bm:1,bk:1,g:'m',hue:'teal',since:'2026-01-01'}];
     Object.assign(A.S,{data:{},cur:'p',sound:false,motion:'off'});
     A.placeDefault(A.P());
   }

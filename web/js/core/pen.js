@@ -69,7 +69,7 @@
       return '<path d="' + spine(st.p) + '" fill="none" stroke="' + COL[st.c] + '" stroke-width="' + st.w + '" stroke-linejoin="round" stroke-linecap="' + (st.t === 'h' ? 'butt' : 'round') + '"' + (st.t === 'h' ? ' opacity=".38" style="mix-blend-mode:multiply"' : st.t === 'c' ? ' opacity=".8"' : '') + '/>';
     }).join('');
   };
-  function typed(x) { return 'left:' + Math.round(x.x) + 'px;top:' + Math.round(x.y) + 'px;max-width:' + Math.max(120, 990 - Math.round(x.x)) + 'px;font-size:' + Math.round(x.s) + 'px;color:' + (COL[x.c] || COL.k); }
+  function typed(x) { return 'left:' + Math.round(x.x) + 'px;top:' + Math.round(x.y) + 'px;' + (x.w > 0 ? 'width:' + Math.round(x.w) + 'px;' : 'max-width:' + Math.max(120, 990 - Math.round(x.x)) + 'px;') + 'font-size:' + Math.round(x.s) + 'px;color:' + (COL[x.c] || COL.k); }
   Pen.words = function (list, h) {
     var v = (Array.isArray(list) ? list : []).filter(Pen.validText); if (!v.length) return '';
     return '<foreignObject x="0" y="0" width="1000" height="' + h + '"><div xmlns="http://www.w3.org/1999/xhtml" style="position:relative;width:1000px;height:' + h + 'px">' + v.map(function (x) { return '<div dir="auto" style="position:absolute;white-space:pre-wrap;overflow-wrap:anywhere;font-weight:600;line-height:1.3;' + typed(x) + '">' + esc(x.t) + '</div>'; }).join('') + '</div></foreignObject>';
@@ -116,7 +116,7 @@
     var H = o.h, data = o.data, key = o.red ? 'mk' : 's', tk = o.red ? 'mx' : 'x', other = o.red ? 'x' : 'mx', edit = o.edit !== false, pk = o.red ? { t: 'p', c: 'r', hc: 'y', s: 0 } : Pen.pick, dead = false, zoom = 1, base = 1, cur = null, undo = [], redo = [], touches = {}, pan = null, hold = 0, raf = 0;
     data[key] = data[key] || []; data[tk] = data[tk] || [];
     var cols = o.red ? ['r', 'b'] : ['k', 'b', 'g', 'o', 'y', 'n', 'v', 't'];
-    host.innerHTML = '<div class="pn' + (edit ? '' : ' look') + '"><div class="pn-stage"><div class="pn-room"><div class="pn-sheet" role="img" aria-label="' + esc(o.label || L(['Your page', 'صفحتك'])) + '"><svg class="pn-bg" viewBox="0 0 1000 ' + H + '" direction="ltr" aria-hidden="true"></svg><canvas class="pn-cv"></canvas><canvas class="pn-cv live"></canvas><div class="pn-type"></div></div></div></div>' +
+    host.innerHTML = '<div class="pn' + (edit ? '' : ' look') + '"><div class="pn-stage"><div class="pn-room"><div class="pn-sheet" role="group" aria-label="' + esc(o.label || L(['Your page', 'صفحتك'])) + '"><svg class="pn-bg" viewBox="0 0 1000 ' + H + '" direction="ltr" aria-hidden="true"></svg><canvas class="pn-cv"></canvas><canvas class="pn-cv live"></canvas><div class="pn-type"></div></div></div></div>' +
       (edit ? '<div class="pn-tray" role="toolbar" aria-label="' + esc(L(['Writing tools', 'أدوات الكتابة'])) + '"><div class="pn-tools">' + ['p', 'c', 'h', 'e', 'x'].filter(function (t) { return !o.red || t !== 'c'; }).map(function (t) { return '<button type="button" class="pn-t" data-pt="' + t + '" aria-label="' + esc(L(TN[t])) + '" title="' + esc(L(TN[t])) + '"></button>'; }).join('') + '</div>' +
         '<button type="button" class="pn-dot" data-pop aria-expanded="false" aria-label="' + esc(L(['Colour and thickness', 'اللون والسماكة'])) + '"><i></i></button>' +
         '<div class="pn-pop" hidden><div class="pn-cols">' + cols.map(function (c) { return '<button type="button" class="pn-c" data-pc="' + c + '" style="--c:' + COL[c] + '" aria-label="' + esc(L(CN[c])) + '"></button>'; }).join('') + '</div><div class="pn-ws">' + [0, 1, 2].map(function (i) { return '<button type="button" class="pn-w" data-pw="' + i + '" aria-label="' + esc(L([['Thin', 'رفيع'], ['Medium', 'متوسط'], ['Thick', 'سميك']][i])) + '"><i style="--w:' + [3, 6, 11][i] + 'px"></i></button>'; }).join('') + '</div></div>' +
@@ -200,7 +200,7 @@
     }
     function write(p, x) {
       var was = snap(), nu = !x; x = x || { x: Math.min(820, p[0]), y: Math.max(0, Math.min(H - 60, p[1] - 24)), s: o.size || 38, c: pk.c, t: '' };
-      var a = document.createElement('textarea'); a.className = 'pn-tx ed'; a.dir = 'auto'; a.rows = 1; a.maxLength = 2000; a.value = x.t; a.setAttribute('aria-label', L(['Type here', 'اكتب هنا'])); a.style.cssText = typed(x) + ';width:' + (990 - Math.round(x.x)) + 'px';
+      var a = document.createElement('textarea'); a.className = 'pn-tx ed'; a.dir = 'auto'; a.rows = 1; a.maxLength = 2000; a.value = x.t; a.setAttribute('aria-label', L(['Type here', 'اكتب هنا'])); a.style.cssText = typed(x) + (x.w > 0 ? '' : ';width:' + (990 - Math.round(x.x)) + 'px');
       var fit = function () { a.style.height = 'auto'; a.style.height = a.scrollHeight + 'px'; }; words(); if (!nu) { var i = data[tk].indexOf(x), n = (data[other] || []).length; if (ty.children[n + i]) ty.children[n + i].hidden = true; }
       ty.appendChild(a); a.oninput = fit; a.onkeydown = function (e) { e.stopPropagation(); if (e.key === 'Escape') a.blur(); };
       var over = false; a.onblur = function () { if (over) return; over = true; var t = a.value.replace(/\s+$/, ''); if (t === x.t && !nu) { words(); return; } if (nu && !t) { words(); return; } if (!t) data[tk].splice(data[tk].indexOf(x), 1); else { x.t = t; if (nu) data[tk].push(x); } words(); change(was); };

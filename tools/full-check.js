@@ -2,7 +2,7 @@
    right answer and two languages; lessons ask different things; a lesson left open before the rewrite still opens where it was. */
 const { boot, tally } = require('./tutor-kit.js');
 const T = tally('full-check'), ok = T.ok;
-const b = boot({ lang: 'en', cur: 'c1', profiles: [{ id: 'c1', name: 'A', by: 2016, bm: 1, hue: 'teal' }] }, '2026-12-24T09:00:00');
+const b = boot({ lang: 'en', cur: 'c1', profiles: [{ id: 'c1', name: 'A', by: 2016, bm: 1, bk: 1, hue: 'teal' }] }, '2026-12-24T09:00:00');
 const { A, C, Scene, Full, Player, Casework, ART } = b.w, isAr = /[\u0600-\u06ff]/, hasArt = a => !!(A.art(a, 20) || '').length;
 const pair = (t, w) => ok(Array.isArray(t) && t.length === 2 && t[0].trim() && isAr.test(t[1]) && !isAr.test(t[0]) && !/undefined|null/.test(t.join()), w + ' two languages: ' + JSON.stringify(t));
 const numeric = t => /^[\d٠-٩.,%½ ]+$/.test(t[0]);

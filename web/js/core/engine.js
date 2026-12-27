@@ -263,7 +263,14 @@
     var d = A.D(pid), day = A.day();
     /* Keep today's school stops so cancelling a break can resume the same plan. */
     var key = window.Flow && window.Flow.inSchoolBreak() ? 'breakPath' : 'path';
-    if (!d[key] || d[key].day !== day) { d[key] = Plan.build(pid); A.save(); }
+    /* The choices the day was built from. When they change here or arrive from another device, what is left of the day is made again; what is done stays done. */
+    var p = A.profile(pid), of = p ? JSON.stringify([A.stage(p), Plan.limit(p), Object.keys(p.off || {}).filter(function (r) { return p.off[r]; }).sort()]) : '';
+    if (!d[key] || d[key].day !== day) { d[key] = Plan.build(pid); d[key].of = of; A.save(); }
+    else if (!d[key].of) d[key].of = of;
+    else if (d[key].of !== of) {
+      var same = function (x) { return x.t + '|' + (x.s || x.id || x.unit || x.room || ''); }, done = d[key].stops.filter(function (x) { return x.done; }), had = done.map(same), fresh = Plan.build(pid);
+      fresh.stops = done.concat(fresh.stops.filter(function (x) { return had.indexOf(same(x)) < 0; })); fresh.of = of; d[key] = fresh; A.save();
+    }
     return d[key];
   };
   Plan.nextStop = function (pid) { var pl = Plan.today(pid); for (var i = 0; i < pl.stops.length; i++) if (!pl.stops[i].done) return i; return -1; };

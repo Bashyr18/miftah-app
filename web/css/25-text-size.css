@@ -1,0 +1,97 @@
+/* ---------- larger text, set on the phone ----------
+   Android can show text up to twice the size. js/core/form.js multiplies every size by --tz (1 to 2), with .big-t from 1.25 and .huge-t from 1.6.
+   Reading text is always given the full size asked for. What changes is the room around it: rows become stacks, and boxes grow.
+   Only two things grow less, as Android itself does with text that is already large: headings, and the labels of the bars.
+   calc(20px/var(--tz)) means "20px as seen on the screen". Everything here must hold at 320 px wide, in both directions. */
+
+/* a drawing and a sheet of paper keep their own size: their words are placed to fit */
+:root{--tz:1}
+svg,.pp,.ppz,#printroot,.bk-paper,.pen-t{--tz:1}
+
+/* headings */
+html.big-t #app h1{font-size:calc(min(29px*var(--tz),12vw,46px)/var(--tz));line-height:1.18;overflow-wrap:break-word}
+html.big-t #app h2{font-size:calc(min(23px*var(--tz),10.4vw,38px)/var(--tz));line-height:1.22;overflow-wrap:break-word}
+html[lang=ar].big-t #app :is(h1,h2){line-height:1.45}
+
+/* the bars */
+html.big-t #app .nav a{font-size:calc(15.5px/var(--tz));line-height:1.15}
+html.big-t body[data-view=parent] .tabs{flex-wrap:wrap}
+html.big-t body[data-view=parent] .tabs .tab,html.big-t body[data-view=parent] .tabs .tab-more{flex:0 0 auto;min-width:0;padding:0 10px;font-size:calc(20px/var(--tz));white-space:nowrap}
+html.big-t body[data-view=parent] .tabs .tab-more .tab-l{overflow:visible}
+
+/* home: the buttons take their own line, then the name has the whole width */
+html.big-t .hs-top{z-index:3;margin-bottom:-46px;flex-wrap:wrap;background:linear-gradient(to bottom,rgba(20,9,4,.9),rgba(20,9,4,.72) 70%,transparent)}
+html.big-t .hs-top .topbtns{order:-1;margin-inline-start:auto}
+html.big-t .hs-top .hello{flex:1 0 100%}
+html.big-t .house .hello h1{white-space:normal}
+html.big-t .house .hs-top .dn{display:none}
+html.big-t .hs-now{background:linear-gradient(to top,rgba(20,9,4,.97),rgba(20,9,4,.84) calc(100% - 120px),transparent)}
+html.big-t .sec-h{flex-wrap:wrap}
+
+/* choices side by side: as many on a line as fit, never a word broken in the middle */
+html.big-t #app .segs:not(.wrap-sm,.st-pick,.mini){display:flex;flex-wrap:wrap}
+html.big-t #app .segs:not(.wrap-sm,.st-pick,.mini)>*{flex:1 1 auto;min-width:min-content;overflow-wrap:normal}
+html.huge-t body[data-view=parent] .card .segs.st-pick{grid-template-columns:minmax(0,1fr)}
+html.huge-t body[data-view=parent] .card .segs.wrap-sm{grid-template-columns:repeat(auto-fill,minmax(64px,1fr))}
+
+/* the number pad: the figure fills its key and stays inside it */
+html.big-t .pl.lx .pad button{font-size:calc(34px/var(--tz));line-height:1}
+
+/* rows with a picture or a figure at the side */
+html.huge-t #app .kitem{flex-wrap:wrap}
+html.huge-t #app .kitem .grow{flex:1 1 60%}
+html.huge-t #app .kgroup .keys-grid{grid-template-columns:repeat(auto-fill,minmax(128px,1fr))}
+html.big-t .keyt-p>.mapg,html.big-t .keyt-p>.mapg.two{font-size:calc(30px/var(--tz))}
+html.big-t div.keyt .mapg{font-size:calc(19px/var(--tz))}
+html.big-t #app .sr-n{white-space:normal;overflow:visible}
+html.huge-t #app .sr{grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"n n" "y c" "b b"}
+html.big-t body[data-view=parent] .bp-door{flex-wrap:wrap}
+html.big-t body[data-view=parent] .bp-door .grow{flex:1 1 200px}
+html.big-t .th h1{white-space:normal}
+html.big-t #app .fc .fc-n small{white-space:normal}
+html.big-t body[data-view=parent] .pl-day{width:auto;min-width:3.2ch;white-space:nowrap}
+html.huge-t .gu-minis{grid-template-columns:repeat(2,minmax(0,1fr))}
+
+/* a long word on a narrow line is divided as a book divides it, not wherever the line happens to end */
+html[lang=en].big-t #app{-webkit-hyphens:auto;hyphens:auto}
+html.big-t #app :is(bdi,[lang=ar],.ar-run,input,textarea,code,h1){-webkit-hyphens:manual;hyphens:manual}
+
+/* today's path: the minutes go under the words */
+html.big-t .pstop{flex-wrap:wrap}
+html.big-t .pstop .ptxt{flex:1 1 calc(100% - 90px)}
+html.big-t .pstop .pmin{flex:1 0 100%;padding-inline-start:72px;margin-top:-8px}
+html.big-t .dayprog small{flex:0 1 auto}
+
+/* the rooms: one to a row, wide enough for the name and what comes next */
+html.huge-t .rms{grid-template-columns:minmax(0,1fr)}
+html.huge-t .rms .portal{aspect-ratio:auto;min-height:230px;display:flex;align-items:flex-end}
+html.huge-t .rms .portal-t{position:relative;width:100%;padding-top:64px;box-sizing:border-box}
+html.huge-t .rms .portal::after{background:linear-gradient(to top,rgba(16,9,5,.94),rgba(16,9,5,.8) 45%,rgba(16,9,5,.3) 80%,rgba(16,9,5,.1))}
+
+html.big-t:not(.huge-t).f-compact .rms .portal b{font-size:calc(min(21px*var(--tz),6.2vw)/var(--tz))}
+
+/* the lab */
+html.big-t .lab-banner-row>*{flex:1 1 100%}
+html.big-t .lab-gallery .lab-filters .seg{flex:0 1 auto;white-space:normal}
+html.huge-t .lab-hero-card{grid-template-columns:minmax(0,1fr)}
+html.huge-t .lab-hero-body,html[dir=rtl].huge-t .lab-hero-body{padding:4px 16px 16px}
+html.big-t .lab-gallery>*,html.big-t .lab-gallery .lab-grid>*{min-width:0;max-width:100%}
+html.big-t #app .bk-h b{white-space:normal;font-size:calc(min(21px*var(--tz),32px)/var(--tz))}
+html.big-t .ch-lens{flex-wrap:wrap}
+html.big-t .ch-lens button{flex:1 1 auto;min-width:min-content}
+html.big-t #app :is(.ch-cs,.ch-cal-h) small{font-size:calc(min(13px*var(--tz),3.9vw)/var(--tz));white-space:nowrap}
+html[lang=ar].big-t #app :is(.ch-cs,.ch-cal-h) small{font-size:calc(min(13px*var(--tz),3.4vw)/var(--tz))}
+html.big-t body[data-view=parent] .bp-door b{font-size:calc(min(23px*var(--tz),36px)/var(--tz))}
+html.huge-t #app .fc .fc-k{grid-template-columns:minmax(0,1fr)!important}
+html.huge-t .kitem .kbox{font-size:calc(17px/var(--tz))!important}
+html.big-t #app .li:has(>.segs){flex-wrap:wrap}
+html.big-t #app .li:has(>.segs)>.grow{flex:1 0 100%}
+html.big-t body[data-view=parent] .wk7{grid-template-columns:repeat(4,minmax(0,1fr))}
+html.big-t body[data-view=parent] .wk7 .seg{overflow-wrap:normal}
+html.big-t #app .btn{white-space:normal;height:auto;padding-block:8px}
+html.big-t #app .ar-run.ar-short{white-space:normal;display:inline}
+html.huge-t .gu-day{grid-template-columns:minmax(0,1fr);gap:0}
+html.big-t #app .dv{line-height:1}
+html.big-t #app .fc .fc-n small{line-height:1.35}
+/* on its side the door is taller than the screen, so it scrolls with the page */
+@media (min-width:640px) and (max-height:500px){html.big-t .house .hs-door{position:relative}}

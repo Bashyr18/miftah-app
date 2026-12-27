@@ -39,7 +39,7 @@
   ]);
   Topic('a12k.oop', ['Inheritance and polymorphism', 'الوراثة وتعدد الأشكال'], 'plant', [['A class Shape has area(). Circle and Square inherit, and each answers area() in its own way. Calling code need not care which it holds. Prefer simple composition when the “is a” is doubtful.', 'للصنف Shape دالة area(). يرث Circle وSquare ولكل طريقته. والكود المستدعي لا يبالي أيهما.']], [
     [['Polymorphism means the same call:', 'تعدد الأشكال يعني أن الاستدعاء نفسه:'], ['Does the right thing for each type', 'يفعل المناسب لكل نوع'], ['Always crashes', 'ينهار دائمًا'], ['Runs twice', 'يعمل مرتين']],
-    function (r) { var a = r.int(2, 9), b = r.int(2, 9); return P(OUT, 'class S: def area(self): return ' + a + ' * ' + b + '; print(S().area())', a * b); }
+    function (r) { var a = r.int(2, 9), b = r.int(2, 9); return P(OUT, 'class Shape:\n    def area(self):\n        return 0\n\nclass Tile(Shape):\n    def area(self):\n        return ' + a + ' * ' + b + '\n\nprint(Tile().area())', a * b); }
   ]);
   Topic('a12k.bst', ['Binary search trees', 'أشجار البحث الثنائية'], 'tree', [['Left child smaller, right child larger. Search halves the tree at each step if it stays balanced, so log₂ n. Insert sorted data with no balancing, and it collapses into a list. In-order traversal gives sorted output.', 'الابن الأيسر أصغر والأيمن أكبر. البحث log₂ n إذا توازنت. والترتيب المسبق يحولها إلى قائمة.']], [
     function (r) { var k = r.int(3, 20); return P(['Comparisons in a balanced tree, about.', 'المقارنات تقريبًا.'], (Math.pow(2, k) - 1) + ' nodes', k); },

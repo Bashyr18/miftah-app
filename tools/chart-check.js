@@ -16,12 +16,12 @@ function cleanHtml(html, label) {
 function buildState(lang) {
   const y = 2026;
   const profiles = [
-    { id: 'empty', name: 'Empty', by: y - 9, bm: 1, g: 'f', hue: 'gold', since: '2026-12-20' },
-    { id: 'sparse', name: 'Sparse', by: y - 9, bm: 1, g: 'm', hue: 'teal', since: '2026-12-20' },
-    { id: 'partial', name: 'Partial', by: y - 10, bm: 1, g: 'f', hue: 'emerald', since: '2026-10-01' },
-    { id: 'fading', name: 'Fading', by: y - 10, bm: 1, g: 'm', hue: 'rose', since: '2026-09-01' },
-    { id: 'fullyear', name: 'FullYear', by: y - 14, bm: 1, g: 'f', hue: 'sapphire', since: '2025-12-01' },
-    { id: 'complete', name: 'Complete', by: y - 6, bm: 1, g: 'm', hue: 'amber', since: '2026-01-01' }
+    { id: 'empty', name: 'Empty', by: y - 9, bm: 1, bk: 1, g: 'f', hue: 'gold', since: '2026-12-20' },
+    { id: 'sparse', name: 'Sparse', by: y - 9, bm: 1, bk: 1, g: 'm', hue: 'teal', since: '2026-12-20' },
+    { id: 'partial', name: 'Partial', by: y - 10, bm: 1, bk: 1, g: 'f', hue: 'emerald', since: '2026-10-01' },
+    { id: 'fading', name: 'Fading', by: y - 10, bm: 1, bk: 1, g: 'm', hue: 'rose', since: '2026-09-01' },
+    { id: 'fullyear', name: 'FullYear', by: y - 14, bm: 1, bk: 1, g: 'f', hue: 'sapphire', since: '2025-12-01' },
+    { id: 'complete', name: 'Complete', by: y - 6, bm: 1, bk: 1, g: 'm', hue: 'amber', since: '2026-01-01' }
   ];
   return { lang, theme: 'light', motion: 'on', cur: 'partial', profiles, data: {}, books: [] };
 }

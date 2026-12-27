@@ -10,6 +10,8 @@
   function en(x, y, w, h, html, s, o) { o = o || {}; return para(x, y, w, h, '', s, { html: '<div dir="ltr" style="text-align:' + (o.a || 'left') + ';font-family:Quicksand,sans-serif;line-height:' + (o.lh || 1.35) + ';font-weight:' + (o.b || 600) + ';color:' + (o.f || INK) + '">' + html + '</div>' }); }
   function word(x, y, t, s, o) { o = o || {}; return '<text x="' + x + '" y="' + y + '" font-family="Quicksand,sans-serif" font-weight="700" font-size="' + s + '" fill="' + (o.f || INK) + '" text-anchor="' + (o.a || 'middle') + '" direction="ltr">' + esc(t) + '</text>'; }
   var rowsOf = function (t, w, s) { return t.split('/').reduce(function (a, q) { return a + Math.max(1, Math.ceil(q.trim().length * s * .53 / w)); }, 0); }, lines = function (t) { return esc(t).split('/').map(function (q) { return q.trim() || '&#160;'; }).join('<br/>'); };
+  /* the same, saying where typed answers go */
+  var typed = function (h, parts, f) { var t = pair(h, f); t.parts = parts; return t; };
   var pair = function (o, f) { return { h: o, bg: function () { return f(false); }, key: function () { return f(true); } }; };
 
   /* a heading that starts at the edge where reading starts */
@@ -28,7 +30,7 @@
     });
   };
   /* add a silent e: o.r: [[short word, clue for the long one]] */
-  T.adde = function (o) { var rh = 190; return pair(o.r.length * rh, function (key) { return o.r.map(function (q, i) { var y = i * rh; return rect(3, y + 4, 994, rh - 14) + word(150, y + 112, q[0], 74) + word(330, y + 108, '+ e', 46, { f: GO }) + rect(430, y + 34, 270, 116, { r: 12, s: INK }) + (key ? word(565, y + 114, q[0] + 'e', 74, { f: KEY }) : '') + para(720, y + 44, 262, 130, two(q[1]), 30, { b: 600 }); }).join(''); }); };
+  T.adde = function (o) { var rh = 190; return typed(o.r.length * rh, function () { return o.r.map(function (q, i) { return { id: 'e' + i, q: q[0] + ' + e. ' + L(two(q[1])), x: 444, y: i * rh + 50, w: 244, h: 88, short: true }; }); }, function (key) { return o.r.map(function (q, i) { var y = i * rh; return rect(3, y + 4, 994, rh - 14) + word(150, y + 112, q[0], 74) + word(330, y + 108, '+ e', 46, { f: GO }) + rect(430, y + 34, 270, 116, { r: 12, s: INK }) + (key ? word(565, y + 114, q[0] + 'e', 74, { f: KEY }) : '') + para(720, y + 44, 262, 130, two(q[1]), 30, { b: 600 }); }).join(''); }); };
   /* a word to learn by eye: the odd part in red. o.r: [['c[o]me', 'Please _ here.', what goes in the gap]] */
   T.look = function (o) {
     var rh = 270; return pair(o.r.length * rh, function (key) {
@@ -38,7 +40,7 @@
   /* sentences to put right or to change: o.r: [[as it stands, as it could be]], o.n lines to write on */
   T.mend = function (o) {
     var g = gap(), s = A.stage() <= 1 ? 46 : 34, n = o.n || 1, at = [], y = 0; o.r.forEach(function (q) { var t = rowsOf(q[0], 940, s) * s * 1.35 + 26, w = Math.max(n, rowsOf(q[1], 940, s)) * g + 20; at.push([y, t]); y += t + w + 22; });
-    return pair(y, function (key) { return o.r.map(function (q, i) { var a = at[i], h = (at[i + 1] ? at[i + 1][0] : y) - a[0] - 12, k = Math.round((h - a[1] - 14) / g); return rect(3, a[0] + 3, 994, h) + rect(3, a[0] + 3, 994, a[1], { f: '#f8f1df' }) + en(28, a[0] + 14, 950, a[1], lines(q[0]), s) + rules(28, a[0] + a[1], 944, k, g) + (key ? en(28, a[0] + a[1] + g / 2 - 7 - s * .35, 950, h - a[1], lines(q[1]), s, { f: KEY, lh: g / s }) : ''); }).join(''); });
+    return typed(y, function () { return o.r.map(function (q, i) { var a = at[i], h = (at[i + 1] ? at[i + 1][0] : y) - a[0] - 12; return { id: 'm' + i, q: q[0], x: 34, y: a[0] + a[1] + 10, w: 930, h: h - a[1] - 22 }; }); }, function (key) { return o.r.map(function (q, i) { var a = at[i], h = (at[i + 1] ? at[i + 1][0] : y) - a[0] - 12, k = Math.round((h - a[1] - 14) / g); return rect(3, a[0] + 3, 994, h) + rect(3, a[0] + 3, 994, a[1], { f: '#f8f1df' }) + en(28, a[0] + 14, 950, a[1], lines(q[0]), s) + rules(28, a[0] + a[1], 944, k, g) + (key ? en(28, a[0] + a[1] + g / 2 - 7 - s * .35, 950, h - a[1], lines(q[1]), s, { f: KEY, lh: g / s }) : ''); }).join(''); });
   };
   /* English sentences with one word missing. o.r: [['Turn on the _.', 'light']], o.bank: true shows the words */
   T.gaps = function (o) {
@@ -52,15 +54,17 @@
   T.cells = function (o) {
     var n = o.c.length, w = o.w || o.c.map(function () { return 994 / n; }), rh = o.rh || 130, hh = 84, h = hh + o.r.length * rh + 6; function draw(key) {
       var b = '<rect x="3" y="3" width="994" height="' + hh + '" rx="18" fill="#f3e9d2"/>', x = 3; o.c.forEach(function (t, i) { b += para(x + 8, 22, w[i] - 16, 60, two(t), 28, { a: 'center' }); if (i) b += line(x, 3, x, h - 3, LN, 2.5); o.r.forEach(function (r, j) { var y = hh + j * rh, v = r[i] || (key && o.k ? o.k[j][i] : ''); if (!i && j) b += line(3, y, 997, y); if (v) b += /[\u0621-\u064a]/.test(v) ? text(x + w[i] / 2, y + rh / 2 + 12, v, 38, { f: r[i] ? INK : KEY }) : en(x + 16, y + 20, w[i] - 26, rh - 20, esc(v), o.s || 34, { f: r[i] ? INK : KEY }); }); x += w[i]; }); return b + rect(3, 3, 994, h - 6);
-    } var t = { h: h, bg: function () { return draw(false); } }; if (o.k) t.key = function () { return draw(true); }; return t;
+    } var t = { h: h, bg: function () { return draw(false); } }; if (o.k) t.key = function () { return draw(true); };
+    t.parts = function () { var out = []; o.r.forEach(function (r, j) { var x = 3; r.forEach(function (v, i) { if (!v) out.push({ id: 'r' + j + 'c' + i, g: r[0] || L(['Row ', 'الصف ']) + A.num(j + 1), q: L(two(o.c[i])), x: x + 14, y: hh + j * rh + 14, w: w[i] - 26, h: rh - 24 }); x += w[i]; }); }); return out; };
+    return t;
   };
   /* a passage to write on, wide between the lines, then questions. o.t the passage, o.k the passage marked (html), o.q: [[question, lines]] */
   T.mark = function (o) {
     var s = o.s || 34, lh = o.lh || 1.95, th = rowsOf(o.t, 900, s) * s * lh + 46, g = gap(), y = th + 14, at = o.q.map(function (q) { var a = y; y += 56 + q[1] * g + 16; return a; }); function draw(key) { return rect(3, 3, 994, th, { f: '#fffaf0', s: '#d9c08a' }) + en(40, 18, 920, th - 20, key ? o.k : lines(o.t), s, { lh: lh }) + o.q.map(function (q, i) { return head(16, at[i] + 40, q[0]) + rules(16, at[i] + 50, 968, q[1], g); }).join(''); }
-    var t = { h: y, bg: function () { return draw(false); } }; if (o.k) t.key = function () { return draw(true); }; return t;
+    var t = { h: y, bg: function () { return draw(false); }, parts: function () { return o.q.map(function (q, i) { return { id: 'q' + i, q: L(two(q[0])), x: 26, y: at[i] + 62, w: 940, h: q[1] * g - 14 }; }); }, about: function () { return o.t; } }; if (o.k) t.key = function () { return draw(true); }; return t;
   };
   /* sentences that somebody has begun. o.s: [[beginning, lines]] */
-  T.begin = function (o) { var g = gap(), y = 0, at = o.s.map(function (q) { var a = y; y += 70 + q[1] * g + 14; return a; }); return { h: y, bg: function () { return o.s.map(function (q, i) { return en(16, at[i] + 14, 970, 60, esc(q[0]), 38, { f: GO, b: 700 }) + rules(16, at[i] + 62, 968, q[1], g); }).join(''); } }; };
+  T.begin = function (o) { var g = gap(), y = 0, at = o.s.map(function (q) { var a = y; y += 70 + q[1] * g + 14; return a; }); return { h: y, parts: function () { return o.s.map(function (q, i) { return { id: 'n' + i, q: q[0], x: 26, y: at[i] + 74, w: 940, h: q[1] * g - 14 }; }); }, bg: function () { return o.s.map(function (q, i) { return en(16, at[i] + 14, 970, 60, esc(q[0]), 38, { f: GO, b: 700 }) + rules(16, at[i] + 62, 968, q[1], g); }).join(''); } }; };
   var hi = function (t, c) { return '<span style="background:' + (c || '#f6d98c') + ';border-radius:6px">' + t + '</span>'; };
 
   /* ---------- first sounds ---------- */

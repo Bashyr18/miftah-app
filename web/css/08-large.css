@@ -8,6 +8,9 @@
 /* ---------- medium: a foldable's inner screen, a small tablet upright ---------- */
 html.f-medium:not(.is-desk) .wrap,html.f-expanded:not(.is-desk) .wrap{max-width:none;padding-inline:clamp(20px,4vw,40px)}
 html.f-medium:not(.is-desk) .ph,html.f-expanded:not(.is-desk) .ph{padding-inline:clamp(20px,4vw,40px)}
+/* the line under a page's name starts where the page itself does */
+html.f-medium:not(.is-desk) body[data-view=parent] .page-intro,html.f-expanded:not(.is-desk) body[data-view=parent] .page-intro{max-width:none;padding-inline:max(clamp(20px,4vw,40px),calc((100% - 1180px) / 2 + 40px))}
+html.f-expanded:not(.is-desk) body[data-view=parent] .ph.h-gold{padding-inline:max(clamp(20px,4vw,40px),calc((100% - 1180px) / 2 + 40px))}
 /* grown-up pages made of cards: deterministic two-column grid (never scrambles tab order) */
 html.f-medium:not(.is-desk) body[data-view=parent] .wrap:has(> .card + .card):not(:has(> .dcols)),
 html.f-expanded:not(.is-desk) body[data-view=parent] .wrap:has(> .card + .card):not(:has(> .dcols)){display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;align-items:start}

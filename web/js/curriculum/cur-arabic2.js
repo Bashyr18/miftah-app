@@ -11,7 +11,7 @@
       return { k: 'choice', p: ['Which picture is this word?', 'أي صورة تناسب هذه الكلمة؟'], qHtml: word(x[0]), cols: 3, artSize: 62, shuffle: true, err: 'understanding', listen: function () { Voice.say(x[0], { lang: 'ar' }); }, o: [{ art: x[2], ok: true }].concat(o.map(function (y) { return { art: y[2] }; })) };
     }
     function toWord(r) {
-      var x = r.pick(rows), o = r.shuffle(rows.filter(function (y) { return y !== x; })).slice(0, 2), h = function (w) { return '<span dir="rtl" lang="ar" style="font-family:var(--ar,Amiri),serif;font-size:28px">' + w + '</span>'; };
+      var x = r.pick(rows), o = r.shuffle(rows.filter(function (y) { return y !== x; })).slice(0, 2), h = function (w) { return '<span dir="rtl" lang="ar" style="font-family:var(--ar,Amiri),serif;font-size:calc(28px*min(var(--tz,1),1.4))">' + w + '</span>'; };
       return { k: 'choice', p: ['What is this in Arabic?', 'ما اسم هذا بالعربية؟'], qArt: x[2], cols: 1, shuffle: true, err: 'understanding', o: [{ html: h(x[0]), t: x[0], ok: true }].concat(o.map(function (y) { return { html: h(y[0]), t: y[0] }; })) };
     }
     C.add(id, {

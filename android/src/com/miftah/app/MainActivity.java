@@ -72,7 +72,7 @@ public class MainActivity extends Activity {
     private FrameLayout root;
     private boolean loaded;
     private volatile boolean ready;
-    private String pendingRoute, pendingExport, pendingFamily;
+    private String pendingRoute, pendingExport;
     private Uri pendingImport;
     private android.webkit.ValueCallback<Uri[]> pendingFileCb;
     private final java.util.concurrent.atomic.AtomicLong audioGen = new java.util.concurrent.atomic.AtomicLong(0);
@@ -129,7 +129,7 @@ public class MainActivity extends Activity {
         s.setMediaPlaybackRequiresUserGesture(false);   /* a recitation must be able to begin as a lesson step opens */
         s.setSupportMultipleWindows(false);
         s.setJavaScriptCanOpenWindowsAutomatically(false);
-        s.setTextZoom(Math.round(Math.max(1f, Math.min(2f, getResources().getConfiguration().fontScale)) * 100));
+        s.setTextZoom(100);   /* the page enlarges its own text (js/core/form.js), so that diagrams and printed pages keep their size */
         s.setUseWideViewPort(true);    /* the page's viewport is honoured: on a tablet it lays out a little smaller and is shown larger (js/core/form.js) */
         s.setLoadWithOverviewMode(false);
         s.setSupportZoom(true);
@@ -192,6 +192,7 @@ public class MainActivity extends Activity {
         if (saved == null) web.loadUrl(URL + (route != null ? route : ""));
         else web.restoreState(saved);
         Reminder.schedule(this);
+        new Thread(() -> FamilyFiles.tidy(getFilesDir(), getCacheDir(), System.currentTimeMillis())).start();
     }
 
     private static boolean simHost(String h) {
@@ -217,20 +218,36 @@ public class MainActivity extends Activity {
             try {
                 String type = getContentResolver().getType(uri); if (type == null) type = "";
                 String kind = type.startsWith("video/") ? "video" : type.startsWith("audio/") ? "audio" : type.startsWith("image/") ? "image" : type.contains("html") ? "html" : null;
-                if (kind == null) { ui.post(() -> toast("That kind of file cannot be used")); return; }
+                if (kind == null) { notRead("kind"); return; }
                 String name = "file";
                 try (android.database.Cursor c = getContentResolver().query(uri, null, null, null, null)) {
                     if (c != null && c.moveToFirst()) { int ix = c.getColumnIndex(android.provider.OpenableColumns.DISPLAY_NAME); if (ix >= 0) name = c.getString(ix); }
                 }
-                String ext = android.webkit.MimeTypeMap.getSingleton().getExtensionFromMimeType(type); if (ext == null) ext = "bin";
+                String ext = android.webkit.MimeTypeMap.getSingleton().getExtensionFromMimeType(type);
+                if (ext == null || !FamilyFiles.mediaName("m." + ext)) ext = FamilyFiles.ext(name);
+                if (!FamilyFiles.mediaName("m." + ext)) { notRead("kind"); return; }   /* one no other device of the family could open either */
                 String ref = "m" + Long.toString(System.currentTimeMillis(), 36) + "." + ext;
-                try (java.io.InputStream in = getContentResolver().openInputStream(uri); java.io.OutputStream out = new java.io.FileOutputStream(new File(mediaDir(), ref))) {
-                    byte[] b = new byte[65536]; int n; while ((n = in.read(b)) > 0) out.write(b, 0, n);
-                }
+                File tmp = new File(mediaDir(), ref + ".tmp");
+                try (java.io.InputStream in = getContentResolver().openInputStream(uri); FileOutputStream out = new FileOutputStream(tmp)) {
+                    byte[] b = new byte[65536]; int n; long total = 0;
+                    while ((n = in.read(b)) > 0) { total += n; if (total > FamilyFiles.MAX_FILE) { tmp.delete(); notRead("big"); return; } out.write(b, 0, n); }
+                    out.getFD().sync();
+                } catch (Exception e) { boolean full = mediaDir().getUsableSpace() < 1024 * 1024; tmp.delete(); notRead(full ? "space" : "copy"); return; }
+                if (!tmp.renameTo(new File(mediaDir(), ref))) { tmp.delete(); notRead("copy"); return; }
                 final String fk = kind, fn = name;
                 ui.post(() -> js("__native.onMediaPicked(" + JSONObject.quote(ref) + "," + JSONObject.quote(fk) + "," + JSONObject.quote(fn) + ")"));
-            } catch (Exception e) { ui.post(() -> toast("That file could not be copied")); }
+            } catch (Exception e) { notRead("copy"); }
         }).start();
+    }
+    private FamilyFiles files() { return new FamilyFiles(getFilesDir()); }
+    /* the page says it, in the family's language */
+    private void notRead(String why) { ui.post(() -> js("window.__native.onImportFailed&&__native.onImportFailed(" + JSONObject.quote(why) + ")")); }
+    private void exported(boolean ok, String name, FamilyFiles.Packed p, String why, boolean shared) {
+        try {
+            JSONObject o = new JSONObject().put("family", 1).put("name", name);
+            if (p != null) o.put("files", p.files).put("bytes", p.bytes); if (why != null) o.put("why", why); if (shared) o.put("shared", 1);
+            ui.post(() -> js("__native.onExported&&__native.onExported(" + ok + "," + o + ")"));
+        } catch (org.json.JSONException ignored) { }
     }
     private WebResourceResponse mediaFile(String path) {
         try {
@@ -455,11 +472,12 @@ public class MainActivity extends Activity {
     /* END_APK */private String buildAndroidBridgeShim() {
         return "(function(){'use strict';"
             + "if(window.top!==window||location.origin!=='https://" + HOST + "'||!window.__miftahGate)return;"
+            + "window.__textScale=" + Math.max(1f, Math.min(2f, getResources().getConfiguration().fontScale)) + ";"
             + "var tok=" + JSONObject.quote(bridgeToken) + ",g=window.__miftahGate;try{delete window.__miftahGate;}catch(e){}"
-            + "var names=['ready','saveState','loadState','saveRestorePoint','loadRestorePoint'," /* APK_ONLY */ + "'updateCheck','updateInstall'," /* END_APK */ + "'version','haptic','lastTheme','rememberTheme','setSystemBars',"
+            + "var names=['ready','saveState','loadState','saveRestorePoint','loadRestorePoint','spares','spare','keepDamaged','loadDamaged'," /* APK_ONLY */ + "'updateCheck','updateInstall'," /* END_APK */ + "'version','haptic','lastTheme','rememberTheme','setSystemBars',"
             + "'speak','speakLangs','openVoiceSettings','speakStop','recStart','micAllowed','openAppSettings','recStop','audioKeep','audioStats','audioClear',"
-            + "'voiceList','sync','requestNotifications','pinWidget','exportFile','shareFamily','shareImage','shareChallenge','exportFamily','printPage',"
-            + "'mediaPickType','mediaPick','mediaDelete','importFile','finishImport','lanInfo','lanFind','lanPair','lanSync','lanForget','lanProbe','openUrl'];"
+            + "'voiceList','fileList','keepFiles','eraseAside','sync','requestNotifications','pinWidget','exportFile','shareFamily','shareImage','shareChallenge','exportFamily','printPage',"
+            + "'mediaPickType','mediaPick','mediaDelete','importFile','finishImport','lanInfo','lanFind','lanPair','lanSync','lanFiles','lanForget','lanProbe','openUrl'];"
             + "var B={};names.forEach(function(n){B[n]=function(){try{var o=JSON.parse(g.call(tok,n,JSON.stringify(Array.prototype.slice.call(arguments))));return 'r' in o?o.r:undefined;}catch(e){return undefined;}};});"
             + (/* APK_ONLY */canSideloadUpdate() ? "" : /* END_APK */"window.MIFTAH_PLAY=true;" /* APK_ONLY */ + "delete B.updateCheck;delete B.updateInstall;" /* END_APK */)
             + "window.AndroidBridge=B;})();";
@@ -622,22 +640,31 @@ public class MainActivity extends Activity {
     /* END_APK */private void toast(String s) { ui.post(() -> Toast.makeText(this, s, Toast.LENGTH_SHORT).show()); }
 
     /* ---------- the device voice ---------- */
-    private void ensureTts(Runnable then) {
+    private void spoken(int n) { js("__native.onSpeakEnd&&__native.onSpeakEnd(" + n + ")"); }
+    private static int spokenId(String id) { try { return Integer.parseInt(id.substring(1)); } catch (Exception e) { return 0; } }
+    /* all of this runs on the main thread. What is asked for while the voice is still starting waits for it, the latest only */
+    private Runnable ttsThen;
+    private int ttsWait;
+    private void ensureTts(int n, Runnable then) {
         if (tts != null && ttsReady) { then.run(); return; }
+        if (n > 0 || ttsThen == null) { if (ttsWait > 0) spoken(ttsWait); ttsThen = then; ttsWait = n; }
         if (tts == null) {
-            tts = new TextToSpeech(getApplicationContext(), status -> {
+            tts = new TextToSpeech(getApplicationContext(), status -> ui.post(() -> {
+                if (tts == null) return;
+                Runnable next = ttsThen; int wait = ttsWait; ttsThen = null; ttsWait = 0;
                 ttsReady = status == TextToSpeech.SUCCESS;
                 if (ttsReady) {
                     tts.setOnUtteranceProgressListener(new UtteranceProgressListener() {
                         @Override public void onStart(String id) { }
-                        @Override public void onDone(String id) { js("__native.onSpeakEnd&&__native.onSpeakEnd()"); }
-                        @Override public void onError(String id) { js("__native.onSpeakEnd&&__native.onSpeakEnd()"); }
+                        @Override public void onDone(String id) { spoken(spokenId(id)); }
+                        @Override public void onError(String id) { spoken(spokenId(id)); }
+                        @Override public void onStop(String id, boolean interrupted) { spoken(spokenId(id)); }
                     });
                     ttsLangs = ttsLangsNow();
                     js("__native.onSpeakLangs&&__native.onSpeakLangs()");
-                    then.run();
-                } else js("__native.onSpeakEnd&&__native.onSpeakEnd()");
-            });
+                    if (next != null) next.run();
+                } else { try { tts.shutdown(); } catch (Exception ignored) { } tts = null; if (wait > 0) spoken(wait); }
+            }));
         }
     }
     /* asked afresh each time, so a voice the parent has just added in the phone's settings counts at once */
@@ -649,17 +676,17 @@ public class MainActivity extends Activity {
         } catch (Exception ignored) { }
         return l;
     }
-    private void speakNow(String text, String lang, float rate) {
-        ensureTts(() -> {
+    private void speakNow(String text, String lang, float rate, int n) {
+        ensureTts(n, () -> {
             Locale l = "ar".equals(lang) ? new Locale("ar") : Locale.UK;
             int ok = tts.isLanguageAvailable(l);
             if (ok < TextToSpeech.LANG_AVAILABLE && !"ar".equals(lang)) { l = Locale.US; ok = tts.isLanguageAvailable(l); }
-            if (ok < TextToSpeech.LANG_AVAILABLE) { js("__native.onSpeakEnd&&__native.onSpeakEnd()"); return; }
+            if (ok < TextToSpeech.LANG_AVAILABLE) { spoken(n); return; }
             if (!lang.equals(ttsLang)) { tts.setLanguage(l); ttsLang = lang; }
             tts.setSpeechRate(Math.max(.6f, Math.min(1.3f, rate * .92f)));
             tts.setPitch(1.05f);
             Bundle b = new Bundle(); b.putInt(TextToSpeech.Engine.KEY_PARAM_STREAM, android.media.AudioManager.STREAM_MUSIC);
-            tts.speak(text, TextToSpeech.QUEUE_FLUSH, b, "m" + System.currentTimeMillis());
+            if (tts.speak(text, TextToSpeech.QUEUE_FLUSH, b, "m" + n) != TextToSpeech.SUCCESS) spoken(n);
         });
     }
 
@@ -743,46 +770,33 @@ public class MainActivity extends Activity {
             pendingExport = null;
             js("__native.onExported&&__native.onExported(" + ok + ")");
         } else if (req == REQ_FAMILY) {
-            final String json = pendingFamily; pendingFamily = null;
-            if (code == RESULT_OK && u != null && json != null) { toast("Saving…"); new Thread(() -> writeFamily(u, json)).start(); }
-            else js("__native.onExported&&__native.onExported(false)");
+            final String[] ask = pendingFamily; pendingFamily = null;
+            if (code == RESULT_OK && u != null && ask != null) { js("__native.onExporting&&__native.onExporting()"); new Thread(() -> writeFamily(u, ask)).start(); }
+            else exported(false, ask == null ? "" : ask[0], null, "no", false);
         } else if ((req == REQ_IMPORT || req == REQ_RESTORE) && code == RESULT_OK && u != null) {
             new Thread(() -> readImport(u, req == REQ_IMPORT, req == REQ_RESTORE)).start();
         }
     }
 
     /* ---------- the family file: the record, with photos, videos, simulations and voice recordings ---------- */
-    private void addFiles(java.util.zip.ZipOutputStream z, File dir, String prefix) throws IOException {
-        File[] fs = dir.listFiles(); if (fs == null) return; byte[] b = new byte[65536];
-        for (File f : fs) {
-            if (!f.isFile() || f.getName().endsWith(".tmp")) continue;
-            java.util.zip.ZipEntry e = new java.util.zip.ZipEntry(prefix + f.getName()); z.putNextEntry(e);
-            try (InputStream in = new FileInputStream(f)) { int n; while ((n = in.read(b)) > 0) z.write(b, 0, n); }
-            z.closeEntry();
-        }
-    }
-    private void packFamily(OutputStream os, String json) throws IOException {
-        try (java.util.zip.ZipOutputStream z = new java.util.zip.ZipOutputStream(os)) {
-            z.putNextEntry(new java.util.zip.ZipEntry("family.json")); z.write(json.getBytes(StandardCharsets.UTF_8)); z.closeEntry();
-            addFiles(z, mediaDir(), "media/"); addFiles(z, voiceDir(), "voice/");
-        }
-    }
-    private void writeFamily(Uri u, String json) {
-        boolean ok = false;
-        File draft = null;
+    /* what was asked for: the name, the record, the files the record uses, and where to put them */
+    private String[] pendingFamily;
+    private void writeFamily(Uri u, String[] ask) {
+        File draft = null; FamilyFiles.Packed p = null; String why = null;
         try {
             draft = File.createTempFile("family-export-", ".zip", getCacheDir());
-            packFamily(new FileOutputStream(draft), json);
-            try (java.util.zip.ZipFile zip = new java.util.zip.ZipFile(draft)) {
-                if (zip.getEntry("family.json") == null) throw new IOException("Missing family record");
-            }
+            p = files().pack(draft, ask[1], new JSONObject(ask[2]));
             try (InputStream in = new FileInputStream(draft); OutputStream out = getContentResolver().openOutputStream(u, "wt")) {
-                if (copyCapped(in, out, draft.length()) != draft.length()) throw new IOException("Incomplete export");
-            }
-            ok = true;
-        } catch (Exception ignored) { }
+                if (copyCapped(in, out, draft.length()) != draft.length()) throw new FamilyFiles.Problem("write");
+            } catch (FamilyFiles.Problem e) { throw e; } catch (Exception e) { throw new FamilyFiles.Problem("write"); }
+            /* read back from where the parent put it: a full card or a broken connection is found now, not on the day it is needed */
+            try (InputStream a = new java.io.BufferedInputStream(new FileInputStream(draft)); InputStream b = getContentResolver().openInputStream(u)) {
+                if (b == null || !FamilyFiles.same(a, b)) throw new FamilyFiles.Problem("check");
+            } catch (FamilyFiles.Problem e) { throw e; } catch (Exception e) { throw new FamilyFiles.Problem("check"); }
+        } catch (FamilyFiles.Problem e) { why = e.getMessage(); } catch (Exception | OutOfMemoryError e) { why = "write"; }
         finally { if (draft != null) draft.delete(); }
-        final boolean done = ok; ui.post(() -> js("__native.onExported&&__native.onExported(" + done + ")"));
+        if (why != null) try { android.provider.DocumentsContract.deleteDocument(getContentResolver(), u); } catch (Exception ignored) { }   /* never leave a broken one behind */
+        exported(why == null, ask[0], p, why, false);
     }
     /* the family file arrives from another device: tapped in a chat, or shared straight to this app */
     private boolean takeFamilyFile(Intent i) {
@@ -793,17 +807,6 @@ public class MainActivity extends Activity {
         if (loaded) { final Uri fu = u; new Thread(() -> readImport(fu, true, false)).start(); } else pendingImport = u;
         return true;
     }
-    private static boolean allowedMediaName(String n) {
-        if (n == null || n.isEmpty() || n.length() > 120 || n.contains("/") || n.contains("\\") || n.contains("..")) return false;
-        int dot = n.lastIndexOf('.'); if (dot <= 0) return false;
-        String e = n.substring(dot + 1).toLowerCase(Locale.US);
-        return e.equals("mp4") || e.equals("webm") || e.equals("mov") || e.equals("m4v") || e.equals("mkv")
-            || e.equals("mp3") || e.equals("m4a") || e.equals("ogg") || e.equals("opus") || e.equals("wav") || e.equals("aac")
-            || e.equals("png") || e.equals("jpg") || e.equals("jpeg") || e.equals("webp") || e.equals("gif") || e.equals("bmp")
-            || e.equals("html") || e.equals("htm");
-    }
-    private static final long MAX_FAMILY_ASSETS = 500L * 1024 * 1024;
-    private static final int MAX_FAMILY_JSON = 30_000_000;
     private static final java.util.concurrent.atomic.AtomicLong IMPORT_SEQ = new java.util.concurrent.atomic.AtomicLong();
     private static final class FamilyStage {
         final long id;
@@ -845,14 +848,14 @@ public class MainActivity extends Activity {
         byte[] buf = new byte[65536]; int n; long total = 0;
         while ((n = in.read(buf)) > 0) {
             total += n;
-            if (total > max) throw new IOException("File exceeds the import limit");
+            if (total > max) throw new FamilyFiles.Problem("size");
             out.write(buf, 0, n);
         }
         return total;
     }
     private static String importText(InputStream in) throws IOException {
         java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream();
-        copyCapped(in, out, MAX_FAMILY_JSON);
+        copyCapped(in, out, FamilyFiles.MAX_RECORD);
         String text = out.toString("UTF-8");
         return text.startsWith("\uFEFF") ? text.substring(1) : text;
     }
@@ -862,15 +865,15 @@ public class MainActivity extends Activity {
             is.mark(4); int a = is.read(), b = is.read(); is.reset();
             String json;
             if (a == 'P' && b == 'K') {
-                if (restore) throw new IOException("Use a JSON backup for restore");
+                if (restore) throw new FamilyFiles.Problem("zip");
                 long id = System.currentTimeMillis() * 1000 + IMPORT_SEQ.getAndIncrement() % 1000;
                 File dir = new File(getCacheDir(), "family-stage-" + id);
                 if (!dir.mkdir()) throw new IOException("Cannot stage family file");
                 stage = new FamilyStage(id, dir);
                 File archive = new File(dir, "package.zip");
-                try (FileOutputStream out = new FileOutputStream(archive)) { copyCapped(is, out, MAX_FAMILY_ASSETS + MAX_FAMILY_JSON); }
+                try (FileOutputStream out = new FileOutputStream(archive)) { copyCapped(is, out, FamilyFiles.MAX_FAMILY + FamilyFiles.MAX_RECORD); }
                 try (java.util.zip.ZipFile zip = new java.util.zip.ZipFile(archive)) {
-                    if (zip.size() > 5000) throw new IOException("Too many entries");
+                    if (zip.size() > FamilyFiles.MAX_FILES) throw new FamilyFiles.Problem("size");
                     java.util.zip.ZipEntry record = zip.getEntry("family.json");
                     boolean family = record != null;
                     if (!family) record = zip.getEntry("challenge.json");
@@ -888,13 +891,14 @@ public class MainActivity extends Activity {
                             if ((!media && !voice) || entry.isDirectory()) continue;
                             String leaf = name.substring(6);
                             /* an attachment this device cannot use is left out, as before; the rest of the family still joins */
-                            if (media ? !allowedMediaName(leaf) : (!safeKey(leaf) || !leaf.toLowerCase(Locale.US).endsWith(".m4a"))) continue;
+                            if (media ? !FamilyFiles.mediaName(leaf) : (!safeKey(leaf) || !leaf.toLowerCase(Locale.US).endsWith(".m4a"))) continue;
                             if (!seen.add(name.toLowerCase(Locale.US))) throw new IOException("Duplicate attachment");
                             File dst = new File(media ? mediaDir() : voiceDir(), leaf);
                             long size = entry.getSize();
-                            if (size < 0 || size > MAX_FAMILY_ASSETS - total) throw new IOException("Family archive is too large");
+                            if (size < 0 || size > FamilyFiles.MAX_FAMILY - total) throw new FamilyFiles.Problem("size");
                             total += size;
                             if (dst.exists()) continue;
+                            if (size > dir.getUsableSpace()) throw new FamilyFiles.Problem("space");
                             File tmp = new File(dir, "file-" + stage.files.size());
                             java.util.zip.CRC32 crc = new java.util.zip.CRC32();
                             try (InputStream source = zip.getInputStream(entry); java.util.zip.CheckedInputStream in = new java.util.zip.CheckedInputStream(source, crc); FileOutputStream out = new FileOutputStream(tmp)) {
@@ -920,7 +924,8 @@ public class MainActivity extends Activity {
             } else json = importText(is);
             final String text = json;
             ui.post(() -> js("__native.onImport(" + JSONObject.quote(text) + ",false," + shared + ",0,0)"));
-        } catch (Exception e) { ui.post(() -> toast("Could not read that file")); }
+        } catch (FamilyFiles.Problem e) { notRead(e.getMessage()); }
+        catch (Exception | OutOfMemoryError e) { notRead(getCacheDir().getUsableSpace() < 1024 * 1024 ? "space" : "read"); }
         finally { if (stage != null) stage.clear(); }
     }
 
@@ -949,7 +954,7 @@ public class MainActivity extends Activity {
         StateWrite request = pendingSave.getAndSet(null);
         if (request == null) return;
         byte[] bytes = request.json.getBytes(StandardCharsets.UTF_8);
-        if (!writeRecord(files, "state.json", bytes)) { request.onFailure.run(); return; }
+        if (bytes.length > FamilyFiles.MAX_RECORD || !writeRecord(files, "state.json", bytes)) { request.onFailure.run(); return; }
         request.onSuccess.run();
         try {
             File dir = new File(files, "daily"); dir.mkdirs();
@@ -983,6 +988,10 @@ public class MainActivity extends Activity {
                 case "saveRestorePoint": return wrap(bridgeImpl.saveRestorePoint(s0));
                 case "loadRestorePoint": return wrap(bridgeImpl.loadRecord("before-restore.json"));
                 case "loadState": return wrap(bridgeImpl.loadState());
+                case "spares": return wrap(bridgeImpl.spares());
+                case "spare": return wrap(bridgeImpl.spare(s0));
+                case "keepDamaged": return wrap(bridgeImpl.keepDamaged(s0));
+                case "loadDamaged": return wrap(bridgeImpl.loadDamaged());
                 /* APK_ONLY */case "updateCheck": return wrap(bridgeImpl.updateCheck());
                 case "updateInstall": return wrap(bridgeImpl.updateInstall(s0, s1));
                 /* END_APK */case "version": return wrap(bridgeImpl.version());
@@ -990,7 +999,7 @@ public class MainActivity extends Activity {
                 case "lastTheme": return wrap(bridgeImpl.lastTheme());
                 case "rememberTheme": bridgeImpl.rememberTheme(s0); return "{}";
                 case "setSystemBars": bridgeImpl.setSystemBars(a.optBoolean(0, false)); return "{}";
-                case "speak": bridgeImpl.speak(s0, s1, a.optDouble(2, 1.0)); return "{}";
+                case "speak": bridgeImpl.speak(s0, s1, a.optDouble(2, 1.0), a.optInt(3, 0)); return "{}";
                 case "speakLangs": return wrap(bridgeImpl.speakLangs());
                 case "openVoiceSettings": bridgeImpl.openVoiceSettings(); return "{}";
                 case "speakStop": bridgeImpl.speakStop(); return "{}";
@@ -1002,14 +1011,17 @@ public class MainActivity extends Activity {
                 case "audioStats": return wrap(bridgeImpl.audioStats());
                 case "audioClear": bridgeImpl.audioClear(); return "{}";
                 case "voiceList": return wrap(bridgeImpl.voiceList());
+                case "fileList": return wrap(bridgeImpl.fileList());
+                case "keepFiles": return wrap(bridgeImpl.keepFiles(s0));
+                case "eraseAside": return wrap(files().eraseAside());
                 case "sync": bridgeImpl.sync(s0); return "{}";
                 case "requestNotifications": return wrap(bridgeImpl.requestNotifications());
                 case "pinWidget": return wrap(bridgeImpl.pinWidget());
                 case "exportFile": bridgeImpl.exportFile(s0, s1); return "{}";
-                case "shareFamily": bridgeImpl.shareFamily(s0); return "{}";
+                case "shareFamily": bridgeImpl.shareFamily(s0, s1, s2); return "{}";
                 case "shareImage": bridgeImpl.shareImage(s0, s1, s2); return "{}";
                 case "shareChallenge": bridgeImpl.shareChallenge(s0, s1); return "{}";
-                case "exportFamily": bridgeImpl.exportFamily(s0, s1); return "{}";
+                case "exportFamily": bridgeImpl.exportFamily(s0, s1, s2); return "{}";
                 case "printPage": return wrap(bridgeImpl.printPage(s0));
                 case "mediaPickType": return wrap(bridgeImpl.mediaPickType(s0));
                 case "mediaPick": return wrap(bridgeImpl.mediaPick());
@@ -1020,6 +1032,7 @@ public class MainActivity extends Activity {
                 case "lanFind": bridgeImpl.lanFind(); return "{}";
                 case "lanPair": bridgeImpl.lanPair(s0, a.optInt(1, Link.TCP), s2, s3); return "{}";
                 case "lanSync": bridgeImpl.lanSync(s0, a.optBoolean(1, false)); return "{}";
+                case "lanFiles": bridgeImpl.lanFiles(s0, a.optBoolean(1, false)); return "{}";
                 case "lanForget": bridgeImpl.lanForget(); return "{}";
                 case "lanProbe": bridgeImpl.lanProbe(s0); return "{}";
                 case "openUrl": bridgeImpl.openUrl(s0); return "{}";
@@ -1032,13 +1045,14 @@ public class MainActivity extends Activity {
         void saveState(final String json, long seq) {
             Runnable ok = () -> ui.post(() -> js("window.__native.onStateSaved&&__native.onStateSaved(" + seq + ",true)"));
             Runnable fail = () -> ui.post(() -> js("window.__native.onStateSaved&&__native.onStateSaved(" + seq + ",false)"));
-            if (json == null || json.length() > 30_000_000) { fail.run(); return; }
+            if (json == null || json.length() > FamilyFiles.MAX_RECORD) { fail.run(); return; }
             File files = getFilesDir();
             if (pendingSave.getAndSet(new StateWrite(json, ok, fail)) == null) savePool.execute(() -> flushSavedState(files));
         }
         boolean saveRestorePoint(String json) {
-            if (json == null || json.length() > 30_000_000) return false;
-            if (!writeRecord(getFilesDir(), "before-restore.json", json.getBytes(StandardCharsets.UTF_8))) return false;
+            if (json == null || json.length() > FamilyFiles.MAX_RECORD) return false;
+            byte[] bytes = json.getBytes(StandardCharsets.UTF_8);
+            if (bytes.length > FamilyFiles.MAX_RECORD || !writeRecord(getFilesDir(), "before-restore.json", bytes)) return false;
             return json.equals(loadRecord("before-restore.json"));
         }
         String loadState() {
@@ -1052,7 +1066,28 @@ public class MainActivity extends Activity {
                 java.io.ByteArrayOutputStream bo = new java.io.ByteArrayOutputStream(); byte[] b = new byte[16384]; int n;
                 while ((n = is.read(b)) > 0) bo.write(b, 0, n);
                 return new String(bo.toByteArray(), StandardCharsets.UTF_8);
-            } catch (Exception e) { return null; }
+            } catch (Exception e) { return "!unreadable"; }   /* there is a record, but it cannot be read: never the same answer as "no record yet" */
+        }
+        /* the daily copies, newest first, for when the record itself is damaged (web/js/core/record.js) */
+        String spares() {
+            JSONArray out = new JSONArray(); String[] all = new File(getFilesDir(), "daily").list((d, n) -> n.matches("\\d{8}\\.json"));
+            if (all != null) { java.util.Arrays.sort(all, java.util.Collections.reverseOrder()); for (String n : all) out.put(n); }
+            return out.toString();
+        }
+        String spare(String name) { return name != null && name.matches("\\d{8}\\.json") ? loadRecord("daily/" + name) : null; }
+        /* a damaged record is kept whole, the last five of them, so nothing is ever thrown away unread */
+        boolean keepDamaged(String text) {
+            File dir = new File(getFilesDir(), "damaged"); if (!dir.isDirectory() && !dir.mkdirs()) return false;
+            String name = new java.text.SimpleDateFormat("yyyyMMdd-HHmmss-SSS", Locale.US).format(new java.util.Date()) + ".json";
+            if ("!unreadable".equals(text)) { if (!new File(getFilesDir(), "state.json").renameTo(new File(dir, name))) return false; }
+            else if (text == null || !writeRecord(dir, name, text.getBytes(StandardCharsets.UTF_8))) return false;
+            File[] all = dir.listFiles((d, n) -> n.endsWith(".json"));
+            if (all != null && all.length > 5) { java.util.Arrays.sort(all); for (int i = 0; i < all.length - 5; i++) all[i].delete(); }
+            return true;
+        }
+        String loadDamaged() {
+            String[] all = new File(getFilesDir(), "damaged").list((d, n) -> n.endsWith(".json")); if (all == null || all.length == 0) return null;
+            java.util.Arrays.sort(all); return loadRecord("damaged/" + all[all.length - 1]);
         }
         /* ---------- updates: only when a grown-up asks (web/js/core/update.js) ---------- */
         /* APK_ONLY */boolean updateCheck() { if (!canSideloadUpdate()) return false; updPool.execute(MainActivity.this::updCheck); return true; }
@@ -1090,12 +1125,12 @@ public class MainActivity extends Activity {
             });
         }
         /* voice */
-        void speak(String text, String lang, double rate) { if (text != null) ui.post(() -> speakNow(text, lang, (float) rate)); }
+        void speak(String text, String lang, double rate, int n) { if (text != null) ui.post(() -> speakNow(text, lang, (float) rate, n)); }
         /* the languages the phone's voice can speak: "ar,en". Starting the voice takes a moment; the page hears onSpeakLangs then. */
-        String speakLangs() { if (!ttsReady) { ui.post(() -> ensureTts(() -> { })); return ttsLangs; } return ttsLangs = ttsLangsNow(); }
+        String speakLangs() { if (!ttsReady) { ui.post(() -> ensureTts(0, () -> { })); return ttsLangs; } return ttsLangs = ttsLangsNow(); }
         /* where a parent adds an Arabic voice: the phone's text-to-speech settings */
         void openVoiceSettings() { ui.post(() -> { try { startActivity(new Intent("com.android.settings.TTS_SETTINGS").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); } catch (Exception e) { try { startActivity(new Intent(android.provider.Settings.ACTION_SETTINGS)); } catch (Exception ignored) { } } }); }
-        void speakStop() { ui.post(() -> { if (tts != null) tts.stop(); }); }
+        void speakStop() { ui.post(() -> { ttsThen = null; ttsWait = 0; if (tts != null && ttsReady) tts.stop(); }); }
         boolean recStart(String key) { return startRecording(key); }
         boolean micAllowed() { return checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED; }
         void openAppSettings() { ui.post(() -> { try { startActivity(new Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + getPackageName()))); } catch (Exception ignored) { } }); }
@@ -1160,6 +1195,9 @@ public class MainActivity extends Activity {
             if (fs != null) for (File f : fs) if (f.getName().endsWith(".m4a")) a.put(f.getName().substring(0, f.getName().length() - 4));
             return a.toString();
         }
+        /* which photos and recordings are in use, put aside, or missing (FamilyFiles.java and web/js/core/files.js) */
+        String fileList() { try { return files().list().toString(); } catch (Exception e) { return null; } }
+        String keepFiles(String want) { try { return files().keep(new JSONObject(want), System.currentTimeMillis()).toString(); } catch (Exception e) { return null; } }
         /* the widget and the reminder read this */
         void sync(String json) {
             getSharedPreferences("m", MODE_PRIVATE).edit().putString("config", json).apply();
@@ -1180,16 +1218,17 @@ public class MainActivity extends Activity {
             Intent i = new Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType(mime).putExtra(Intent.EXTRA_TITLE, name);
             ui.post(() -> { try { startActivityForResult(i, REQ_EXPORT); } catch (Exception e) { toast("No file manager available"); } });
         }
-        void shareFamily(final String json) {
+        void shareFamily(final String json, final String want, final String name) {
+            final String n = name != null && name.matches("Miftah-family[A-Za-z0-9._-]{0,60}\\.zip") ? name : "Miftah-family.zip";
             new Thread(() -> {
                 try {
                     File dir = new File(getCacheDir(), "share"); dir.mkdirs();
-                    File f = new File(dir, "Miftah-family.zip");
-                    try (OutputStream os = new FileOutputStream(f)) { packFamily(os, json); }
-                    Uri u = Uri.parse("content://" + getPackageName() + ".share/Miftah-family.zip");
+                    FamilyFiles.Packed p = files().pack(new File(dir, n), json, new JSONObject(want));
+                    Uri u = Uri.parse("content://" + getPackageName() + ".share/" + n);
                     Intent send = new Intent(Intent.ACTION_SEND).setType("application/zip").putExtra(Intent.EXTRA_STREAM, u).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
-                    ui.post(() -> { try { startActivity(Intent.createChooser(send, "Send to my other device")); } catch (Exception e) { toast("No way to share on this device"); } });
-                } catch (Exception e) { ui.post(() -> toast("Could not prepare the file")); }
+                    ui.post(() -> { try { startActivity(Intent.createChooser(send, "Miftāḥ")); exported(true, n, p, null, true); } catch (Exception e) { exported(false, n, null, "noapp", true); } });
+                } catch (FamilyFiles.Problem e) { exported(false, n, null, e.getMessage(), true); }
+                catch (Exception | OutOfMemoryError e) { exported(false, n, null, "write", true); }
             }).start();
         }
         /* a picture for a homeschool group: the weekly card or a challenge result, made by the page, shared as a PNG with a caption */
@@ -1219,10 +1258,10 @@ public class MainActivity extends Activity {
                 } catch (Exception e) { ui.post(() -> toast("Could not prepare the file")); }
             }).start();
         }
-        void exportFamily(String name, String json) {
-            pendingFamily = json;
+        void exportFamily(String name, String json, String want) {
+            pendingFamily = new String[]{name, json, want};
             Intent i = new Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("application/zip").putExtra(Intent.EXTRA_TITLE, name);
-            ui.post(() -> { try { startActivityForResult(i, REQ_FAMILY); } catch (Exception e) { toast("No file manager available"); } });
+            ui.post(() -> { try { startActivityForResult(i, REQ_FAMILY); } catch (Exception e) { pendingFamily = null; exported(false, name, null, "noapp", false); } });
         }
         boolean printPage(String name) { ui.post(() -> { try { printNow(name); } catch (Exception e) { toast("Printing is not available"); } }); return true; }
         boolean mediaPickType(String mime) {
@@ -1261,19 +1300,26 @@ public class MainActivity extends Activity {
             }).start();
         }
         void lanSync(final String state, final boolean quiet) {
-            if (state == null || state.length() > 30_000_000) {
-                ui.post(() -> js("window.__native.onLanSynced&&__native.onLanSynced(false,null,'fail',0,0," + quiet + ")"));
-                return;
-            }
+            if (state == null || state.length() > FamilyFiles.MAX_RECORD) { ui.post(() -> js("window.__native.onLanSynced&&__native.onLanSynced(false,null,'fail',0,0," + quiet + ")")); return; }
             new Thread(() -> {
                 Link.Result r = null; String err = null;
-                try { r = link().sync(state, phoneName(), new Link.Files() { public File media() { return mediaDir(); } public File voice() { return voiceDir(); } }); }
-                catch (Exception e) { err = e.getMessage() == null ? "fail" : e.getMessage(); }
+                try { r = link().sync(state, phoneName()); }
+                catch (Exception | OutOfMemoryError e) { err = e.getMessage() == null ? "fail" : e.getMessage(); }
                 final Link.Result fr = r; final String er = err;
                 ui.post(() -> {
                     if (fr == null) js("window.__native.onLanSynced&&__native.onLanSynced(false,null," + JSONObject.quote(er) + ",0,0," + quiet + ")");
-                    else js("window.__native.onLanSynced&&__native.onLanSynced(true," + JSONObject.quote(fr.state) + "," + JSONObject.quote(fr.name) + "," + fr.got + "," + fr.sent + "," + quiet + ")");
+                    else js("window.__native.onLanSynced&&__native.onLanSynced(true," + JSONObject.quote(fr.state) + "," + JSONObject.quote(fr.name) + ",0,0," + quiet + ")");
                 });
+            }).start();
+        }
+        /* the photos and recordings of the joined record, one by one, each confirmed. Asking again carries on with what is missing. */
+        void lanFiles(final String want, final boolean quiet) {
+            new Thread(() -> {
+                String said;
+                try { said = link().files(new JSONObject(want), phoneName(), files(), (done, of) -> ui.post(() -> js("window.__native.onLanFile&&__native.onLanFile(" + done + "," + of + ")"))).toString(); }
+                catch (Exception e) { said = "{\"why\":" + JSONObject.quote(e.getMessage() == null ? "fail" : e.getMessage()) + "}"; }
+                final String out = said;
+                ui.post(() -> js("window.__native.onLanFiles&&__native.onLanFiles(" + out + "," + quiet + ")"));
             }).start();
         }
         void lanForget() { link().forget(); }

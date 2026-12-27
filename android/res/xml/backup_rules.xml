@@ -4,5 +4,10 @@
     <exclude domain="file" path="voice/" />
     <exclude domain="file" path="media/" />
     <exclude domain="file" path="audio/" />
+    <!-- earlier copies of the same record: they would use up the 25 MB a phone allows, and then nothing would be backed up -->
+    <exclude domain="file" path="daily/" />
+    <exclude domain="file" path="damaged/" />
+    <!-- recordings and photos that were removed: they stay on this phone only, until they are erased -->
+    <exclude domain="file" path="aside/" />
     <exclude domain="sharedpref" path="link.xml" />
 </full-backup-content>

@@ -7,7 +7,7 @@ use serde_json::{json, Value};
 
 use miftah_common::{self as mc, installer, js};
 
-use crate::{app, dialogs, link, net, store, CODE, VERSION};
+use crate::{app, dialogs, files, link, net, store, CODE, VERSION};
 
 const UPD_FROM: &str = "https://github.com/Bashyr18/miftah-app/releases/";
 
@@ -18,6 +18,7 @@ pub fn packaged() -> bool { mc::exe_path().to_ascii_lowercase().contains(r"\wind
 fn post(script: String) { mc::post(move || if let Some(a) = app() { a.post(&script) }); }
 fn toast(en: &'static str, ar: &'static str) { mc::post(move || if let Some(a) = app() { a.toast(en, ar) }); }
 fn exported(ok: bool) { post(format!("__native.onExported&&__native.onExported({})", ok)); }
+fn not_read(why: &str) { post(format!("__native.onImportFailed&&__native.onImportFailed({})", js(why))); }
 
 pub fn call(name: &str, body: &[u8]) -> Option<Value> {
     let args: Vec<Value> = serde_json::from_slice(body).unwrap_or_default();
@@ -39,12 +40,16 @@ pub fn call(name: &str, body: &[u8]) -> Option<Value> {
         "saveRestorePoint" => {
             let json = s(0);
             let file = store::root().join("before-restore.json");
-            Some(json!(!json.is_empty() && json.len() <= 60_000_000 &&
+            Some(json!(!json.is_empty() && json.len() as u64 <= files::MAX_RECORD &&
                 store::write_atomic(&file, json.as_bytes()).is_ok() &&
                 std::fs::read(&file).is_ok_and(|contents| contents == json.as_bytes())))
         }
         "loadRestorePoint" => std::fs::read_to_string(store::root().join("before-restore.json")).ok().map(Value::String),
         "loadState" => Some(store::load_state().map(Value::String).unwrap_or(Value::Null)),
+        "spares" => Some(json!(store::spares())),
+        "spare" => Some(store::read_backup(&s(0)).map(Value::String).unwrap_or(Value::Null)),
+        "keepDamaged" => Some(json!(store::keep_damaged(&s(0)))),
+        "loadDamaged" => Some(store::load_damaged().map(Value::String).unwrap_or(Value::Null)),
         "version" => Some(json!(VERSION)),
         "updateCheck" => { if packaged() { return Some(json!(false)); } update_check(); Some(json!(true)) }
         "updateInstall" => Some(json!(!packaged() && update_install(s(0), s(1)))),
@@ -92,8 +97,12 @@ pub fn call(name: &str, body: &[u8]) -> Option<Value> {
             None
         }
         /* "send to my other device": on a computer that means a file saved where the family can find it */
-        "shareFamily" => { export_family(format!("Miftah-family-{}.zip", store::today()), s(0)); None }
-        "exportFamily" => { export_family(if s(0).is_empty() { "Miftah-family.zip".into() } else { s(0) }, s(1)); None }
+        "shareFamily" => { let n = s(2); export_family(if n.is_empty() { format!("Miftah-family-{}.zip", store::today()) } else { n }, s(0), s(1)); None }
+        "exportFamily" => { export_family(if s(0).is_empty() { "Miftah-family.zip".into() } else { s(0) }, s(1), s(2)); None }
+        /* which photos and recordings are in use, put aside, or missing (files.rs and web/js/core/files.js) */
+        "fileList" => Some(json!(files::list())),
+        "keepFiles" => Some(files::keep(&s(0)).map(Value::String).unwrap_or(Value::Null)),
+        "eraseAside" => Some(json!(files::erase_aside())),
         "shareImage" => {
             let (b64, caption, nm) = (s(0), s(1), s(2));
             mc::later(move || {
@@ -129,8 +138,8 @@ pub fn call(name: &str, body: &[u8]) -> Option<Value> {
                 let filters = if restore { &[("Miftāḥ backup", "*.json")][..] } else { &[("Miftāḥ files", "*.zip;*.json;*.miftah"), ("All files", "*.*")][..] };
                 let Some(p) = dialogs::open(hwnd, filters, &dialogs::documents()) else { return };
                 std::thread::spawn(move || match store::read_import(&p, restore) {
-                    Some(r) => post(format!("__native.onImport({},{},{},{},{})", js(&r.json), r.token != 0, !restore, r.token, r.files)),
-                    None => toast("Could not read that file", "تعذرت قراءة الملف"),
+                    Ok(r) => post(format!("__native.onImport({},{},{},{},{})", js(&r.json), r.token != 0, !restore, r.token, r.files)),
+                    Err(why) => not_read(why),
                 });
             });
             None
@@ -247,13 +256,16 @@ fn audio_keep(l: Vec<String>, gen: u64) {
     for w in workers { let _ = w.join(); }
 }
 
-fn export_family(name: String, json: String) {
+fn export_family(name: String, json: String, want: String) {
+    let done = |r: Result<files::Packed, &'static str>| post(format!("__native.onExported&&__native.onExported({},{})", r.is_ok(), match r { Ok(p) => json!({ "family": 1, "files": p.files, "bytes": p.bytes }), Err(w) => json!({ "family": 1, "why": w }) }));
+    let Some(want) = files::Want::parse(&want) else { done(Err("missing")); return };
     let hwnd = crate::app().map(|a| a.hwnd).unwrap_or_default();
     mc::later(move || {
-        let Some(p) = dialogs::save(hwnd, &name, &[("Miftāḥ family file", "*.zip")], &dialogs::documents()) else { exported(false); return };
+        let Some(p) = dialogs::save(hwnd, &name, &[("Miftāḥ family file", "*.zip")], &dialogs::documents()) else { done(Err("no")); return };
         std::thread::spawn(move || {
-            let ok = store::pack_family(&p, &json);
-            exported(ok);
+            let r = files::pack_family(&p, &json, &want);
+            let ok = r.is_ok();
+            done(r);
             if ok { mc::reveal(&p.to_string_lossy()); }
         });
     });
@@ -272,8 +284,8 @@ fn pick(mime: Option<String>) {
         let Some(kind) = store::kind_of(&p) else { toast("That kind of file cannot be used", "لا يمكن استعمال هذا النوع من الملفات"); return };
         let name = p.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
         std::thread::spawn(move || match store::import_media(&p) {
-            Some(r) => post(format!("__native.onMediaPicked({},{},{})", js(&r), js(kind), js(&name))),
-            None => toast("That file could not be copied", "تعذر نسخ الملف"),
+            Ok(r) => post(format!("__native.onMediaPicked({},{},{})", js(&r), js(kind), js(&name))),
+            Err(why) => not_read(if why == "read" { "copy" } else { why }),
         });
     });
 }

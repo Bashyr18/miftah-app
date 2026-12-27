@@ -9,6 +9,10 @@
 //!   client  length (4, big-endian) | HMAC of length (32) | sealed payload
 //!   server  status (1) | length (4, big-endian) | HMAC of length (32) | sealed payload, on success
 //! The challenge and first header derive distinct request and response keys.
+//! A photo, video or recording is sealed and opened a piece at a time, so its size does not matter to memory. What arrives is
+//! kept beside its final place until the seal at its end is proved.
+//! HELLO also says "v": 3, the size limit and the free space (since 2.11). An app that does not say so is an older one: it is
+//! offered nothing larger than the 200 MB it can take. PUT is answered with what is now on the disk, so "sent" means "arrived".
 //! Discovery uses "MFT2?" / "MFT2!" on UDP port 47732.
 //! The phone's side is android/src/com/miftah/app/Link.java; tools/link-test.js plays the phone against this.
 use std::io::{Read, Write};
@@ -22,13 +26,17 @@ use hmac::{Hmac, Mac};
 use serde_json::{json, Value};
 use sha2::Sha256;
 
-use crate::store;
+use crate::{files, store};
 
-pub const TCP_PORT: u16 = 47731;
-pub const UDP_PORT: u16 = 47732;
+/* the tests listen elsewhere, so they never meet a copy of Miftah that is open on this computer */
+pub const TCP_PORT: u16 = if cfg!(test) { 47741 } else { 47731 };
+pub const UDP_PORT: u16 = if cfg!(test) { 47742 } else { 47732 };
 const PAIR: u8 = 1; const HELLO: u8 = 2; const GET: u8 = 3; const PUT: u8 = 4; const SYNC: u8 = 5;
-const OK: u8 = 0; const NOAUTH: u8 = 1; const BADCODE: u8 = 2; const FAIL: u8 = 3; const LOCKED: u8 = 4;
-const MAX_BODY: u64 = 200 * 1024 * 1024 + 1024;
+const OK: u8 = 0; const NOAUTH: u8 = 1; const BADCODE: u8 = 2; const FAIL: u8 = 3; const LOCKED: u8 = 4; const FULL: u8 = 5; const KIND: u8 = 6;
+/* the seal and the few words before a file: a little more than the file itself */
+const EXTRA: u64 = 64 * 1024;
+const OLD_FILE: u64 = 200 * 1024 * 1024;
+const PIECE: usize = 64 * 1024;
 
 /* ---------- the seal ---------- */
 type HmacSha = Hmac<Sha256>;
@@ -64,6 +72,105 @@ fn open(key: &[u8], body: &[u8]) -> Option<Vec<u8>> {
     m.verify_slice(mac).ok()?;
     cbc::Decryptor::<aes::Aes256>::new_from_slices(&sub(key, "miftah-enc"), &msg[..16]).ok()?.decrypt_padded_vec_mut::<Pkcs7>(&msg[16..]).ok()
 }
+
+/* ---------- the same seal, a piece at a time ---------- */
+fn sealed_len(plain: u64) -> u64 { 16 + (plain / 16 + 1) * 16 + 32 }
+fn send_sealed(out: &mut impl Write, key: &[u8], plain: &mut impl Read, len: u64) -> std::io::Result<()> {
+    use aes::cipher::{generic_array::GenericArray, BlockEncryptMut, KeyIvInit};
+    let mut iv = [0u8; 16];
+    getrandom::getrandom(&mut iv).map_err(|_| std::io::Error::other("OS RNG unavailable"))?;
+    let mut enc = cbc::Encryptor::<aes::Aes256>::new_from_slices(&sub(key, "miftah-enc"), &iv).unwrap();
+    let mut mac = HmacSha::new_from_slice(&sub(key, "miftah-mac")).unwrap();
+    mac.update(&iv);
+    out.write_all(&iv)?;
+    let (mut left, mut buf) = (len, vec![0u8; PIECE]);
+    loop {
+        let n = left.min(PIECE as u64) as usize;
+        plain.read_exact(&mut buf[..n])?;
+        left -= n as u64;
+        let last = n < PIECE;
+        let end = if last { let pad = 16 - n % 16; buf[n..n + pad].fill(pad as u8); n + pad } else { n };
+        for b in buf[..end].chunks_exact_mut(16) { enc.encrypt_block_mut(GenericArray::from_mut_slice(b)); }
+        mac.update(&buf[..end]);
+        out.write_all(&buf[..end])?;
+        if last { break; }
+    }
+    out.write_all(&mac.finalize().into_bytes())
+}
+/* Reads a whole sealed body whatever happens, so the other side can be answered. Ok(false): the seal is broken, and nothing `keep` was given may be used */
+fn open_sealed(from: &mut impl Read, key: &[u8], len: u64, mut keep: impl FnMut(&[u8])) -> std::io::Result<bool> {
+    use aes::cipher::{generic_array::GenericArray, BlockDecryptMut, KeyIvInit};
+    if len < 64 || len % 16 != 0 { return Ok(false); }
+    let mut iv = [0u8; 16];
+    from.read_exact(&mut iv)?;
+    let mut dec = cbc::Decryptor::<aes::Aes256>::new_from_slices(&sub(key, "miftah-enc"), &iv).unwrap();
+    let mut mac = HmacSha::new_from_slice(&sub(key, "miftah-mac")).unwrap();
+    mac.update(&iv);
+    let (mut left, mut buf, mut held) = (len - 48, vec![0u8; PIECE], [0u8; 16]);
+    let mut first = true;
+    while left > 0 {
+        let n = left.min(PIECE as u64) as usize;
+        from.read_exact(&mut buf[..n])?;
+        left -= n as u64;
+        mac.update(&buf[..n]);
+        for b in buf[..n].chunks_exact_mut(16) { dec.decrypt_block_mut(GenericArray::from_mut_slice(b)); }
+        /* the last sixteen bytes hold the padding, so they wait until the seal is proved */
+        if !first { keep(&held); }
+        first = false;
+        keep(&buf[..n - 16]);
+        held.copy_from_slice(&buf[n - 16..n]);
+    }
+    let mut tag = [0u8; 32];
+    from.read_exact(&mut tag)?;
+    if mac.verify_slice(&tag).is_err() { return Ok(false); }
+    let pad = held[15] as usize;
+    if !(1..=16).contains(&pad) || held[16 - pad..].iter().any(|&b| b as usize != pad) { return Ok(false); }
+    keep(&held[..16 - pad]);
+    Ok(true)
+}
+/* A file on its way in. First its few words (kind and name), then its bytes, into a file beside its final place. */
+struct Incoming { head: Vec<u8>, file: Option<(std::fs::File, std::path::PathBuf, std::path::PathBuf)>, bytes: u64, status: u8 }
+impl Incoming {
+    fn new() -> Self { Incoming { head: vec![], file: None, bytes: 0, status: OK } }
+    fn take(&mut self, mut b: &[u8], room: u64) {
+        if self.status != OK { return; }
+        if self.file.is_none() {
+            self.head.extend_from_slice(b);
+            if self.head.len() < 4 { return; }
+            let n = u32::from_be_bytes([self.head[0], self.head[1], self.head[2], self.head[3]]) as usize;
+            if n > 4096 { self.status = FAIL; return; }
+            if self.head.len() < 4 + n { return; }
+            let r: Value = serde_json::from_slice(&self.head[4..4 + n]).unwrap_or(Value::Null);
+            let Some(to) = file_of(r["kind"].as_str().unwrap_or(""), r["name"].as_str().unwrap_or("")) else { self.status = KIND; return };
+            if room > files::free_space(to.parent().unwrap_or(std::path::Path::new("."))) { self.status = FULL; return; }
+            static N: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+            let mut tmp = to.as_os_str().to_os_string();
+            tmp.push(format!(".{}.tmp", N.fetch_add(1, Ordering::Relaxed)));
+            let tmp = std::path::PathBuf::from(tmp);
+            match std::fs::File::create(&tmp) { Ok(f) => self.file = Some((f, tmp, to)), Err(_) => { self.status = FAIL; return; } }
+            let rest = self.head.split_off(4 + n);
+            self.write(&rest);
+            return;
+        }
+        self.write(std::mem::take(&mut b));
+    }
+    fn write(&mut self, b: &[u8]) {
+        let Some((f, _, _)) = self.file.as_mut() else { return };
+        match f.write_all(b) { Ok(()) => self.bytes += b.len() as u64, Err(e) => self.status = if e.raw_os_error() == Some(112) { FULL } else { FAIL } }
+    }
+    /* what is on the disk now, or why it is not */
+    fn done(mut self, sealed: bool) -> Result<u64, u8> {
+        let Some((f, tmp, to)) = self.file.take() else { return Err(if self.status == OK { FAIL } else { self.status }) };
+        let whole = sealed && self.status == OK && f.sync_all().is_ok();
+        drop(f);
+        /* the name is this file's own for good, so one that is already here is the same one */
+        if whole && !to.exists() && std::fs::rename(&tmp, &to).is_err() && !to.exists() { self.status = FAIL; }
+        let _ = std::fs::remove_file(&tmp);
+        if !whole || self.status != OK { return Err(if self.status == OK { FAIL } else { self.status }); }
+        std::fs::metadata(&to).map(|m| m.len()).map_err(|_| FAIL)
+    }
+}
+impl Drop for Incoming { fn drop(&mut self) { if let Some((f, tmp, _)) = self.file.take() { drop(f); let _ = std::fs::remove_file(tmp); } } }
 
 /* ---------- the link ---------- */
 pub type MergeFn = dyn Fn(String, String) -> Option<String> + Send + Sync;
@@ -224,19 +331,19 @@ impl Link {
 }
 
 fn read_n(s: &mut TcpStream, n: u64) -> std::io::Result<Vec<u8>> {
-    if n > MAX_BODY { return Err(std::io::Error::other("too big")); }
+    if n > files::MAX_RECORD + 8 * 1024 * 1024 { return Err(std::io::Error::other("too big")); }
     let mut b = Vec::with_capacity((n as usize).min(65536));
     let got = s.take(n).read_to_end(&mut b)?;
     if got as u64 != n { return Err(std::io::Error::new(std::io::ErrorKind::UnexpectedEof, "short read")); }
     Ok(b)
 }
 fn reply(s: &mut TcpStream, status: u8) { let _ = s.write_all(&[status, 0, 0, 0, 0]); }
-fn reply_sealed(s: &mut TcpStream, key: &[u8], body: &[u8]) -> std::io::Result<()> {
-    let len = (body.len() as u32).to_be_bytes();
+fn reply_head(s: &mut TcpStream, key: &[u8], len: u64) -> std::io::Result<()> {
+    let len = u32::try_from(len).map_err(std::io::Error::other)?.to_be_bytes();
     s.write_all(&[OK])?; s.write_all(&len)?;
-    s.write_all(&frame_key(key, b"length", &len, &[]))?;
-    s.write_all(body)
+    s.write_all(&frame_key(key, b"length", &len, &[]))
 }
+fn reply_sealed(s: &mut TcpStream, key: &[u8], body: &[u8]) -> std::io::Result<()> { reply_head(s, key, body.len() as u64)?; s.write_all(body) }
 fn say(event: &Mutex<Option<Box<EventFn>>>, v: Value) { if let Some(e) = event.lock().unwrap().as_ref() { e(v); } }
 fn file_of(kind: &str, name: &str) -> Option<std::path::PathBuf> {
     let n = store::safe(name)?;
@@ -262,7 +369,7 @@ fn serve(mut s: TcpStream, from: SocketAddr, code: &Mutex<Code>, merge: &Mutex<O
     let max_len = match ty {
         PAIR | HELLO | GET => 16 * 1024,
         SYNC => 64 * 1024 * 1024,
-        PUT => MAX_BODY,
+        PUT => files::MAX_FILE + EXTRA,
         _ => return s.write_all(&[FAIL]),
     };
     let ph = if ty == PAIR { None } else { phone(&dev) };
@@ -294,6 +401,18 @@ fn serve(mut s: TcpStream, from: SocketAddr, code: &Mutex<Code>, merge: &Mutex<O
     let len = u32::from_be_bytes(lb) as u64;
     if !(64..=max_len).contains(&len) { reply(&mut s, FAIL); return Ok(()); }
     s.set_read_timeout(Some(Duration::from_secs(60)))?;
+    if ty == PUT {
+        let mut f = Incoming::new();
+        let sealed = open_sealed(&mut s, &request, len, |b| f.take(b, len))?;
+        match f.done(sealed) {
+            Ok(n) => {
+                reply_sealed(&mut s, &response, &seal(&response, json!({ "bytes": n }).to_string().as_bytes())?)?;
+                say(event, json!({ "link": "file" }));
+            }
+            Err(why) => reply(&mut s, if sealed { why } else { NOAUTH }),
+        }
+        return Ok(());
+    }
     let body = read_n(&mut s, len)?;
     let Some(plain) = open(&request, &body) else { reply(&mut s, unauth); return Ok(()) };
     if let Some(c) = pairing_code { return pair(&mut s, &dev, &plain, &response, code, &c, event); }
@@ -301,16 +420,22 @@ fn serve(mut s: TcpStream, from: SocketAddr, code: &Mutex<Code>, merge: &Mutex<O
     let q = |b: &[u8]| serde_json::from_slice::<Value>(b).unwrap_or(Value::Null);
     match ty {
         HELLO => {
-            touch(&dev, q(&plain).get("name").and_then(|v| v.as_str()).map(String::from));
-            let a = json!({ "id": id(), "name": name(), "media": store::names(&store::dirs().media), "voice": store::names(&store::dirs().voice) });
+            let me = q(&plain);
+            touch(&dev, me.get("name").and_then(|v| v.as_str()).map(String::from));
+            let new = me["v"].as_u64().unwrap_or(2) >= 3;
+            /* only what the family still uses is ever offered: never a recording that was made again, or a child who was removed */
+            let l = |media: bool| -> Vec<String> { files::offered(media).into_iter().filter(|(_, b)| new || *b <= OLD_FILE).map(|(n, _)| n).collect() };
+            let a = json!({ "id": id(), "name": name(), "media": l(true), "voice": l(false), "v": 3, "max": files::MAX_FILE, "free": files::free_space(store::root()) });
             reply_sealed(&mut s, &response, &seal(&response, a.to_string().as_bytes())?)?;
             say(event, json!({ "link": "hello", "name": ph.get("name") }));
         }
         GET => {
             let r = q(&plain);
-            let f = file_of(r["kind"].as_str().unwrap_or(""), r["name"].as_str().unwrap_or(""));
-            match f.filter(|f| f.is_file() && std::fs::metadata(f).map(|m| m.len() < MAX_BODY - 1024).unwrap_or(false)).and_then(|f| std::fs::read(f).ok()) {
-                Some(b) => reply_sealed(&mut s, &response, &seal(&response, &b)?)?,
+            let (kind, name) = (r["kind"].as_str().unwrap_or(""), r["name"].as_str().unwrap_or(""));
+            /* the same rule as the list in HELLO: a file that is still on the disk, but no longer the family's, is not handed over to a phone that remembers its name */
+            let f = file_of(kind, name).filter(|_| files::offers(kind == "media", name));
+            match f.and_then(|f| std::fs::File::open(f).ok()).and_then(|f| f.metadata().ok().filter(|m| m.is_file() && m.len() <= files::MAX_FILE).map(|m| (f, m.len()))) {
+                Some((mut f, n)) => { reply_head(&mut s, &response, sealed_len(n))?; send_sealed(&mut s, &response, &mut f, n)?; }
                 None => reply(&mut s, FAIL),
             }
         }
@@ -402,6 +527,50 @@ mod tests {
 
         let wrong_key = pair_key("654321", "pc01");
         assert!(open(&wrong_key, &ct).is_none());
+    }
+
+    #[test]
+    fn pieces_and_whole_are_the_same_seal() {
+        let key = [9u8; 32];
+        for n in [0usize, 1, 15, 16, 17, PIECE - 1, PIECE, PIECE + 1, PIECE * 2, PIECE * 2 + 5] {
+            let plain: Vec<u8> = (0..n).map(|i| (i * 31 % 251) as u8).collect();
+            let mut body = vec![];
+            send_sealed(&mut body, &key, &mut &plain[..], n as u64).unwrap();
+            assert_eq!(body.len() as u64, sealed_len(n as u64));
+            assert_eq!(open(&key, &body).as_deref(), Some(&plain[..]), "{n}");
+            let mut got = vec![];
+            assert!(open_sealed(&mut &body[..], &key, body.len() as u64, |b| got.extend_from_slice(b)).unwrap());
+            assert_eq!(got, plain, "{n}");
+            let whole = seal(&key, &plain).unwrap();
+            let mut got = vec![];
+            assert!(open_sealed(&mut &whole[..], &key, whole.len() as u64, |b| got.extend_from_slice(b)).unwrap());
+            assert_eq!(got, plain, "{n}");
+            let at = body.len() / 2;
+            body[at] ^= 1;
+            assert!(!open_sealed(&mut &body[..], &key, body.len() as u64, |_| {}).unwrap());
+            assert!(open_sealed(&mut &body[..body.len() - 1], &key, body.len() as u64, |_| {}).is_err());
+        }
+    }
+
+    /* Not a test by itself: tools/files-check.js starts it, and the phone's own Java (Link.java) talks to it. The record is answered as it came. */
+    #[test]
+    #[ignore]
+    fn stand_for_the_computer() {
+        store::init();
+        let link = Link::new();
+        *link.merge.lock().unwrap() = Some(Box::new(|state, _| Some(state)));
+        assert!(link.start());
+        let root = store::root();
+        let live = || if let Ok(t) = std::fs::read_to_string(root.join("live.json")) { files::keep(&t); };
+        live();
+        std::fs::write(root.join("code.txt"), format!("{} {}", id(), link.new_code())).unwrap();
+        let until = Instant::now() + Duration::from_secs(240);
+        while Instant::now() < until && !root.join("stop.txt").exists() {
+            if std::fs::rename(root.join("live-new.json"), root.join("live.json")).is_ok() { live(); let _ = std::fs::write(root.join("live-ok.txt"), "1"); }
+            if root.join("new-code.txt").exists() { std::fs::write(root.join("code.txt"), format!("{} {}", id(), link.new_code())).unwrap(); let _ = std::fs::remove_file(root.join("new-code.txt")); }
+            std::thread::sleep(Duration::from_millis(40));
+        }
+        link.stop();
     }
 
     #[test]

@@ -4,7 +4,7 @@ function seedSchool(opts) {
   opts = opts || {};
   if (A.N.has() || !['127.0.0.1', 'localhost'].includes(location.hostname)) throw Error('loopback only');
   const DAY = 864e5, end = new Date(2026, 11, 23, 10, 0).getTime();
-  A.S.profiles = [['Safa', 3, 'rose'], ['Yusuf', 6, 'teal'], ['Maryam', 9, 'sapphire'], ['Bilal', 13, 'violet'], ['Huda', 16, 'emerald']].map((x, i) => ({ id: 'kid' + i, name: x[0], by: 2026 - x[1], bm: 1, hue: x[2], since: '2026-09-01' }));
+  A.S.profiles = [['Safa', 3, 'rose'], ['Yusuf', 6, 'teal'], ['Maryam', 9, 'sapphire'], ['Bilal', 13, 'violet'], ['Huda', 16, 'emerald']].map((x, i) => ({ id: 'kid' + i, name: x[0], by: 2026 - x[1], bm: 1, bk: 1, hue: x[2], since: '2026-09-01' }));
   Object.assign(A.S, { data: {}, motion: 'off', sound: false, theme: opts.theme || 'light', lang: opts.lang || 'en', seen: { tour: 1 } });
   A.S.profiles.forEach(p => A.placeDefault && A.placeDefault(p));
   A.S.profiles.forEach((p, pi) => {

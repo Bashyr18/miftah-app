@@ -61,7 +61,7 @@
     function next() {
       if (i >= queue.length) return finish();
       var it = queue[i], dots = $('#hf-dots');
-      dots.innerHTML = queue.length > 14 ? '<span style="font-size:12px;color:var(--t3)">' + A.num(i + 1) + ' / ' + A.num(queue.length) + '</span>' : queue.length > 1 ? queue.map(function (_, j) { return '<i class="' + (j < i ? 'on' : '') + '"></i>'; }).join('') : '';
+      dots.innerHTML = queue.length > 14 ? '<span style="font-size:calc(12px*var(--tz,1));color:var(--t3)">' + A.num(i + 1) + ' / ' + A.num(queue.length) + '</span>' : queue.length > 1 ? queue.map(function (_, j) { return '<i class="' + (j < i ? 'on' : '') + '"></i>'; }).join('') : '';
       if (it.tier === 'sabaq') learn(it, function (g) { i++; if (g > 0 && !slipped) Hifz.advance(it.a); else if (g === 0) slipped = true; next(); });
       else recall(it, function () { i++; next(); });
     }
@@ -69,7 +69,7 @@
       $('#hf-tier').textContent = '';
       $('#hf-dots').innerHTML = '';
       $('#hf-foot').innerHTML = '<button class="btn pri big" id="hf-done" style="margin:0 auto"><span>' + esc(T('Continue')) + '</span></button>';
-      $('#hf-body').innerHTML = '<div class="ms" style="margin:auto">' + A.art('book', 110) + '<h2 style="font-size:24px">' + esc(T('Mā shāʾ Allāh')) + '</h2><p class="sc-t">' + esc(T('The Qurʾān is staying with you.')) + '</p>' + I.evidenceHtml(window.HAD['bukhari:5027']) + '</div>';
+      $('#hf-body').innerHTML = '<div class="ms" style="margin:auto">' + A.art('book', 110) + '<h2 style="font-size:calc(24px*min(var(--tz,1),1.4))">' + esc(T('Mā shāʾ Allāh')) + '</h2><p class="sc-t">' + esc(T('The Qurʾān is staying with you.')) + '</p>' + I.evidenceHtml(window.HAD['bukhari:5027']) + '</div>';
       $('#hf-done').onclick = function () { if (stopI != null) { Plan.complete(stopI); A.afterStop(); } else A.go('room/quran'); };
     }
     var I = window.I;
@@ -98,7 +98,7 @@
       ws.forEach(function (w, j) { if (j >= Math.ceil(ws.length * (1 - frac)) && j > 0) w.classList.add('hid'); });
       bindWords(body, s, a);
       var labels = [T('Listen three times'), T('Say it with the reciter'), T('Say it, some words hidden'), T('Say it, more hidden'), T('Now say it all from your heart')];
-      foot.innerHTML = '<div style="flex:1;text-align:center;display:grid;gap:9px;justify-items:center"><div style="color:var(--t2);font-size:15px">' + esc(labels[stage]) + '</div><div class="rec-row"><button class="round" id="hf-play" aria-label="' + esc(T('Listen')) + '">' + A.icon('play', 28) + '</button>' + recBtn(s, a) + '<button class="round off" id="hf-next" aria-label="' + esc(T('Next')) + '">' + A.icon('next', 28) + '</button></div></div>';
+      foot.innerHTML = '<div style="flex:1;text-align:center;display:grid;gap:9px;justify-items:center"><div style="color:var(--t2);font-size:calc(15px*var(--tz,1))">' + esc(labels[stage]) + '</div><div class="rec-row"><button class="round" id="hf-play" aria-label="' + esc(T('Listen')) + '">' + A.icon('play', 28) + '</button>' + recBtn(s, a) + '<button class="round off" id="hf-next" aria-label="' + esc(T('Next')) + '">' + A.icon('next', 28) + '</button></div></div>';
       $('#hf-play').onclick = function () { hear(stage === 0 ? 3 : 1); };
       $('#hf-next').onclick = function () { gen++; clearTimers(); Voice.stop(); stage++; if (stage >= 5) grade(); else paint(); };
       bindRec(s, a);
@@ -116,7 +116,7 @@
     var ws = $$('#hf-v .w', body);
     ws.forEach(function (w, j) { if (j > 0) w.classList.add('hid'); });
     bindWords(body, s, a);
-    foot.innerHTML = '<div style="flex:1;display:grid;gap:9px;justify-items:center"><div style="color:var(--t2);font-size:15px">' + esc(T('Say it from your heart, then check')) + '</div><button class="btn pri big" id="hf-rev">' + esc(T('Show me')) + '</button></div>';
+    foot.innerHTML = '<div style="flex:1;display:grid;gap:9px;justify-items:center"><div style="color:var(--t2);font-size:calc(15px*var(--tz,1))">' + esc(T('Say it from your heart, then check')) + '</div><button class="btn pri big" id="hf-rev">' + esc(T('Show me')) + '</button></div>';
     $('#hf-rev').onclick = function () {
       ws.forEach(function (w) { w.classList.remove('hid'); });
       Voice.ayah(s, a);
@@ -128,7 +128,7 @@
     var foot = $('#hf-foot'), body = $('#hf-body'), by = 'self';
     if (showVerse) body.innerHTML = '<div class="step tx"><div class="quran" lang="ar" dir="rtl">' + ayahWords(s, a) + '</div></div>';
     if (showVerse) bindWords(body, s, a);
-    foot.innerHTML = '<div style="flex:1;display:grid;gap:9px"><div style="color:var(--t2);font-size:15px;text-align:center">' + esc(T('Be honest: how was it?')) + '</div><div class="grades"><button class="grade" data-g="2">' + esc(T('Smooth')) + '</button><button class="grade" data-g="1">' + esc(T('Small slips')) + '</button><button class="grade" data-g="0">' + esc(T('Not yet')) + '</button></div></div>';
+    foot.innerHTML = '<div style="flex:1;display:grid;gap:9px"><div style="color:var(--t2);font-size:calc(15px*var(--tz,1));text-align:center">' + esc(T('Be honest: how was it?')) + '</div><div class="grades"><button class="grade" data-g="2">' + esc(T('Smooth')) + '</button><button class="grade" data-g="1">' + esc(T('Small slips')) + '</button><button class="grade" data-g="0">' + esc(T('Not yet')) + '</button></div></div>';
     $$('[data-g]', foot).forEach(function (b) { b.onclick = function () { Voice.stop(); cb(+b.dataset.g, by); }; });
   }
 
@@ -160,7 +160,8 @@
       Voice.finishRecording(key, function (ok) {
         b.disabled = false;
         if (!ok) { A.toast(T('Not saved')); return; }
-        if (!A.profile(pid)) return;
+        /* the child was removed while this was being written: it belongs to nobody, and is put aside with the rest */
+        if (!A.profile(pid)) { Files.tell(); return; }
         var d = A.D(pid), verse = s + ':' + a;
         d.recs = d.recs || {}; d.recTakes = d.recTakes || {};
         var t = Math.max(A.now().getTime(), (+d.recs[verse] || 0) + 1);
@@ -199,7 +200,7 @@
       var k = Hifz.known(s, pid), su = Q.q[s], isCur = s === curS, full = (h.finished || []).indexOf(s) >= 0 || (k.n >= k.of && k.of);
       if (full) finished++;
       var ay = (isCur || k.n > 0) && window.Chart ? Chart.ayat(s, pid, { compact: true }) : '';
-      return '<a class="kitem h-emerald' + (isCur ? ' now' : '') + '" href="#/surah/' + s + '" data-qs="' + s + '"><span class="kbox" style="font-family:var(--f-ar);font-size:16px;color:var(--h)" lang="ar">' + AN(s) + '</span><span class="grow"><b>' + esc(SN(s)) + '</b><small>' + (isCur ? esc(T('Learning now')) + ' · ' : '') + A.num(k.n) + ' / ' + A.num(k.of) + '</small>' + ay + '</span><span class="qa-slot">' + shelfTag(s, st) + '</span>' + (A.ar() ? '' : '<span class="kitem-ar" lang="ar">' + su.ar.replace(/^سُورَةُ\s*/, '') + '</span>') + (full ? A.icon('check', 20) : '') + '</a>';
+      return '<a class="kitem h-emerald' + (isCur ? ' now' : '') + '" href="#/surah/' + s + '" data-qs="' + s + '"><span class="kbox" style="font-family:var(--f-ar);font-size:calc(16px*var(--tz,1));color:var(--h)" lang="ar">' + AN(s) + '</span><span class="grow"><b>' + esc(SN(s)) + '</b><small>' + (isCur ? esc(T('Learning now')) + ' · ' : '') + A.num(k.n) + ' / ' + A.num(k.of) + '</small>' + ay + '</span><span class="qa-slot">' + shelfTag(s, st) + '</span>' + (A.ar() ? '' : '<span class="kitem-ar" lang="ar">' + su.ar.replace(/^سُورَةُ\s*/, '') + '</span>') + (full ? A.icon('check', 20) : '') + '</a>';
     }).join('');
     var teen = A.stage() >= 3;
     var navH = teen
@@ -324,7 +325,7 @@
       html: '<div class="surah-ws h-emerald"><button type="button" class="btn sec" id="surah-open-index" aria-expanded="false" aria-controls="surah-index">' +
         esc(searchLabel) + '</button><aside id="surah-index" class="surah-index card"><label for="surah-search">' + esc(searchLabel) +
         '</label><input class="tin" type="search" id="surah-search"><nav class="surah-index-list" aria-label="' + esc(L(['Sūrah index', 'فهرس السور'])) +
-        '">' + indexRows() + '</nav><small class="surah-empty" role="status" hidden>' + esc(L(['No sūrahs found.', 'لم يُعثر على سور.'])) + '</small></aside><div class="surah-reader"><div class="ph h-emerald"><a class="backp" href="#/room/quran">' + A.icon('back', 18) + '<span>' + esc(T('Qurʾān')) + '</span></a><h1>' + esc(SN(s)) + '</h1>' + (A.ar() ? '' : '<p lang="ar" style="font-family:var(--f-ar);font-size:24px">' + su.ar + '</p>') + (A.N.has() ? '<p class="qa-surah-st" id="qa-surah-st" role="status" aria-live="polite">' + esc(stText()) + '</p>' : '') + '</div>' + ayatBar + jump + '<div class="surah-reading">' + (s !== 1 && s !== 9 ? '<div class="bsm" style="margin:12px 0">' + Q.bsm + '</div>' : '') + rows + '</div><div class="surah-bar"><button class="btn sm sec" id="s-rec">' + esc(A.S.reciter === 'h' ? T('Teaching pace') : T('Flowing')) + '</button><button class="round" id="s-play" style="width:48px;height:48px" aria-label="' + esc(T('Listen')) + '">' + A.icon('play', 24) + '</button>' + (A.N.has() ? '<button class="btn sm ghost" data-a="hf-keep" data-s="' + s + '">' + A.icon('download', 16) + '<span>' + esc(L(['Download', 'تنزيل'])) + '</span></button>' : '<span style="width:48px"></span>') + '</div></div></div>',
+        '">' + indexRows() + '</nav><small class="surah-empty" role="status" hidden>' + esc(L(['No sūrahs found.', 'لم يُعثر على سور.'])) + '</small></aside><div class="surah-reader"><div class="ph h-emerald"><a class="backp" href="#/room/quran">' + A.icon('back', 18) + '<span>' + esc(T('Qurʾān')) + '</span></a><h1>' + esc(SN(s)) + '</h1>' + (A.ar() ? '' : '<p lang="ar" style="font-family:var(--f-ar);font-size:calc(24px*min(var(--tz,1),1.4))">' + su.ar + '</p>') + (A.N.has() ? '<p class="qa-surah-st" id="qa-surah-st" role="status" aria-live="polite">' + esc(stText()) + '</p>' : '') + '</div>' + ayatBar + jump + '<div class="surah-reading">' + (s !== 1 && s !== 9 ? '<div class="bsm" style="margin:12px 0">' + Q.bsm + '</div>' : '') + rows + '</div><div class="surah-bar"><button class="btn sm sec" id="s-rec">' + esc(A.S.reciter === 'h' ? T('Teaching pace') : T('Flowing')) + '</button><button class="round" id="s-play" style="width:48px;height:48px" aria-label="' + esc(T('Listen')) + '">' + A.icon('play', 24) + '</button>' + (A.N.has() ? '<button class="btn sm ghost" data-a="hf-keep" data-s="' + s + '">' + A.icon('download', 16) + '<span>' + esc(L(['Download', 'تنزيل'])) + '</span></button>' : '<span style="width:48px"></span>') + '</div></div></div>',
       mount: function (v) {
         $$('.tx-v', v).forEach(function (row) { bindWords(row, s, +row.dataset.a2); });
         var search = $('#surah-search', v), index = $('.surah-index-list', v);

@@ -7,7 +7,7 @@
   I.sourceLabel = function (d) {
     var grade = d.g || '';
     if (A.ar()) grade = grade.replace('Ṣaḥīḥ','صحيح').replace('Ḥasan','حسن').replace('al-Albānī','الألباني').replace('Darussalam','دار السلام');
-    return (A.ar() && d.refa || d.ref) + (grade && !/^(Ṣaḥīḥ |صحيح )/.test(d.ref) ? ' · ' + grade : '');
+    return (A.ar() && d.refa ? A.num(d.refa) : d.ref) + (grade && !/^(Ṣaḥīḥ |صحيح )/.test(d.ref) ? ' · ' + grade : '');
   };
   function evidenceHtml(h) {
     if (!h) return '';
@@ -32,7 +32,7 @@
   /* what would you do? then what the Sunnah says */
   I.sit = function (c) {
     var s = c.step, opts = c.rng.shuffle(s.o);
-    c.el.innerHTML = '<div class="sit">' + (s.art ? '<div class="sc-art float">' + A.art(s.art, 110) + '</div>' : '') + '<div class="ch c1" id="sit-ch">' + opts.map(function (o, i) { return '<button class="opt" data-i="' + i + '" style="font-size:17px"><span>' + esc(L(o.t)) + '</span></button>'; }).join('') + '</div><div id="sit-ev"></div></div>';
+    c.el.innerHTML = '<div class="sit">' + (s.art ? '<div class="sc-art float">' + A.art(s.art, 110) + '</div>' : '') + '<div class="ch c1" id="sit-ch">' + opts.map(function (o, i) { return '<button class="opt" data-i="' + i + '" style="font-size:calc(17px*var(--tz,1))"><span>' + esc(L(o.t)) + '</span></button>'; }).join('') + '</div><div id="sit-ev"></div></div>';
     function reveal() {
       $$('.opt', c.el).forEach(function (b) { b.disabled = true; if (opts[+b.dataset.i].ok) b.classList.add('right'); });
       var ev = '<p class="sc-t" style="margin-bottom:8px">' + esc(L(s.why)) + '</p>' + (s.had ? evidenceHtml(window.HAD[s.had]) : '') + (s.ayah ? I.ayahHtml(s.ayah[0], s.ayah[1], s.ayah[2]) : '');
@@ -113,7 +113,7 @@
     var s = c.step, g = (A.P() || {}).g === 'f' ? 'f' : 'm';
     var src = A.asset('img/pose/' + g + '/' + s.pose + '.webp');
     var d = s.say ? window.SAY[s.say] : null;
-    c.el.innerHTML = '<div class="pose"><img src="' + src + '" alt=""></div><h3 style="text-align:center;font-size:22px">' + esc(L(s.title)) + '</h3>' + (d ? '<div class="dua-ar" lang="ar" dir="rtl">' + d.ar + '</div>' + (!A.ar() ? '<div class="tx-p"><div class="tx-l">' + esc(T('Transliteration')) + '</div><div class="tx-t" dir="ltr">' + esc(d.tr) + '</div></div><div class="tx-p"><div class="tx-l">' + esc(T('Translation')) + '</div><div class="tx-t" dir="ltr">' + esc(d.en) + '</div></div>' : '') + '<div class="ref">' + esc(I.sourceLabel(d)) + '</div>' : '') + (s.note ? '<p class="sc-t">' + esc(L(s.note)) + '</p>' : '');
+    c.el.innerHTML = '<div class="pose"><img src="' + src + '" alt=""></div><h3 style="text-align:center;font-size:calc(22px*min(var(--tz,1),1.4))">' + esc(L(s.title)) + '</h3>' + (d ? '<div class="dua-ar" lang="ar" dir="rtl">' + d.ar + '</div>' + (!A.ar() ? '<div class="tx-p"><div class="tx-l">' + esc(T('Transliteration')) + '</div><div class="tx-t" dir="ltr">' + esc(d.tr) + '</div></div><div class="tx-p"><div class="tx-l">' + esc(T('Translation')) + '</div><div class="tx-t" dir="ltr">' + esc(d.en) + '</div></div>' : '') + '<div class="ref">' + esc(I.sourceLabel(d)) + '</div>' : '') + (s.note ? '<p class="sc-t">' + esc(L(s.note)) + '</p>' : '');
     c.done();
   };
 })();

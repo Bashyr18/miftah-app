@@ -9,6 +9,9 @@ def read(p): return open(os.path.join(SRC, p), encoding='utf-8').read()
 def b64(p): return base64.b64encode(open(os.path.join(SRC, p), 'rb').read()).decode('ascii')
 
 html, js, css = read('index.html'), read('app.js'), read('app.css')
+# one file: the lessons follow the app in the same script
+assert js.count("window.MIFTAH_PACK='lessons.js';") == 1
+js = js.replace("window.MIFTAH_PACK='lessons.js';", "window.MIFTAH_PACK='inline';") + ';\n' + read('lessons.js')
 # fonts inside the stylesheet
 css = re.sub(r'url\((fonts/[^)]+\.woff2)\)', lambda m: 'url(data:font/woff2;base64,%s)' % b64(m.group(1)), css)
 # every shipped image, by the path the app asks for (A.asset)

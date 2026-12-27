@@ -228,9 +228,9 @@
       spotlight +
       '<div class="lab-toolbar">' +
       '<div class="lab-filters" role="group" aria-label="' + esc(L(['Choose a subject', 'تصفية حسب القسم'])) + '">' + filters + '</div>' +
-      '<label class="lab-search"><span class="sr">' + esc(L(['Search experiments', 'ابحث في التجارب'])) + '</span><input type="search" id="lab-q" autocomplete="off" placeholder="' + esc(L(['Search experiments or ideas…', 'ابحث عن تجربة أو فكرة…'])) + '"></label>' +
+      '<label class="lab-search"><span class="xm-sr">' + esc(L(['Search experiments', 'ابحث في التجارب'])) + '</span><input type="search" id="lab-q" autocomplete="off" placeholder="' + esc(L(['Search experiments or ideas…', 'ابحث عن تجربة أو فكرة…'])) + '"></label>' +
       '</div>' +
-      benchesHtml +
+      (activeBenches.length > 1 && activeBenches.every(function (b) { return groups[b.id].length < 3; }) ? '<div class="lab-few">' + benchesHtml + '</div>' : benchesHtml) +
       studiosHtml +
       '<p class="lab-empty" id="lab-empty" hidden>' + esc(L(['No experiments match that search.', 'لا توجد تجارب تطابق هذا البحث.'])) + '</p>' +
       '</div></div>';

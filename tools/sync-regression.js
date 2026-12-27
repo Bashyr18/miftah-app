@@ -6,7 +6,7 @@ const vm = require('node:vm');
 
 const app = { now: () => new Date(2000) };
 const context = vm.createContext({ window: { A: app, __native: {} }, document: { addEventListener() {} }, setTimeout() {} });
-for (const name of ['print', 'sync']) {
+for (const name of ['record', 'track', 'print', 'sync']) {
   const source = path.join(__dirname, '../web/js/core/' + name + '.js');
   vm.runInContext(fs.readFileSync(source, 'utf8'), context, { filename: source });
   context.Print = context.window.Print;

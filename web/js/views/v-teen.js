@@ -112,7 +112,7 @@
         return '<button class="ti ' + (met ? 'done' : now ? 'now' : open ? '' : 'lock') + '" data-a="room-open" data-id="' + s.id + '"><span class="t-st" aria-hidden="true">' + (met ? A.icon('check', 14) : open ? '' : A.icon('lock', 13)) + '</span><span class="grow"><b dir="auto">' + esc(L(s.title)) + '</b></span>' + (met ? '<span class="num' + (faded[s.id] ? ' low' : '') + '" aria-label="' + esc(L(['Finished. How well you remember it: ', 'مكتمل. تقدير التذكّر: '])) + pct + '">' + pct + '</span>' : open ? '' : '<span class="xm-sr">' + esc(L(['Locked', 'لم يُفتح بعد'])) + '</span>') + '</button>';
       }).join('') + '</div></section>';
     }).join('');
-    return { hue: R.hue, darkBars: true, mount: function (v) { var yb = $('.ryear.on', v); if (yb && yb.scrollIntoView) yb.scrollIntoView({ inline: 'center', block: 'nearest' }); }, html: '<div class="ph rp t-rp">' + (A.portalImg(R.id) ? '<span class="ph-portal">' + A.portalImg(R.id) + '</span>' : '') + '<a class="backp" href="#/rooms">' + A.icon('back', 18) + '<span>' + esc(L(['Subjects', 'المواد'])) + '</span></a><h1>' + esc(L(R.name)) + '</h1><p>' + esc(L(R.tag)) + '</p></div>' + nextH + barH + '<div class="tw">' + '<div class="t-units">' + body + '</div>' +
+    return { hue: R.hue, darkBars: true, mount: function (v) { var yb = $('.ryear.on', v); if (yb && yb.scrollIntoView) yb.scrollIntoView({ inline: 'center', block: 'nearest' }); }, html: '<div class="ph rp t-rp">' + (A.portalImg(R.id) ? '<span class="ph-portal">' + A.portalImg(R.id) + '</span>' : '') + '<a class="backp" href="#/rooms">' + A.icon('back', 18) + '<span>' + esc(L(['Subjects', 'المواد'])) + '</span></a><h1>' + esc(L(R.name)) + '</h1><p>' + esc(L(R.tag)) + '</p></div>' + nextH + barH + '<div class="tw">' + '<div class="t-units' + (body.split('class="t-unit"').length === 2 ? ' one' : '') + '">' + body + '</div>' +
       (any ? '<p class="t-fine">' + esc(L(['The number beside a finished lesson is our guess at how well you remember it today. Practise it, and the number goes back up.', 'النسبة بجانب كل درس مكتمل تقدّر مدى ثباته في ذاكرتك اليوم، والمراجعة ترفعها من جديد.'])) + '</p>' : '') + (year < fl ? '<p class="t-fine">' + esc(L(['Earlier years stay open whenever you want to revisit an older topic.', 'تبقى السنوات السابقة مفتوحة متى أردت مراجعة موضوع قديم.'])) + '</p>' : '') + '</div>' + nav('rooms') };
   };
   /* ---------- record ---------- */
@@ -145,20 +145,22 @@
     if (id == null) return { html: head(L(['Essays', 'المقالات']), L(['Your drafts are private. A parent can read one only if you share it.', 'مسوداتك خاصة بك، ولا يقرأ الوالدان أي عمل إلا إذا اخترت مشاركته.']), ['study', ['Study', 'الدراسة']]) + '<div class="tw t-page t-essays"><form class="t-new" onsubmit="return false"><label class="t-lab" for="t-w-t">' + esc(L(['Title or question', 'العنوان أو السؤال'])) + '</label><div><input class="tin" id="t-w-t" dir="auto" maxlength="160"><button class="btn pri" data-a="t-w-new">' + esc(L(['Start writing', 'ابدأ الكتابة'])) + '</button></div></form>' +
       '<section class="t-sec"><div class="t-h"><h2>' + esc(L(['My work', 'أعمالي'])) + '</h2></div>' + (work.length ? '<div class="t-links">' + work.map(function (w, i) { return { w: w, i: i }; }).sort(function (x, y) { return (y.w.t || 0) - (x.w.t || 0); }).map(function (x) { var w = x.w, tags = (w.mark ? '<i class="t-tag on">' + esc(L(['Feedback', 'ملاحظات'])) + '</i>' : '') + (w.shared ? '<i class="t-tag">' + esc(L(['Shared', 'مشارَك'])) + '</i>' : ''); return '<a class="t-link" href="#/write/' + x.i + '"><span class="grow"><b dir="auto">' + esc(w.title) + '</b><small>' + esc(words(w.text) ? count(words(w.text), W_WORD) : L(['Empty draft', 'مسودة فارغة'])) + (w.t ? ' · ' + esc(dayOf(w.t)) : '') + '</small></span>' + tags + A.icon('next', 18) + '</a>'; }).join('') + '</div>' : '<p class="t-none">' + esc(L(['No essays yet. Enter a title or question above to start your first draft.', 'لا مقالات بعد. اكتب عنوانًا أو سؤالًا في الأعلى لتبدأ أول مسودة.'])) + '</p>') + '</section></div>' };
     var idx = +id, w = work[idx]; if (!w) return { redirect: 'write' };
-    var title = w.title, ch = (w.check || []), saveTimer = null, bEl = null, pEl = null;
-    function curEssay() { var arr = (A.D().work || []); return (arr[idx] && arr[idx].title === title) ? arr[idx] : arr.filter(function (x) { return x.title === title; })[0] || w; }
-    function flushDraft() { clearTimeout(saveTimer); saveDraft(curEssay(), bEl, pEl); }
+    var ch = (w.check || []), saveTimer = null, bEl = null, pEl = null, who = A.S.cur, key = A.Sync.workId(w);
+    /* this writer's own essay, found by its own name: the computer can change whose turn it is while the page is still open, and a brother may have an essay with the same title */
+    function curEssay() { var d = A.profile(who) && A.S.data[who]; return ((d && d.work) || []).filter(function (x) { return A.Sync.workId(x) === key; })[0] || null; }
+    function flushDraft() { clearTimeout(saveTimer); return saveDraft(curEssay(), bEl, pEl); }
+    function letGo() { clearTimeout(saveTimer); if (A.flushDraft === flushDraft) A.flushDraft = null; }
     function state(t) { var e = $('#t-w-s'); if (e) e.textContent = t; }
-    return { unmount: function () { if (A.flushDraft === flushDraft) A.flushDraft = null; flushDraft(); }, mount: function (v) {
+    return { letGo: letGo, unmount: function () { flushDraft(); letGo(); }, mount: function (v) {
       bEl = $('#t-w-b', v); pEl = $('#t-w-p', v); var cnt = $('#t-w-c', v);
       A.flushDraft = flushDraft;
       function queueDraft() {
         cnt.textContent = count(words(bEl.value), W_WORD); state('');
         clearTimeout(saveTimer);
-        saveTimer = setTimeout(function () { flushDraft(); state(L(['Saved', 'حُفظ'])); }, 800);
+        saveTimer = setTimeout(function () { flushDraft(); var at = bEl.value + '\u0000' + pEl.value; A.saveNow(function (ok) { if (ok && at === bEl.value + '\u0000' + pEl.value) state(L(['Saved', 'حُفظ'])); }); }, 800);
       }
       bEl.oninput = pEl.oninput = queueDraft;
-      $('#t-w-save', v).onclick = function () { flushDraft(); A.saveNow(); A.toast(L(['Draft saved', 'حُفظت المسودة'])); };
+      $('#t-w-save', v).onclick = function () { flushDraft(); A.saveSay(L(['Draft saved', 'حُفظت المسودة'])); };
     }, html: head(w.title, '', ['write', ['Essays', 'المقالات']]) + '<div class="tw t-page write-workspace"><div class="write-page">' + (w.mark ? '<section class="t-reply"><b>' + esc(L(['Feedback from your parents', 'ملاحظات والديك'])) + '</b><p dir="auto">' + esc(w.mark) + '</p></section>' : '') +
       '<label class="t-lab" for="t-w-p">' + esc(L(['Plan', 'الخطة'])) + '</label><textarea class="tin" id="t-w-p" dir="auto" rows="3" placeholder="' + esc(L(['Note your main point and three supporting reasons.', 'دوّن فكرتك الرئيسة وثلاث نقاط تدعمها.'])) + '">' + esc(w.plan || '') + '</textarea><div class="t-w-bar"><label class="t-lab" for="t-w-b">' + esc(L(['Draft', 'المسودة'])) + '</label><p><span id="t-w-s" role="status"></span><span id="t-w-c">' + esc(count(words(w.text), W_WORD)) + '</span></p></div><textarea class="tin" id="t-w-b" dir="auto">' + esc(w.text || '') + '</textarea></div>' +
       '<aside class="write-tools"><div class="t-h"><h2>' + esc(L(['Check before you finish', 'مراجعة ذاتية قبل الانتهاء'])) + '</h2></div>' + CHECK.map(function (c, i) { return '<button class="wcheck ' + (ch[i] ? 'on' : '') + '" role="checkbox" aria-checked="' + (ch[i] ? 'true' : 'false') + '" data-a="t-w-check" data-i="' + i + '" data-w="' + id + '"><i></i><span>' + esc(L(c)) + '</span></button>'; }).join('') + '<div class="t-w-acts"><button class="btn pri wide" id="t-w-save">' + esc(L(['Save draft', 'احفظ المسودة'])) +
@@ -167,7 +169,7 @@
   var CHECK = [['I answered the question directly', 'أجبت عن السؤال المطروح مباشرة'], ['Each paragraph focuses on one clear point', 'تركّز كل فقرة على فكرة واضحة واحدة'], ['I gave evidence or examples', 'دعمت نقاطي بأدلة أو أمثلة'], ['I considered the other side fairly', 'عرضت الرأي الآخر بإنصاف'], ['I read it aloud and fixed anything unclear', 'قرأته بصوت عالٍ وأصلحت ما بدا غير واضح']];
   function dayOf(t) { return new Date(t).toLocaleDateString(A.ar() ? 'ar-u-nu-arab' : 'en-GB', { day: 'numeric', month: 'short' }); }
   function words(t) { return (t || '').trim().split(/\s+/).filter(Boolean).length; }
-  function saveDraft(w, b, p0) { if (!w || !b || !p0 || (w.text === b.value && w.plan === p0.value)) return; if (w.text !== b.value && w.text && Math.abs(words(w.text) - words(b.value)) > 40) { w.versions = (w.versions || []).concat([{ t: A.now().getTime(), text: w.text }]).slice(-6); } w.text = b.value; w.plan = p0.value; w.t = A.now().getTime(); A.save(); }
+  function saveDraft(w, b, p0) { if (!w || !b || !p0 || (w.text === b.value && w.plan === p0.value)) return; if (w.text !== b.value && w.text && Math.abs(words(w.text) - words(b.value)) > 40) { w.versions = (w.versions || []).concat([{ t: A.now().getTime(), text: w.text, plan: w.plan || '' }]).slice(-6); } w.text = b.value; w.plan = p0.value; w.t = A.Track.after(A.now().getTime(), w.t); A.save(); }
   A.acts['t-w-new'] = function () {
     var t = val('t-w-t');
     if (!t) {
@@ -179,8 +181,8 @@
     d.work = (d.work || []).concat([{ id: A.Sync.id(), title: t, text: '', plan: '', t: A.now().getTime() }]);
     A.saveNow(); A.go('write/' + (d.work.length - 1));
   };
-  A.acts['t-w-check'] = function (t) { var w = A.D().work[+t.dataset.w], i = +t.dataset.i; w.check = w.check || []; w.check[i] = !w.check[i]; t.classList.toggle('on', w.check[i]); t.setAttribute('aria-checked', w.check[i] ? 'true' : 'false'); A.save(); };
-  A.acts['t-w-share'] = function (t) { var i = +t.dataset.w, w = A.D().work[i]; saveDraft(w, $('#t-w-b'), $('#t-w-p')); w.shared = !w.shared; w.t = A.now().getTime(); A.saveNow(); A.rerender(); };
+  A.acts['t-w-check'] = function (t) { var w = A.D().work[+t.dataset.w], i = +t.dataset.i; w.check = w.check || []; w.check[i] = !w.check[i]; w.t = A.Track.after(A.now().getTime(), w.t); t.classList.toggle('on', w.check[i]); t.setAttribute('aria-checked', w.check[i] ? 'true' : 'false'); A.save(); };
+  A.acts['t-w-share'] = function (t) { var i = +t.dataset.w, w = A.D().work[i]; saveDraft(w, $('#t-w-b'), $('#t-w-p')); w.shared = !w.shared; w.sharedAt = A.Track.after(A.now().getTime(), w.sharedAt); A.saveNow(); A.rerender(); };
   /* ---------- a timed paper: mixed, no hints; what goes wrong returns to the plan ---------- */
 
   /* ---------- new instruments ---------- */
@@ -194,7 +196,7 @@
   }
   I.expr = function (c) {
     var s = c.step, val0 = '', keys = (s.keys || '789+x456-y123/^0.()').split(''), acc = (Array.isArray(s.a) ? s.a : [s.a]).map(norm);
-    c.el.innerHTML = (s.html ? '<div class="pad-v">' + s.html + '</div>' : '') + (function () { if (!s.eq) return ''; var k = A.eqKind(s.eq); return k.code ? '<pre class="pad-code" dir="ltr">' + A.esc(k.eq.replace(/;\s*/g, '\n')) + '</pre>' : k.given ? '<div class="pad-given" dir="' + (k.rtl ? 'rtl' : 'ltr') + '">' + (k.rtl ? A.esc(A.num(k.text)) : A.bidi(A.esc(A.num(k.text)))) + '</div>' : '<div class="pad-eq" dir="ltr">' + A.esc(s.eq) + '</div>'; })() + '<div class="xout" aria-live="polite"><span>&nbsp;</span></div><div class="xkeys" dir="ltr">' + keys.map(function (k) { return '<button data-k="' + A.esc(k) + '">' + (k === '-' ? '−' : k === '/' ? '⁄' : A.esc(k)) + '</button>'; }).join('') + '<button class="w2" data-k="del" aria-label="' + A.esc(L(['Delete', 'حذف'])) + '">⌫</button><button class="w2 ok" data-k="ok">' + A.esc(L(['Check', 'تحقق'])) + '</button></div>';
+    c.el.innerHTML = (s.html ? '<div class="pad-v">' + s.html + '</div>' : '') + (function () { if (!s.eq) return ''; var k = A.eqKind(s.eq); return k.code ? A.codeHtml(k.eq) : k.given ? '<div class="pad-given" dir="' + (k.rtl ? 'rtl' : 'ltr') + '">' + (k.rtl ? A.esc(A.num(k.text)) : A.bidi(A.esc(A.num(k.text)))) + '</div>' : '<div class="pad-eq" dir="ltr">' + A.esc(s.eq) + '</div>'; })() + '<div class="xout" aria-live="polite"><span>&nbsp;</span></div><div class="xkeys" dir="ltr">' + keys.map(function (k) { return '<button data-k="' + A.esc(k) + '">' + (k === '-' ? '−' : k === '/' ? '⁄' : A.esc(k)) + '</button>'; }).join('') + '<button class="w2" data-k="del" aria-label="' + A.esc(L(['Delete', 'حذف'])) + '">⌫</button><button class="w2 ok" data-k="ok">' + A.esc(L(['Check', 'تحقق'])) + '</button></div>';
     var box = A.$('.xout', c.el), out = A.$('.xout span', c.el), btns = A.$$('.xkeys button', c.el);
     if (c.onReveal) c.onReveal(function () { out.textContent = String(Array.isArray(s.a) ? s.a[0] : s.a).replace(/-/g, '−'); btns.forEach(function (b) { b.disabled = true; }); });
     btns.forEach(function (b) { b.onclick = function () {
@@ -212,7 +214,7 @@
   /* a written answer: the student writes, then checks it honestly against what a good answer contains */
   I.write = function (c) {
     var s = c.step, done = {}, minW = s.min || 12, finished = false;
-    c.el.innerHTML = '<textarea class="tin" id="i-w" aria-label="' + A.esc(L(['Your answer', 'جوابك'])) + '" placeholder="' + A.esc(L(['Write your answer in full sentences.', 'اكتب جوابك بجمل كاملة.'])) + '"></textarea><p id="i-w-cnt" style="color:var(--t3);font-size:12.5px;margin-top:4px">' + N(0) + ' / ' + N(minW) + ' ' + A.esc(L(['words', 'كلمة'])) + '</p><button class="btn sec wide" id="i-w-go" style="margin-top:8px">' + A.esc(L(['Check against the key points', 'قارن بالنقاط الأساسية'])) + '</button><div id="i-w-ch" hidden><div class="tsec">' + A.esc(L(['A strong answer includes…', 'الجواب الجيد يتضمن…'])) + '</div>' + s.check.map(function (x, i) { return '<button class="wcheck" role="checkbox" aria-checked="false" data-i="' + i + '"><i></i><span>' + A.esc(L(x)) + '</span></button>'; }).join('') + '<button class="btn pri wide" id="i-w-end" style="margin-top:10px">' + A.esc(L(['Done', 'تم'])) + '</button></div>';
+    c.el.innerHTML = '<textarea class="tin" id="i-w" aria-label="' + A.esc(L(['Your answer', 'جوابك'])) + '" placeholder="' + A.esc(L(['Write your answer in full sentences.', 'اكتب جوابك بجمل كاملة.'])) + '"></textarea><p id="i-w-cnt" style="color:var(--t3);font-size:calc(12.5px*var(--tz,1));margin-top:4px">' + N(0) + ' / ' + N(minW) + ' ' + A.esc(L(['words', 'كلمة'])) + '</p><button class="btn sec wide" id="i-w-go" style="margin-top:8px">' + A.esc(L(['Check against the key points', 'قارن بالنقاط الأساسية'])) + '</button><div id="i-w-ch" hidden><div class="tsec">' + A.esc(L(['A strong answer includes…', 'الجواب الجيد يتضمن…'])) + '</div>' + s.check.map(function (x, i) { return '<button class="wcheck" role="checkbox" aria-checked="false" data-i="' + i + '"><i></i><span>' + A.esc(L(x)) + '</span></button>'; }).join('') + '<button class="btn pri wide" id="i-w-end" style="margin-top:10px">' + A.esc(L(['Done', 'تم'])) + '</button></div>';
     var go = A.$('#i-w-go', c.el), ta = A.$('#i-w', c.el), cnt = A.$('#i-w-cnt', c.el), chBox = A.$('#i-w-ch', c.el), endBtn = A.$('#i-w-end', c.el);
     var compared = null;
     function resetCheck() {
@@ -249,13 +251,13 @@
     var ch = A.S.profiles.filter(function (p) { return A.stage(p) >= 3 && (!pid || p.id === pid); }), html = '';
     if (pid && !ch.length) return { redirect: 'parent' };
     ch.forEach(function (p) {
-      var d = A.D(p.id), shared = (d.work || []).map(function (w, i) { return { w: w, i: i }; }).filter(function (x) { return x.w.shared; }), papers = (d.papers || []).slice(-3).reverse(), wk = d.weekly || {};
+      var d = A.D(p.id), shared = (d.work || []).map(function (w, i) { return { w: w, i: i }; }).filter(function (x) { return x.w.shared; }), papers = A.ofRooms(d.papers).slice(-3).reverse(), wk = d.weekly || {};
       html += '<div class="tsec">' + esc(p.name) + '</div><div class="tl"><div class="ti"><span class="grow"><b>' + esc(L(['Goal this week', 'هدف هذا الأسبوع'])) + '</b><small>' + esc(wk.goal || L(['None set', 'لم يُحدد'])) + '</small></span></div>' + (papers.length ? '<div class="ti"><span class="grow"><b>' + esc(L(['Recent practice papers', 'آخر الاختبارات'])) + '</b><small>' + papers.map(function (x) { return esc(L(window.C.rooms[x.r].name)) + ' ' + N(x.p) + '%'; }).join(' · ') + '</small></span></div>' : '') + (p.exams || []).map(function (e) { return '<div class="ti"><span class="grow"><b>' + esc(e.title) + '</b><small>' + esc(new Date(e.date + 'T12:00').toLocaleDateString(A.ar() ? 'ar-u-nu-arab' : 'en-GB', { day: 'numeric', month: 'long', year: 'numeric' })) + '</small></span></div>'; }).join('') + '</div>' +
         (shared.length ? shared.map(function (x) { var mk = esc(p.id) + ':' + x.i; return '<div class="card mark-workspace"><div class="write-page"><h3>' + esc(x.w.title) + '</h3><p dir="auto" style="white-space:pre-wrap;line-height:1.5;margin:8px 0">' + esc(x.w.text || '') + '</p></div><aside class="write-tools"><p class="mark-count">' +
           esc(A.count(words(x.w.text), 'word', 'words', ['كلمة واحدة', 'كلمتان', 'كلمات', 'كلمة'])) + '</p>' +
           '<details class="mark-rubric" open><summary>' + esc(L(['Writing checklist', 'قائمة مراجعة الكتابة'])) + '</summary><ul>' +
           CHECK.map(function (item, i) { var checked = (x.w.check || [])[i]; return '<li><span role="img" aria-label="' +
-            esc(checked ? L(['Checked', 'تم التحقق']) : L(['Unchecked', 'غير محدد'])) + '">' + (checked ? '✓' : '○') + '</span> ' + esc(L(item)) + '</li>'; }).join('') + '</ul></details><textarea class="tin" dir="auto" style="min-height:80px" data-mark="' + mk + '" aria-label="' + esc(L(['Your feedback', 'ملاحظاتك'])) + '" placeholder="' + esc(L(['Your feedback', 'ملاحظاتك'])) + '">' + esc(x.w.mark || '') + '</textarea><button class="btn sec sm" style="margin-top:8px" data-mark-save="' + mk + '">' + esc(L(['Save feedback', 'حفظ الملاحظات'])) + '</button></aside></div>'; }).join('') : '<p style="color:var(--t2);font-size:13.5px;margin-top:8px">' + esc(L(['Essays only appear here when the student chooses to share them.', 'لا تظهر المقالات هنا إلا عندما يختار الطالب مشاركتها.'])) + '</p>');
+            esc(checked ? L(['Checked', 'تم التحقق']) : L(['Unchecked', 'غير محدد'])) + '">' + (checked ? '✓' : '○') + '</span> ' + esc(L(item)) + '</li>'; }).join('') + '</ul></details><textarea class="tin" dir="auto" style="min-height:80px" data-mark="' + mk + '" aria-label="' + esc(L(['Your feedback', 'ملاحظاتك'])) + '" placeholder="' + esc(L(['Your feedback', 'ملاحظاتك'])) + '">' + esc(x.w.mark || '') + '</textarea><button class="btn sec sm" style="margin-top:8px" data-mark-save="' + mk + '">' + esc(L(['Save feedback', 'حفظ الملاحظات'])) + '</button></aside></div>'; }).join('') : '<p style="color:var(--t2);font-size:calc(13.5px*var(--tz,1));margin-top:8px">' + esc(L(['Essays only appear here when the student chooses to share them.', 'لا تظهر المقالات هنا إلا عندما يختار الطالب مشاركتها.'])) + '</p>');
     });
     if (!html) html = '<div class="card"><p style="color:var(--t2)">' + esc(L(['Students aged 12 and up will appear here once added.', 'يظهر الطلاب من سن ١٢ عامًا فأكثر هنا بعد إضافتهم.'])) + '</p></div>';
     var backHref = pid ? '#/parent/' + encodeURIComponent(pid) : '#/parent', backLbl = pid ? (A.profile(pid) ? A.profile(pid).name : L(['Back', 'رجوع'])) : L(['Parents', 'الوالدان']);
@@ -264,8 +266,8 @@
         if (!A.grownOpen()) { A.rerender(); return; }
         var key = t.dataset.mark, i = key.lastIndexOf(':'), work = (A.D(key.slice(0, i)).work || [])[+key.slice(i + 1)];
         if (!work || !work.shared) return;
-        work.mark = t.value; work.t = A.now().getTime(); A.saveNow();
-        if (notify) A.toast(L(['Saved', 'حُفظ']));
+        if ((work.mark || '') !== t.value) { work.mark = t.value; work.markAt = A.Track.after(A.now().getTime(), work.markAt); }
+        if (notify) A.saveSay(L(['Saved', 'حُفظ'])); else A.saveNow();
       }
       A.$$('[data-mark]', v).forEach(function (t) { t.onchange = function () { saveOne(t, false); }; });
       A.$$('[data-mark-save]', v).forEach(function (b) { b.onclick = function () { var ta = A.$('[data-mark="' + b.dataset.markSave + '"]', v); if (ta) saveOne(ta, true); }; });

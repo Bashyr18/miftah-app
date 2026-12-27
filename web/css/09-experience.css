@@ -19,6 +19,7 @@ html[lang=en] body[data-view=parent] :is(.ph,.abar) h1{font-size:23px}
 body[data-view=parent] .btn.pri,body[data-age="3"] .btn.pri,body[data-age="4"] .btn.pri,.sheet .btn.pri{
   background:var(--accent);color:var(--on-accent);font-weight:650;border-radius:var(--r2);box-shadow:none
 }
+html body .sheet .btn.pri{color:var(--on-accent)}   /* a child's page sets its own colour for these buttons, which was made for gold */
 :is(.input,.tin,.pk):focus-visible{border-color:var(--accent);box-shadow:0 0 0 4px var(--tint);outline:2px solid var(--accent);outline-offset:0}
 :is(.tin,.input,textarea,select){min-width:0;max-width:100%;font-size:16px}
 :is(.input,.tin)[aria-invalid=true]{border-color:var(--bad)}

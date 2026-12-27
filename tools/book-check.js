@@ -2,7 +2,7 @@
    packed, saved, merged between two devices and reopened; nothing in it is scored. node tools/book-check.js [part of parts] */
 const { boot, tally } = require('./tutor-kit.js');
 const T = tally('book-check'), ok = T.ok, by = [2023, 2020, 2016, 2013, 2010];
-const b = boot({ lang: 'en', cur: 'c0', profiles: by.map((y, i) => ({ id: 'c' + i, name: 'Maryam', by: y, bm: 1, hue: 'teal' })) }, '2026-12-24T09:00:00');
+const b = boot({ lang: 'en', cur: 'c0', profiles: by.map((y, i) => ({ id: 'c' + i, name: 'Maryam', by: y, bm: 1, bk: 1, hue: 'teal' })) }, '2026-12-24T09:00:00');
 const { A, C, Book, Pen, Player } = b.w, isAr = /[\u0600-\u06ff]/, bad = /NaN|undefined|Infinity|\[object/;
 const pair = (t, w) => ok(Array.isArray(t) && t.length === 2 && t[0].trim() && t[1].trim() && (t[0] === t[1] || isAr.test(t[1]) || !/[a-z]{3}/i.test(t[1])), w + ' has both languages: ' + JSON.stringify(t));
 const as = i => { A.S.cur = 'c' + i; };
@@ -19,6 +19,14 @@ mine.forEach(([id, st]) => {
       const w = id + '/' + p.id + ' ' + l; let h = '', q = ''; try { h = p.bg(11, {}); if (p.key) q = p.key(11, {}); } catch (e) { ok(false, w + ' draws: ' + e.message); return; }
       ok(!bad.test(h) && !bad.test(q), w + ' has a broken value ' + ((h + q).match(/.{30}(NaN|undefined|Infinity|\[object).{20}/) || [''])[0]);
       if (p.key) ok(q !== h, w + ' answer page shows something the blank page does not');
+      /* the same page as words: every question is there, every answer has a place on the paper, and a long one still fits it */
+      let q2 = [], said = []; try { q2 = Book.parts(p, {}); said = Book.about(p, {}); } catch (e) { ok(false, w + ' as words: ' + e.message); return; }
+      const all = said.join(' ') + q2.map(x => (x.g || '') + x.q + (x.html || '')).join(' '); ok(q2.length && new Set(q2.map(x => x.id)).size === q2.length && q2.every(x => x.q && x.q.trim()) && !bad.test(all) && !/<\/?(div|span|pre|text|svg|b|br)\b|&(amp|lt|gt|quot|#)/.test(said.join(' ') + q2.map(x => x.q).join(' ')) , w + ' reads whole as words: ' + all.slice(0, 160));
+      if (!q2[0].more) { ok(q2.every(x => x.x >= 0 && x.x + x.w <= 1001 && x.y >= 0 && x.y + x.h <= p.h + 1 && x.w >= 90 && x.h >= 34), w + ' keeps its answers on the paper ' + JSON.stringify(q2.filter(x => !(x.x >= 0 && x.x + x.w <= 1001 && x.y >= 0 && x.y + x.h <= p.h + 1 && x.w >= 90 && x.h >= 34)).map(x => [x.id, x.x, x.y, x.w, x.h].map(v => v.toFixed ? Math.round(v) : v))[0]));
+        ok(q2.every((x, i) => q2.every((y, j) => j <= i || x.x + x.w <= y.x + 2 || y.x + y.w <= x.x + 2 || x.y + x.h <= y.y + 2 || y.y + y.h <= x.y + 2)), w + ' answers do not lie on each other'); }
+      else if (!p.free && !/^(own|write)/.test(p.id)) ok(said.length > 0, w + ' says what is on it');
+      if (p.id === 'sums') { const nums = (h.replace(/<[^>]+>/g, ' ').match(/[\d٠-٩]+/g) || []).length; ok(q2.length >= 3 && q2.every(x => x.a != null && /[\d٠-٩]/.test(x.q)) && nums >= 3, w + ' gives each sum'); }
+      if (l === 'en') { const d = {}; q2.forEach(x => Book.type(p, d, x, 'ok')); ok(d.x.length === q2.length && d.x.every(x => Pen.validText(x)) && q2.every(x => Book.typed(d, x.id) === 'ok') && !bad.test(Book.svg(id, p, d)) && Book.paper(p, d).h === (q2[0].more ? Book.paper(p, d).h : p.h) && Book.paper(p, d).h >= p.h, w + ' takes typed answers'); q2.forEach(x => Book.type(p, d, x, '')); ok(!d.x.length, w + ' lets them go'); }
     });
   });
   A.S.lang = 'en';
@@ -33,7 +41,7 @@ if (k === 1) {
   ok(Pen.valid(s), 'a real stroke is accepted'); ['', 'zz', '<b>', 'pb9 ' + 'x"onload=', null, 5, {}].forEach(x => ok(!Pen.valid(x), 'a damaged stroke is refused: ' + JSON.stringify(x)));
   ok(!/onload|<script/i.test(Pen.svg([s, 'pb9 x"onload=1'])), 'damaged writing cannot carry code');
   const a = { 'm.x~own0': { t: 10, s: ['A'] }, 'm.y~free': { t: 5, s: ['L'], mt: 9, mk: ['R'], back: 'Good' } }, c = { 'm.x~own0': { t: 20, s: ['B'] }, 'm.y~free': { t: 7, s: ['N'] }, 'm.z~free': { t: 1, s: ['Z'] } };
-  const m1 = Book.merge(a, c), m2 = Book.merge(c, a); ok(JSON.stringify(m1['m.x~own0'].s) === '["B"]', 'the newest writing is kept'); ok(!!m1['m.z~free'], 'a page from the other device arrives'); ok(m1['m.y~free'].back === 'Good' && m1['m.y~free'].s[0] === 'N', 'a reply and newer writing are both kept');
+  const m1 = Book.merge(a, c), m2 = Book.merge(c, a); ok(JSON.stringify(m1['m.x~own0'].s) === '["B"]', 'the newest writing is kept'); ok(!!m1['m.z~free'], 'a page from the other device arrives'); ok(m1['m.y~free'].s[0] === 'N' && m1['m.y~free'].alt.back === 'Good' && m1['m.y~free'].alt.s[0] === 'L' && Book.reply(m1['m.y~free']), 'a reply stays with the writing it answers, and newer writing is kept too');
   Object.keys(m1).forEach(x => ok(JSON.stringify(m1[x].s) === JSON.stringify(m2[x].s) && m1[x].back === m2[x].back, 'merging either way gives the same page: ' + x)); ok(JSON.stringify(Book.merge(m1, c)[ 'm.x~own0'].s) === '["B"]', 'merging twice changes nothing');
   /* 3. the page inside the lesson, and a lesson left open before there were pages */
   let withPage = 0; ids.forEach(([id, st]) => { if (Object.keys(C.skill(id)).length && Book.own().indexOf(id) >= 0) { as(st); const sk = C.skill(id), kinds = x => x.map(q => (q.q || q).k), nw = Player.compose(sk, A.rng(3), null), old = Player.compose(sk, A.rng(3), { full: true, casework: true, applied: true, look: true }); const g = x => JSON.stringify(x).match(/"k":"page"/g); if (g(nw)) withPage++; ok(!g(old), id + ' opens an old bookmark without a new step'); } }); ok(withPage > 60, 'lessons with their own page ask for it: ' + withPage);

@@ -2,9 +2,10 @@
    MIFTAH_JOBS sets how many run at once. The process fails if any check fails, so a build cannot go on past one. */
 const { spawn } = require('child_process'), path = require('path'), os = require('os');
 const ALL = {
-  test: ['tools/test.js'], smoke: ['tools/smoke.js'], sync: ['--test', 'tools/sync-regression.js'], teach: ['tools/teach-check.js'], strings: ['tools/strings.js'],
+  test: ['tools/test.js'], smoke: ['tools/smoke.js'], sync: ['--test', 'tools/sync-regression.js'], teach: ['tools/teach-check.js'], code: ['tools/code-check.js'], pack: ['tools/pack-check.js'], people: ['tools/people-check.js'], reach: ['tools/reach-check.js'], keys: ['tools/keys-check.js'], plain: ['tools/plain-check.js'], strings: ['tools/strings.js'],
   bridge: ['tools/bridge-check.js'], charts: ['tools/chart-check.js'], lab: ['tools/lab-check.js'], tutor: ['tools/tutor-check.js'], 'tutor-view': ['tools/tutor-view-check.js'], look: ['tools/look-check.js'], full: ['tools/full-check.js'],
-  'exam-math': ['tools/exam-math-check.js'], 'book-1': ['tools/book-check.js', '1/3'], 'book-2': ['tools/book-check.js', '2/3'], 'book-3': ['tools/book-check.js', '3/3'],
+  review: ['tools/review-check.js'], join: ['tools/join-check.js'], keep: ['tools/keep-check.js'], 'exam-math': ['tools/exam-math-check.js'], 'book-1': ['tools/book-check.js', '1/3'], 'book-2': ['tools/book-check.js', '2/3'], 'book-3': ['tools/book-check.js', '3/3'],
+  'record-1': ['tools/record-check.js', '1/3'], 'record-2': ['tools/record-check.js', '2/3'], 'record-3': ['tools/record-check.js', '3/3'],
 };
 const asked = process.argv.slice(2), bad = asked.filter(n => !ALL[n]);
 if (bad.length) { console.error('No such check: ' + bad.join(', ') + '. There are: ' + Object.keys(ALL).join(', ')); process.exit(2); }

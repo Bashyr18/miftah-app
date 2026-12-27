@@ -2,7 +2,7 @@
    Fails loudly if an exam can be passed by correcting wrong answers, or if random tapping masters lessons. */
 module.exports = async (p) => {
   await p.size(390, 844); await p.open('#/home');
-  await p.eval(`(function(){var y=new Date().getFullYear();A.S.lang='en';A.S.motion='off';A.S.profiles=[{id:'w',name:'W',by:y-15,bm:1,g:'f',hue:'gold',since:'2026-10-01'}];A.S.cur='w';A.S.data={};C.rooms.math.units.filter(function(u){return u.y===9}).forEach(function(u){u.skills.forEach(function(s){M.forge(s.id,'w')})});A.saveNow();return 1})()`);
+  await p.eval(`(function(){var y=new Date().getFullYear();A.S.lang='en';A.S.motion='off';A.S.profiles=[{id:'w',name:'W',by:y-15,bm:1,bk:1,g:'f',hue:'gold',since:'2026-10-01'}];A.S.cur='w';A.S.data={};C.rooms.math.units.filter(function(u){return u.y===9}).forEach(function(u){u.skills.forEach(function(s){M.forge(s.id,'w')})});A.saveNow();return 1})()`);
   await p.open('#/home');
   const exam = JSON.parse(await p.eval(`(async function(){function w(ms){return new Promise(function(r){setTimeout(r,ms)})}location.hash='#/x';await w(60);location.hash='#/exam/math/9';for(var z=0;z<40&&!(Player.cur()&&A.$('.pl-ph'));z++)await w(100);
     for(var g=0;g<40;g++){var st=Player.cur();if(!st||!A.$('.pl-ph'))break;

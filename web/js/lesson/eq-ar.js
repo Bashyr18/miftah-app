@@ -362,6 +362,22 @@
   /* words that are maths or code, and stay as they are */
   var SYMBOLS = /\b(sin|cos|tan|log|mod|gcd|cosh|sinh|NOT|AND|NAND|XOR|LCM|HCF|det|Var)\b/g;
   var CODE = /print\(|for \w+ in|while |class |def |Account\(|^LOAD |^push |^add \d/;
+  /* a program as a person would type it: one line for each step, the inside of a loop or a class set in, and only signs a keyboard has */
+  var HEAD = /^((?:class|def|for|while|repeat|if) [^:"]*:)\s+(\S.*)$/, PLAN = /\d\.\.\w|^\s*repeat \d|\bin \d+ items/m;
+  A.codeLines = function (src) {
+    var t = String(src).replace(/−/g, '-').replace(/×/g, '*'); if (t.indexOf('\n') >= 0) return t;
+    var out = [];
+    t.split(/;\s*/).forEach(function (seg) {
+      var pad = '', m; while ((m = HEAD.exec(seg))) { out.push(pad + m[1]); pad += '    '; seg = m[2]; }
+      seg.split(/,\s+(?=\w+ [+\-*]?= )/).forEach(function (x) { out.push(pad + x); });
+    });
+    return out.join('\n');
+  };
+  A.isPlan = function (src) { return PLAN.test(src); };
+  A.codeHtml = function (src) {
+    var t = A.codeLines(src), note = !PLAN.test(t) ? '' : A.L(/\d\.\./.test(t) ? ['Pseudocode. 1..4 means 1, 2, 3, 4.', 'شفرة مبسّطة. تعني \u20661..4\u2069 الأعداد ١، ٢، ٣، ٤.'] : ['Pseudocode: written for people, not for a computer.', 'شفرة مبسّطة: كُتبت ليقرأها الناس لا الحاسوب.']);
+    return '<pre class="pad-code" dir="ltr">' + (note ? '<small dir="' + (A.ar() ? 'rtl' : 'ltr') + '">' + A.esc(note) + '</small>' : '') + A.esc(t) + '</pre>';
+  };
   function keyOf(e) { return e.replace(SLOT, function (m) { return m.charAt(0) === '"' ? '"#"' : '#'; }); }
   A.eqKey = keyOf;
   A.eqRows = EQ;
@@ -371,7 +387,7 @@
     /* a chemical equation is written in international symbols, as in Arabic chemistry books: nothing to translate */
     var chem = /[→⇌]/.test(e);
     var word = !code && !chem && /[A-Za-z]{3,}|\b(in|at|to|of|on|up|or|by)\b/.test(e.replace(SYMBOLS, ''));
-    var r = { eq: e, code: code, needsRow: word, given: !code && !hasBox && (word || /=/.test(e) || /^[\d.]+\s?[^\s\d+×÷−\-]+$/.test(e)), text: e, rtl: false };
+    var r = { eq: e, code: code, needsRow: word, given: !code && !hasBox && (word || /[=<>≤≥]/.test(e) || /^[\d.]+\s?[^\s\d+×÷−\-]+$/.test(e)), text: e, rtl: false };
     if (word && A.ar()) {
       var row = EQ[keyOf(e)];
       if (row) { var slots = e.match(SLOT) || []; r.text = row.replace(/"\{(\d+)\}"|\{(\d+)\}/g, function (_, qi, ni) { var v = slots[+(qi != null ? qi : ni)] || ''; return qi != null ? '"' + v.replace(/^"|"$/g, '') + '"' : v; }).replace(/⟦/g, '⁦').replace(/⟧/g, '⁩'); r.rtl = true; }

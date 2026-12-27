@@ -4,16 +4,16 @@
   'use strict';
   var A = window.A, L = A.L, esc = A.esc, C = window.C, $ = A.$, Book = window.Book, N = function (n) { return A.num(n); };
   var $$ = function (s, e) { return Array.prototype.slice.call((e || document).querySelectorAll(s)); };
-  var waits = function (d) { return !!d.ask && d.ask > Math.max(d.mt || 0, d.pseen || 0); };
+  var waits = Book.waits;
   Book.waiting = function (pid) { return Book.list(pid).filter(function (x) { return waits(x.d); }); };
   function bar(back, small, big, right) { return '<header class="bk-h h-gold"><a class="bk-x" href="#/' + back + '" aria-label="' + esc(L(['Back', 'رجوع'])) + '">' + A.icon('back', 22) + '</a><div class="grow"><small>' + esc(small) + '</small><b>' + esc(big) + '</b></div>' + (right || '') + '</header>'; }
 
   function read(pid, skill, page) {
     var p = A.profile(pid), d = Book.get(pid, skill, page), b = null; if (!p || !d) return { redirect: 'parent/' + pid + '/book' };
-    return { bare: true, html: '<div class="bk-pane page">' + bar('parent/' + pid + '/book', p.name, Book.title(skill)) + '<div class="bk-in"></div><form class="bk-note"><input class="tin" maxlength="240" value="' + esc(d.back || '') + '" placeholder="' + esc(L(['Write a short note back about what you noticed', 'اكتب له ملاحظة قصيرة عما لفت انتباهك'])) + '" aria-label="' + esc(L(['Your reply', 'ردّك'])) + '"><button class="btn pri sm">' + esc(L(['Send', 'أرسل'])) + '</button></form></div>',
+    return { bare: true, html: '<div class="bk-pane page">' + bar('parent/' + pid + '/book', p.name, Book.title(skill)) + (Book.returned(d) ? '<p class="bk-again">' + A.icon('note', 18) + '<span>' + esc(L(['Changed since you last looked, and shown to you again.', 'تغيّرت منذ آخر مرة رأيتها، وأُرسلت إليك من جديد.'])) + '</span></p>' : '') + '<div class="bk-in"></div><form class="bk-note"><input class="tin" maxlength="240" value="' + esc(d.back || '') + '" placeholder="' + esc(L(['Write a short note back about what you noticed', 'اكتب له ملاحظة قصيرة عما لفت انتباهك'])) + '" aria-label="' + esc(L(['Your reply', 'ردّك'])) + '"><button class="btn pri sm">' + esc(L(['Send', 'أرسل'])) + '</button></form></div>',
       mount: function (v) {
-        b = Book.mount($('.bk-in', v), { skill: skill, page: page, pid: pid, mode: 'parent' }); if (waits(d)) { d.pseen = A.now().getTime(); A.save(); }
-        $('.bk-note', v).onsubmit = function (e) { e.preventDefault(); var x = b.data(), t = $('.bk-note input', v).value.trim(); if (t) x.back = t; else delete x.back; x.mt = A.now().getTime(); A.saveNow(); A.toast(L([p.name + ' will see it in the workbook.', 'سيراه ' + p.name + ' في دفتره.'])); };
+        b = Book.mount($('.bk-in', v), { skill: skill, page: page, pid: pid, mode: 'parent' }); if (waits(d) || (d.ask && Book.shown(d) === 'again')) { Book.looked(d); A.save(); }
+        $('.bk-note', v).onsubmit = function (e) { e.preventDefault(); var x = b.data(), t = $('.bk-note input', v).value.trim(); if (t) x.back = t; else delete x.back; x.mt = Math.max(A.now().getTime(), (x.ask || 0) + 1); x.pv = x.t || 0; A.saveNow(); A.toast(L([p.name + ' will see it in the workbook.', 'سيراه ' + p.name + ' في دفتره.'])); };
       }, unmount: function () { if (b) b.off(); }, onBack: function () { A.go('parent/' + pid + '/book'); return 'handled'; } };
   }
   function shelf(pid) {
@@ -115,7 +115,7 @@
       }
     }
     h += s.map(function (x, i) {
-      var g = Book.page(x.skill, x.page), d = x.d || {}, ask = A.num(L(g.p)), sub = g.sub ? L(g.sub) : '', back = mine && d.back ? d.back : '', full = g.h * W / 1000;
+      var g = Book.page(x.skill, x.page), d = x.d || {}, ask = A.num(L(g.p)), sub = g.sub ? L(g.sub) : '', back = mine && d.back ? d.back : '', full = Book.paper(g, d).h * W / 1000;
       var left = BODY - 6.2 * rowsOf(ask + ' ' + sub, 78) - 9 * (rowsOf(Book.title(x.skill), 32) - 1) - (back ? 14 + 6 * rowsOf(back, 78) : 0) - full;
       return '<section class="pp bkp" dir="' + dir + '">' + head(L(C.rooms[C.skill(x.skill).room].name), Book.title(x.skill), d.t ? new Date(d.t).toLocaleDateString(loc, { day: 'numeric', month: 'short' }) : '') + '<div class="bkp-p">' + esc(ask) + (sub ? ' <span>' + esc(sub) + '</span>' : '') + '</div>' + (back ? '<div class="bkr"><b>' + esc(L(['What a grown-up wrote back', 'ردّ من الكبار'])) + '</b>' + esc(back) + '</div>' : '') +
         '<div class="bkp-b fit" style="--h:' + full.toFixed(1) + 'mm">' + Book.svg(x.skill, g, d) + '</div>' +

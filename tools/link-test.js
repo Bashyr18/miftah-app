@@ -92,7 +92,7 @@ const check = (name, ok) => { console.log((ok ? 'PASS ' : 'FAIL ') + name); if (
   const escape = await ask(3, key, Buffer.from(JSON.stringify({ kind: 'voice', name: '../state.json' })));
   const leaked = escape.status === 0 && /profiles/.test(escape.body.toString());
   check('a file outside its folder cannot be fetched', !leaked);
-  const state = { profiles: [{ id: 'ph1', name: 'Zayd', by: 2018, bm: 1, g: 'm', hue: 'violet', since: '2026-11-01' }], data: { ph1: { led: [{ i: 'e1', s: 'm1.count5', k: 'production', ok: true, t: Date.now() }], keys: {}, hifz: {}, time: {}, obs: [], placed: {}, recs: {} } }, media: [], familyFile: 1 };
+  const state = { profiles: [{ id: 'ph1', name: 'Zayd', by: 2018, bm: 1, bk: 1, g: 'm', hue: 'violet', since: '2026-11-01' }], data: { ph1: { led: [{ i: 'e1', s: 'm1.count5', k: 'production', ok: true, t: Date.now() }], keys: {}, hifz: {}, time: {}, obs: [], placed: {}, recs: {} } }, media: [], familyFile: 1 };
   const sy = await ask(5, key, Buffer.from(JSON.stringify(state)));
   const merged = sy.status === 0 && JSON.parse(sy.body.toString());
   check('records join: the computer now has the phone\'s child', !!(merged && merged.profiles.some(p => p.name === 'Zayd')));

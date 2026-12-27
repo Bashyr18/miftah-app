@@ -310,13 +310,11 @@ body:is([data-age="3"],[data-age="4"])[data-view=book] .bk-card b{font-size:16px
 }
 @media (min-width:1100px){.t-subs{grid-template-columns:repeat(4,minmax(0,1fr));gap:36px 26px}.t-door-p{inset-inline-start:46%}}
 /* in the Windows app, with its own rail */
-html.is-desk body.has-rail #app :is(.t-home,.t-page,.t-rp~.tw,.t-head,.t-door-in,.t-nx-in){max-width:1320px;margin-inline:0;padding-inline:clamp(26px,3vw,52px)}
-html.is-desk body.has-rail #app .t-years{padding-inline:clamp(14px,2vw,40px)}
 html.is-desk body.has-rail .t-top-b .dn{display:none}
 .t-side .dk-q{border-radius:16px;box-shadow:none}
 #app .dk-subj{margin-top:36px}#app .dk-subj h2{font-size:21px;margin-bottom:6px}
 #app .dk-subj .dk-sps{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 32px;padding:0;border:0;border-radius:0;background:none}
-#app .dk-subj .dk-sp{min-height:56px}#app .dk-subj .dk-sp b{font-size:16px}#app .dk-subj .dk-sp em{background:var(--gold)}#app .dk-subj .dk-sp i{height:4px}
+#app .dk-subj .dk-sp{min-height:56px}#app .dk-subj .dk-sp b{font-size:16px}#app .dk-subj .dk-sp em{background:var(--gold)}#app .dk-subj .dk-sp i:not([class]){height:4px}
 #app .dk-subj .dk-sp small,#app .t-side .dk-q-f small{font-size:14px;color:var(--t2)}#app .dk-subj .dk-sp:hover b{color:var(--accent)}
 /* a title in the other language still starts where the row starts */
 html[lang=en] #app :is(.t-cd,.t-ex,.t-bk,.t-link,.t-stop,.t-goal) :is(b,small){text-align:left}

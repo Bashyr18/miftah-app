@@ -5,6 +5,7 @@
   var A = window.A, C = window.C, M = window.M, Look = window.Look, I = window.I, Voice = window.Voice, Fx = window.Fx;
   var $ = A.$, $$ = A.$$, esc = A.esc, L = A.L, N = A.num;
   var say = function (en, ar) { return esc(L([en, ar])); };
+  Look.small = function (id) { return A.asset ? A.asset('img/look-s/' + id + '.webp') : 'img/look-s/' + id + '.webp'; };
   Look.src = function (id) { return A.asset ? A.asset('img/look/' + id + '.webp') : 'img/look/' + id + '.webp'; };
   Look.get = function (id) { return Look.BY[id]; };
   /* a small picture keeps its first part in view */
@@ -97,8 +98,8 @@
     var mine = Look.mine(), n = mine.filter(function (p) { return Look.seen(p.id); }).length;
     return {
       html: '<div class="ph pg"><a class="backp" href="#/' + (A.stage() ? 'rooms' : 'home') + '">' + A.icon('back', 18) + '<span>' + say('Back', 'رجوع') + '</span></a><h1>' + say('Picture cabinet', 'خزانة الصور') + '</h1><p>' + say('Real photographs to explore closely.', 'صور حقيقية لتتأمّلها عن قرب.') + ' ' + N(n) + ' / ' + N(mine.length) + '</p></div><div class="wrap lk-cab">' +
-        Look.GROUPS.map(function (g) { var ps = mine.filter(function (p) { return p.g === g[0]; }); return ps.length ? '<h2>' + esc(L(g[1])) + '</h2><div class="lk-grid">' + ps.map(function (p) { return '<a href="#/look/' + p.id + '"' + (Look.seen(p.id) ? ' class="seen"' : '') + '><img src="' + Look.src(p.id) + '" style="' + at(p) + '" alt="" loading="lazy" decoding="async"><b>' + esc(L(p.t)) + '</b>' + (Look.seen(p.id) ? '<i>' + A.icon('check', 14) + '</i>' : '') + '</a>'; }).join('') + '</div>' : ''; }).join('') + '</div>'
+        Look.GROUPS.map(function (g) { var ps = mine.filter(function (p) { return p.g === g[0]; }); return ps.length ? '<h2>' + esc(L(g[1])) + '</h2><div class="lk-grid">' + ps.map(function (p) { return '<a href="#/look/' + p.id + '"' + (Look.seen(p.id) ? ' class="seen"' : '') + '><img src="' + Look.small(p.id) + '" style="' + at(p) + '" alt="" loading="lazy" decoding="async"><b>' + esc(L(p.t)) + '</b>' + (Look.seen(p.id) ? '<i>' + A.icon('check', 14) + '</i>' : '') + '</a>'; }).join('') + '</div>' : ''; }).join('') + '</div>'
     };
   };
-  Look.door = function () { if (!Look.mine().length) return ''; var ps = Look.GROUPS.map(function (g) { return Look.mine().filter(function (p) { return p.g === g[0]; }).sort(function (a, b) { return Look.seen(a.id) - Look.seen(b.id); })[0]; }).filter(Boolean).slice(0, 4); return '<a class="lk-door" href="#/cabinet"><span class="lk-door-p">' + ps.map(function (p) { return '<img src="' + Look.src(p.id) + '" style="' + at(p) + '" alt="" loading="lazy" decoding="async">'; }).join('') + '</span><span class="grow"><b>' + say('Picture cabinet', 'خزانة الصور') + '</b><small>' + say('Real photographs to explore closely', 'صور حقيقية لتتأمّلها عن قرب') + '</small></span>' + A.icon('next', 20) + '</a>'; };
+  Look.door = function () { if (!Look.mine().length) return ''; var ps = Look.GROUPS.map(function (g) { return Look.mine().filter(function (p) { return p.g === g[0]; }).sort(function (a, b) { return Look.seen(a.id) - Look.seen(b.id); })[0]; }).filter(Boolean).slice(0, 4); return '<a class="lk-door" href="#/cabinet"><span class="lk-door-p">' + ps.map(function (p) { return '<img src="' + Look.small(p.id) + '" style="' + at(p) + '" alt="" loading="lazy" decoding="async">'; }).join('') + '</span><span class="grow"><b>' + say('Picture cabinet', 'خزانة الصور') + '</b><small>' + say('Real photographs to explore closely', 'صور حقيقية لتتأمّلها عن قرب') + '</small></span>' + A.icon('next', 20) + '</a>'; };
 })();

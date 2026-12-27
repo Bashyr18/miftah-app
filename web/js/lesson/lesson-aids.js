@@ -225,7 +225,7 @@
     var worked = WORKED.test(t), lines = sentences(t.replace(WORKED, ''));
     if (worked && lines.length >= 2) {
       if (pr) pr.textContent = L(['Worked example', 'مثال محلول']);
-      c.el.innerHTML = '<div class="wkx">' + lines.map(function (l, i) { return '<p class="wkx-l" data-i="' + i + '"' + (i ? ' hidden' : '') + '><i>' + A.num(i + 1) + '</i><span' + (EQ.test(l) ? ' dir="ltr"' : '') + '>' + esc(l) + '</span></p>'; }).join('') + '</div>';
+      c.el.innerHTML = '<div class="wkx">' + (s.code ? A.codeHtml(s.code) : '') + lines.map(function (l, i) { return '<p class="wkx-l" data-i="' + i + '"' + (i ? ' hidden' : '') + '><i>' + A.num(i + 1) + '</i><span' + (EQ.test(l) ? ' dir="ltr"' : '') + '>' + esc(l) + '</span></p>'; }).join('') + '</div>';
       var shown = 1, b = document.createElement('button'); b.className = 'btn sec wkx-go'; b.textContent = L(['Next step', 'الخطوة التالية']);
       c.foot.appendChild(b);
       b.onclick = function () { var n = $('.wkx-l[data-i="' + shown + '"]', c.el); if (n) { n.hidden = false; shown++; } if (shown >= lines.length) { b.remove(); c.done(); } };
@@ -248,7 +248,7 @@
         if (rows.length) extraKey = '<div class="tch-f"><dl class="tch-sym">' + rows.map(function (k) { return '<div><dt dir="ltr">' + esc(k[0]) + '</dt><dd>' + esc(L([k[1], k[2]])) + '</dd></div>'; }).join('') + '</dl></div>';
       }
     }
-    c.el.innerHTML = '<div class="tch">' + (s.tag ? '<small class="tch-tag">' + esc(L(s.tag)) + '</small>' : '') + (s.art ? '<div class="tch-art">' + A.art(s.art, 84) + '</div>' : '') + (s.dia ? '<div class="dia-w">' + s.dia + '</div>' : '') + (s.big ? '<p class="tch-eq" dir="ltr">' + esc(s.big) + '</p>' : '') +
+    c.el.innerHTML = '<div class="tch">' + (s.tag ? '<small class="tch-tag">' + esc(L(s.tag)) + '</small>' : '') + (s.art ? '<div class="tch-art">' + A.art(s.art, 84) + '</div>' : '') + (s.dia ? '<div class="dia-w">' + s.dia + '</div>' : '') + (s.code ? A.codeHtml(s.code) : '') + (s.big ? '<p class="tch-eq" dir="ltr">' + esc(s.big) + '</p>' : '') +
       group(parts) + extraKey +
       (I.simButton && I.simFor ? I.simButton(I.simFor(c.skillId)) : '') + '</div>';
     c.done();

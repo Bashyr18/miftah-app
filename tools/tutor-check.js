@@ -21,7 +21,7 @@ t.w.close();
 
 /* ---------- the engine, on made-up learners ---------- */
 const DAY = 86400000, START = '2026-11-05T09:00:00';
-const kid = (age, id) => ({ id: id || 'c1', name: 'Amina', by: 2026 - age, bm: 1, g: 'f', hue: 'emerald', since: '2026-09-01' });
+const kid = (age, id) => ({ id: id || 'c1', name: 'Amina', by: 2026 - age, bm: 1, bk: 1, g: 'f', hue: 'emerald', since: '2026-09-01' });
 function learner(age, iso) {
   const b = boot({ profiles: [kid(age)], cur: 'c1' }, iso || START), w = b.w;
   b.on = days => { w.__t = new Date(START).getTime() + days * DAY; };

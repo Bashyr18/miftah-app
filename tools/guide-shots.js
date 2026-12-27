@@ -17,7 +17,7 @@ module.exports = async (p) => {
   /* a demo family: three children at three stages, some work done, a week of minutes, sheets waiting */
   const family = (lang0, theme0) => { const lang = VL, theme = VT; return p.eval(`(function(){
     var y = 2026; A.now = function(){ return new Date(2026, 10, 12, 10, 0, 0) };
-    A.S.profiles = [{ id:'u9', name:'Yusuf', by:y-9, bm:1, g:'m', hue:'teal', since:'2026-09-01' }, { id:'t13', name:'Maryam', by:y-13, bm:1, g:'f', hue:'rose', since:'2026-09-01' }, { id:'k5', name:'Amina', by:y-5, bm:3, g:'f', hue:'amber', since:'2026-09-01' }, { id:'k3', name:'Zayd', by:y-3, bm:2, g:'m', hue:'emerald', since:'2026-09-01' }, { id:'s16', name:'Khadijah', by:y-16, bm:1, g:'f', hue:'violet', since:'2026-09-01' }];
+    A.S.profiles = [{ id:'u9', name:'Yusuf', by:y-9, bm:1,bk:1, g:'m', hue:'teal', since:'2026-09-01' }, { id:'t13', name:'Maryam', by:y-13, bm:1,bk:1, g:'f', hue:'rose', since:'2026-09-01' }, { id:'k5', name:'Amina', by:y-5, bm:3, g:'f', hue:'amber', since:'2026-09-01' }, { id:'k3', name:'Zayd', by:y-3, bm:2, g:'m', hue:'emerald', since:'2026-09-01' }, { id:'s16', name:'Khadijah', by:y-16, bm:1,bk:1, g:'f', hue:'violet', since:'2026-09-01' }];
     A.S.data = {}; A.S.lang = '${lang}'; A.S.theme = '${theme}'; A.S.cur = 'u9'; A.S.motion = 'off'; A.S.pin = '';
     var n = 0; ['math','arabic','english','deen','science'].forEach(function(r){ C.rooms[r].units.forEach(function(u){ if (u.y <= 4) u.skills.forEach(function(s){ if (n++ < 70) M.forge(s.id, 'u9') }) }) });
     n = 0; ['math','arabic','english','deen','science','world','cs'].forEach(function(r){ if (C.rooms[r]) C.rooms[r].units.forEach(function(u){ if (u.y <= 8) u.skills.forEach(function(s){ if (n++ < 160) M.forge(s.id, 't13') }) }) });

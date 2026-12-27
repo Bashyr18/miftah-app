@@ -8,6 +8,7 @@
 
 mod bridge;
 mod dialogs;
+mod files;
 mod link;
 mod net;
 mod speech;
@@ -388,6 +389,7 @@ fn main() {
     mc::dpi_aware();
     mc::com_init();
     store::init();
+    std::thread::spawn(files::tidy);
     let args: Vec<String> = std::env::args().skip(1).collect();
     let has = |f: &str| args.iter().any(|a| a == f);
     if has("--uninstall") { uninstall(has("--quiet")); return; }

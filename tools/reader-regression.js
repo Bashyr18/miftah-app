@@ -3,7 +3,7 @@ const assert = require('node:assert/strict');
 module.exports = async (p) => {
   await p.size(390, 844, 1);
   await p.open('#/home');
-  await p.eval(`A.S.profiles = [{id: 'reader', name: 'Reader', by: new Date().getFullYear() - 9, bm: 1, stage: 2}];
+  await p.eval(`A.S.profiles = [{id: 'reader', name: 'Reader', by: new Date().getFullYear() - 9, bm: 1, bk: 1, stage: 2}];
     A.S.cur = 'reader'; A.S.lang = 'ar'; A.S.motion = 'off'; A.saveNow(); 1`);
   await p.open('#/surah/2');
   assert.equal(await p.eval('A.route()'), 'surah/2', 'a younger learner can open a deferred sūrah from a cold start');

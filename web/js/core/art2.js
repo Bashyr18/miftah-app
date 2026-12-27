@@ -128,7 +128,7 @@
   };
   A.icon = function (n, s) {
     var cl = 'ic' + (n === 'back' || n === 'next' ? ' ic-flip' : '');
-    var ph = n !== 'check' && (window.PHICONS || {})[n]; if (ph) { var zz = s || 22; return '<svg class="' + cl + '" viewBox="0 0 256 256" width="' + zz + '" height="' + zz + '" fill="currentColor" aria-hidden="true">' + ph + '</svg>'; }
+    var ph = n !== 'check' && n !== 'close' && (window.PHICONS || {})[n]; if (ph) { var zz = s || 22; return '<svg class="' + cl + '" viewBox="0 0 256 256" width="' + zz + '" height="' + zz + '" fill="currentColor" aria-hidden="true">' + ph + '</svg>'; }
     var x = IC[n] || {}, z = s || 22;
     return '<svg class="' + cl + '" viewBox="0 0 24 24" width="' + z + '" height="' + z + '" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + (x.f ? '<path d="' + x.f + '" fill="currentColor" stroke="none"/>' : '') + (x.t ? '<path d="' + x.t + '" fill="currentColor" stroke="none" opacity=".2"/>' : '') + (x.l ? '<path d="' + x.l + '"/>' : '') + '</svg>';
   };

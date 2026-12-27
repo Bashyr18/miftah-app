@@ -4,7 +4,7 @@ const fs = require('fs'), path = require('path');
 const { boot, tally } = require('./tutor-kit.js');
 const { ok, done } = tally('Look closely');
 const root = path.join(__dirname, '..', 'web'), AR = /[\u0600-\u06ff]/;
-const kid = age => ({ lang: 'en', theme: 'light', cur: 'c1', profiles: [{ id: 'c1', name: 'A', by: 2026 - age, bm: 1, hue: 'teal' }] });
+const kid = age => ({ lang: 'en', theme: 'light', cur: 'c1', profiles: [{ id: 'c1', name: 'A', by: 2026 - age, bm: 1, bk: 1, hue: 'teal' }] });
 const b = boot(kid(9), '2026-12-23T09:00:00'), { Look, LOOKSRC, C, A, M, Player, Tutor, document } = b.w;
 const files = fs.readdirSync(path.join(root, 'img/look')).map(f => f.replace(/\.webp$/, ''));
 ok(Look.LIST.length >= 38 && new Set(Look.LIST.map(p => p.id)).size === Look.LIST.length, 'each picture once');

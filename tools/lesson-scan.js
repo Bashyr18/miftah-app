@@ -9,7 +9,7 @@ module.exports = async (p) => {
   await p.open('#/home'); await p.size(w, h, 1);
   for (let i = 0; i < 80 && !(await p.eval('!!(window.A && A.S && A.saveNow && window.Player && window.C && window.Voice)').catch(() => false)); i++) await p.wait(200);
   const lang = process.env.LANG_UI || 'en', only = process.env.ONLY || '';
-  await p.eval(`(function(){ var y=2026; A.S.profiles=[{id:'s1',name:'Sam',by:y-9,bm:1,g:'m',hue:'teal',since:'2026-09-01'}]; A.S.cur='s1'; A.S.lang='${lang}'; A.S.motion='off'; A.S.sound=false; A.saveNow(); A.applyTheme(); location.hash='#/keys'; return 1 })()`);
+  await p.eval(`(function(){ var y=2026; A.S.profiles=[{id:'s1',name:'Sam',by:y-9,bm:1,bk:1,g:'m',hue:'teal',since:'2026-09-01'}]; A.S.cur='s1'; A.S.lang='${lang}'; A.S.motion='off'; A.S.sound=false; A.saveNow(); A.applyTheme(); location.hash='#/keys'; return 1 })()`);
   await p.wait(800);
   const res = await p.eval(`(async function(){
     var wait=function(ms){return new Promise(function(r){setTimeout(r,ms)})};

@@ -13,7 +13,10 @@
   if (document.documentElement) mark(); else document.addEventListener('readystatechange', mark, { once: true });
   try { localStorage.removeItem('miftah.v1'); } catch (e) { }
   /* every call goes to the program (windows/app/src/bridge.rs) as one small request and waits for its answer, as the phone's does */
+  /* these mean something on a phone only: asking the program would hold the page for nothing, on every page */
+  var QUIET = { ready: 1, haptic: 1, setSystemBars: 1 };
   function call(fn, args) {
+    if (QUIET[fn]) return undefined;
     try {
       var x = new XMLHttpRequest();
       x.open('POST', '/__bridge/' + fn, false);
@@ -74,8 +77,8 @@
     try { current.recorder.stop(); } catch (e) { current.save = false; current.stopTracks(); return false; }
   }
 
-  var names = ['ready', 'saveState', 'loadState', 'saveRestorePoint', 'loadRestorePoint', 'version', 'haptic', 'lastTheme', 'rememberTheme', 'setSystemBars', 'speak', 'speakStop', 'speakLangs', 'openVoiceSettings', 'micAllowed', 'openAppSettings',
-    'voiceList', 'audioKeep', 'audioStats', 'audioClear', 'sync', 'requestNotifications', 'pinWidget', 'exportFile', 'shareFamily', 'shareImage', 'shareChallenge',
+  var names = ['ready', 'saveState', 'loadState', 'saveRestorePoint', 'loadRestorePoint', 'spares', 'spare', 'keepDamaged', 'loadDamaged', 'version', 'haptic', 'lastTheme', 'rememberTheme', 'setSystemBars', 'speak', 'speakStop', 'speakLangs', 'openVoiceSettings', 'micAllowed', 'openAppSettings',
+    'voiceList', 'fileList', 'keepFiles', 'eraseAside', 'audioKeep', 'audioStats', 'audioClear', 'sync', 'requestNotifications', 'pinWidget', 'exportFile', 'shareFamily', 'shareImage', 'shareChallenge',
     'exportFamily', 'mediaPickType', 'mediaPick', 'mediaDelete', 'importFile', 'finishImport', 'openUrl', 'updateCheck', 'updateInstall'];
   /* what only a computer can do (web/js/core/desk.js) */
   var desk = ['voiceSave', 'speakWav', 'deskInfo', 'deskSet', 'deskZoom', 'pairCode', 'pairEnd', 'forgetPhone', 'rename', 'titleBar', 'openFolder', 'backup', 'backupNow',

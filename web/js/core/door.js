@@ -42,37 +42,56 @@
   var DV = 'attribute vec4 p;uniform mat4 m;uniform vec4 k;varying float a;void main(){float z=p.z-k.x*.05*p.w;vec3 q=vec3(p.x+sin(k.x*.6*p.w+p.y*9.)*.05,p.y+sin(k.x*.4+p.w*20.)*.03+k.x*.012,z);gl_Position=m*vec4(q,1.);a=smoothstep(.02,.4,gl_Position.w)*(.35+.65*p.w);gl_PointSize=clamp(k.y*(.0022+.0034*p.w)/max(gl_Position.w,.12),1.,k.y*.018);}';
   var DF = 'precision highp float;varying float a;uniform vec3 glow;uniform vec4 k;void main(){float r=length(gl_PointCoord-.5)*2.;float f=max(0.,1.-r);f=f*f*a*k.z;gl_FragColor=vec4(mix(glow,vec3(1.),.45)*f,0.);}';
 
-  function prog(vs, fs) {
-    var P = gl.createProgram(); [[gl.VERTEX_SHADER, vs], [gl.FRAGMENT_SHADER, fs]].forEach(function (x) { var s = gl.createShader(x[0]); gl.shaderSource(s, x[1]); gl.compileShader(s); if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s) || 'shader'); gl.attachShader(P, s); });
-    gl.bindAttribLocation(P, 0, 'p'); gl.linkProgram(P); if (!gl.getProgramParameter(P, gl.LINK_STATUS)) throw new Error('link');
-    var u = {}, n = gl.getProgramParameter(P, gl.ACTIVE_UNIFORMS); for (var i = 0; i < n; i++) { var a = gl.getActiveUniform(P, i); u[a.name] = gl.getUniformLocation(P, a.name); } return { p: P, u: u };
+  /* getting the door ready never holds the page: the drawing program is made by the picture card while the page goes on, the photograph is unpacked
+     away from the page's own thread, and each step waits for a quiet moment. Until it is ready the plain photograph stands in its place. */
+  var idle = window.requestIdleCallback ? function (f) { requestIdleCallback(f, { timeout: 700 }); } : function (f) { setTimeout(f, 40); };
+  var ready = false;
+  function fail(e) { Door.why = String(e && e.message || e); gl = null; pr = null; dead = true; ready = false; tell(); }
+  function tell() { loading = false; waiting.splice(0).forEach(function (f) { f(); }); }
+  function begin(vs, fs) {
+    var P = gl.createProgram(), ss = [[gl.VERTEX_SHADER, vs], [gl.FRAGMENT_SHADER, fs]].map(function (x) { var s = gl.createShader(x[0]); gl.shaderSource(s, x[1]); gl.compileShader(s); gl.attachShader(P, s); return s; });
+    gl.bindAttribLocation(P, 0, 'p'); gl.linkProgram(P); return { p: P, ss: ss, u: {} };
+  }
+  function finish(o) {
+    var P = o.p; if (!gl.getProgramParameter(P, gl.LINK_STATUS)) throw new Error(gl.getShaderInfoLog(o.ss[1]) || gl.getShaderInfoLog(o.ss[0]) || 'link');
+    var n = gl.getProgramParameter(P, gl.ACTIVE_UNIFORMS); for (var i = 0; i < n; i++) { var a = gl.getActiveUniform(P, i); o.u[a.name] = gl.getUniformLocation(P, a.name); }
   }
   function setup() {
-    if (gl || dead) return !!gl;
+    var two = true, par, tries = 0;
     try {
       cv = document.createElement('canvas'); cv.width = cv.height = 4;
-      var want = { alpha: true, premultipliedAlpha: true, antialias: true, preserveDrawingBuffer: true }, two = true; gl = cv.getContext('webgl2', want); if (!gl) { two = false; gl = cv.getContext('webgl', want); }
+      var want = { alpha: true, premultipliedAlpha: true, antialias: true, preserveDrawingBuffer: true }; gl = cv.getContext('webgl2', want); if (!gl) { two = false; gl = cv.getContext('webgl', want); }
       if (!gl || !gl.createProgram || typeof gl.getParameter(gl.MAX_TEXTURE_SIZE) !== 'number') throw new Error('no picture card');
-      var max = gl.getParameter(gl.MAX_TEXTURE_SIZE), src = img;
-      if (max < img.naturalHeight) { src = document.createElement('canvas'); var f = max / img.naturalHeight; src.width = Math.floor(img.naturalWidth * f); src.height = max; src.getContext('2d').drawImage(img, 0, 0, src.width, src.height); }
-      pr = { d: prog(VS, FS), l: prog(LV, LF), m: prog(DV, DF) };
-      var t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t); gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, gl.RGB, gl.UNSIGNED_BYTE, src);
-      [[gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE], [gl.TEXTURE_MIN_FILTER, two ? gl.LINEAR_MIPMAP_LINEAR : gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR]].forEach(function (x) { gl.texParameteri(gl.TEXTURE_2D, x[0], x[1]); });
-      if (two) gl.generateMipmap(gl.TEXTURE_2D); pr.size = [src.naturalWidth || src.width, src.naturalHeight || src.height];
-      pr.q = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, pr.q); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([0, 0, 1, 0, 0, 1, 1, 1]), gl.STATIC_DRAW);
-      dust = []; var r = 7; var rnd = function () { r = (r * 16807) % 2147483647; return r / 2147483647; }; for (var i = 0; i < 90; i++) dust.push((rnd() - .5) * .9, (rnd() - .5) * 2, -.5 + rnd() * 1.1, rnd());
-      pr.dn = 90; pr.dq = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, pr.dq); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(dust), gl.STATIC_DRAW);
-      gl.enableVertexAttribArray(0); gl.disable(gl.DEPTH_TEST); gl.enable(gl.BLEND);
-      cv.addEventListener('webglcontextlost', function (e) { e.preventDefault(); gl = null; pr = null; dead = true; });
-      return true;
-    } catch (e) { Door.why = String(e && e.message || e); gl = null; pr = null; dead = true; return false; }
+      cv.addEventListener('webglcontextlost', function (e) { e.preventDefault(); gl = null; pr = null; dead = true; ready = false; });
+      par = gl.getExtension('KHR_parallel_shader_compile'); pr = { d: begin(VS, FS), l: begin(LV, LF), m: begin(DV, DF) };
+    } catch (e) { fail(e); return; }
+    var max = gl.getParameter(gl.MAX_TEXTURE_SIZE), f = Math.min(1, max / img.naturalHeight), w = Math.floor(img.naturalWidth * f), h = Math.floor(img.naturalHeight * f);
+    function small() { if (f === 1) return img; var c = document.createElement('canvas'); c.width = w; c.height = h; c.getContext('2d').drawImage(img, 0, 0, w, h); return c; }
+    var src = window.createImageBitmap ? createImageBitmap(img, f < 1 ? { resizeWidth: w, resizeHeight: h } : {}).catch(small) : Promise.resolve().then(small);
+    src.then(function (pic) { idle(function () {
+      try {
+        if (!gl) return tell();
+        var t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t); gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, pic); if (pic.close) pic.close();
+        [[gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE], [gl.TEXTURE_MIN_FILTER, two ? gl.LINEAR_MIPMAP_LINEAR : gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR]].forEach(function (x) { gl.texParameteri(gl.TEXTURE_2D, x[0], x[1]); });
+        if (two) gl.generateMipmap(gl.TEXTURE_2D); pr.size = [w, h];
+        pr.q = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, pr.q); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([0, 0, 1, 0, 0, 1, 1, 1]), gl.STATIC_DRAW);
+        dust = []; var r = 7; var rnd = function () { r = (r * 16807) % 2147483647; return r / 2147483647; }; for (var i = 0; i < 90; i++) dust.push((rnd() - .5) * .9, (rnd() - .5) * 2, -.5 + rnd() * 1.1, rnd());
+        pr.dn = 90; pr.dq = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, pr.dq); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(dust), gl.STATIC_DRAW);
+        gl.enableVertexAttribArray(0); gl.disable(gl.DEPTH_TEST); gl.enable(gl.BLEND);
+      } catch (e) { fail(e); return; }
+      (function wait() {
+        if (!gl) return tell();
+        if (par && tries++ < 120 && ![pr.d, pr.l, pr.m].every(function (o) { return gl.getProgramParameter(o.p, par.COMPLETION_STATUS_KHR); })) { setTimeout(wait, 25); return; }
+        try { [pr.d, pr.l, pr.m].forEach(finish); ready = true; tell(); } catch (e) { fail(e); }
+      })();
+    }); }, fail);
   }
   Door.prepare = function (then) {
-    if (then) { if (img) { then(); return; } waiting.push(then); } if (img || loading) return; loading = true;
-    var im = new Image(); im.src = url(); var ok = function () { img = im; loading = false; setup(); waiting.splice(0).forEach(function (f) { f(); }); };
-    if (im.decode) im.decode().then(ok, function () { loading = false; dead = true; }); else im.onload = ok;
+    if (then) { if (ready || dead) { then(); return; } waiting.push(then); } if (ready || dead || loading) return; loading = true;
+    var im = new Image(), ok = function () { img = im; idle(setup); }; im.src = url();
+    if (im.decode) im.decode().then(ok, function () { dead = true; tell(); }); else { im.onload = ok; im.onerror = function () { dead = true; tell(); }; }
   };
-  Door.ready = function () { return !!img; };
+  Door.ready = function () { return ready; };
 
   /* where to stand: the door always fills the view. A phone is the shape of the pair itself; a wide window looks into the star. */
   function view(W, H, walk) {
@@ -92,14 +111,15 @@
     if (s.dust > .01) { gl.blendFunc(gl.ONE, gl.ONE); gl.bindBuffer(gl.ARRAY_BUFFER, pr.dq); gl.vertexAttribPointer(0, 4, gl.FLOAT, false, 0, 0); gl.useProgram(pr.m.p); gl.uniformMatrix4fv(pr.m.u.m, false, V.m); gl.uniform4f(pr.m.u.k, s.t || 0, s.h, s.dust, 0); gl.uniform3fv(pr.m.u.glow, G); gl.drawArrays(gl.POINTS, 0, pr.dn); }
   }
   function rest(hue, open) { var o = outside(); return { hue: hue, glow: glow(hue), on: o.on, open: open, walk: 0, lamp: [-.42, .62, .62], key: o.key, amb: o.amb, seam: open > 0 ? 1.15 : .28, room: 1.5, haze: 1, dust: open > 0 ? .35 : 0, t: 0 }; }
-  function dpr(w, h) { return Math.min(window.devicePixelRatio || 1, 2, Math.sqrt(2.6e6 / (w * h))); }
+  function dpr(w, h) { return Math.min(window.devicePixelRatio || 1, 2, Math.sqrt(2.1e6 / (w * h))); }
 
   /* ---------- a door standing in the page ---------- */
+  var met = false;
   Door.still = function (host, o) {
     var c = document.createElement('canvas'), g = null, off = false, st = rest(o.hue || 'gold', o.open || 0), ro = null, raf = 0; c.className = 'door-c'; c.setAttribute('aria-hidden', 'true');
     host.classList.add('door-h'); host.insertBefore(c, host.firstChild); host.style.backgroundImage = 'url("' + url(true) + '")';
     function paint() {
-      raf = 0; if (off || playing || !gl) return; var w = host.clientWidth, h = host.clientHeight; if (!w || !h) return; var k = dpr(w, h); st.w = Math.round(w * k); st.h = Math.round(h * k); st.x = st.y = 0;
+      raf = 0; if (off || playing || !ready || !gl) return; var w = host.clientWidth, h = host.clientHeight; if (!w || !h) return; var k = dpr(w, h); st.w = Math.round(w * k); st.h = Math.round(h * k); st.x = st.y = 0;
       if (cv.width !== st.w || cv.height !== st.h) { cv.width = st.w; cv.height = st.h; } gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT); draw(st); if (c.width !== st.w || c.height !== st.h) { c.width = st.w; c.height = st.h; }
       g = g || c.getContext('2d'); if (!g) return; g.clearRect(0, 0, st.w, st.h); g.drawImage(cv, 0, 0); host.classList.add('on');
     }
@@ -107,11 +127,11 @@
     /* the light follows the hand or the pointer, and otherwise stands still */
     function move(e) { var r = host.getBoundingClientRect(); st.lamp[0] = ((e.clientX - r.left) / r.width - .5) * 1.5; st.lamp[1] = -((e.clientY - r.top) / r.height - .5) * 1.7; ask(); }
     Door.prepare(function () {
-      if (off || !gl) return; paint(); if (window.ResizeObserver) { ro = new ResizeObserver(ask); ro.observe(host); }
+      if (off || !ready) return; paint(); if (window.ResizeObserver) { ro = new ResizeObserver(ask); ro.observe(host); }
       if (!A.reduced() && o.live !== false) {
         host.addEventListener('pointermove', move, { passive: true });
-        /* on arrival a lamp is carried once across the carving, and the leaves settle */
-        var t0 = 0, to = st.open, D = 1300; (function step(t) { if (off || playing) return; t0 = t0 || t; var x = Math.min(1, (t - t0) / D), e = 1 - Math.pow(1 - x, 3); st.lamp[0] = .55 - e * .97; st.lamp[1] = .1 + e * .52; st.open = to * e; paint(); if (x < 1) requestAnimationFrame(step); })(performance.now());
+        /* the first time a door is met, a lamp is carried once across the carving and the leaves settle; after that it simply stands there */
+        if (met) return; met = true; var t0 = 0, to = st.open, D = 900; (function step(t) { if (off || playing) return; t0 = t0 || t; var x = Math.min(1, (t - t0) / D), e = 1 - Math.pow(1 - x, 3); st.lamp[0] = .55 - e * .97; st.lamp[1] = .1 + e * .52; st.open = to * e; paint(); if (x < 1) requestAnimationFrame(step); })(performance.now());
       }
     });
     return host.__door = { off: function () { off = true; if (ro) ro.disconnect(); host.removeEventListener('pointermove', move); }, set: function (k) { Object.assign(st, k); if (k.hue && !k.glow) st.glow = glow(k.hue); ask(); }, state: function () { return st; } };
@@ -126,10 +146,10 @@
   /* a leaf of rosewood takes a moment to get going, and a moment to stop */
   var heavy = function (x) { x = Math.max(0, Math.min(1, x)); return x < .4 ? 2.6 * x * x * (1 - x * .25) / 1 * .97 : 1 - Math.pow((1 - x) / .6, 2.4) * (1 - 2.6 * .16 * .9 * .97); };
   Door.play = function (hue, full, hooks) {
-    if (!img || A.reduced() || playing) return false; if (!setup()) return plain(hooks);
-    var d = document.createElement('div'), W = window.innerWidth, H = window.innerHeight, k = dpr(W, H), at = under(), from = at && at.r, s = rest(hue, at ? at.s.open : 0), open0 = s.open, L0 = at ? at.s.lamp.slice() : [.5, .1, .62], over = false, routed = false, t0 = 0, held = 0;
+    if (A.reduced() || playing) return false; if (dead && img) return plain(hooks); if (!ready) { Door.prepare(); return false; }   /* never a wait for the door itself */
+    var d = document.createElement('div'), W = window.innerWidth, H = window.innerHeight, k = dpr(W, H), at = under(), from = at && at.r, s = rest(hue, at ? at.s.open : 0), open0 = s.open, L0 = at ? at.s.lamp.slice() : [.5, .1, .62], over = false, routed = false, free = false, t0 = 0, held = 0;
     d.className = 'dr'; d.appendChild(cv); cv.className = 'dr-c'; cv.width = Math.round(W * k); cv.height = Math.round(H * k); document.body.appendChild(d); playing = true;
-    var FW = cv.width, FH = cv.height, IN = from ? 300 : full ? 360 : 190, HOLD = full ? 260 : 60, SW = full ? 1250 : 820, seen = hooks.sound || function () { };
+    var FW = cv.width, FH = cv.height, IN = from ? (full ? 240 : 150) : full ? 220 : 110, HOLD = full ? 60 : 0, SW = full ? 760 : 420, seen = hooks.sound || function () { };
     function go() { if (!routed) { routed = true; hooks.route(); } }
     function end() { if (over) return; over = true; go(); playing = false; cv.className = ''; if (d.parentNode) d.remove(); if (hooks.done) hooks.done(); }
     d.onclick = end; var guard = setTimeout(end, 5000); void guard;
@@ -143,7 +163,7 @@
       if (a >= 1 && !routed) { go(); seen('latch'); held = 0; requestAnimationFrame(function () { requestAnimationFrame(function (n) { held = n; }); }); }
       var b = held ? (now - held - HOLD) / SW : 0, sw = b <= 0 ? 0 : heavy(b * 1.06), wk = ease((b - .26) / .74), lit = held ? ease((now - held) / Math.max(120, HOLD)) : 0;
       s.x = x; s.y = y; s.w = w; s.h = h; s.lamp = [mix(L0[0], -.42, a), mix(L0[1], .62, a), mix(.62, .9, wk)]; s.open = mix(open0, 1, sw); s.walk = wk * .93; s.seam = mix(open0 ? 1.15 : .28, 1.7, lit) * (1 - .6 * sw); s.room = 1.5 + .5 * sw; s.dim = .62 * (1 - .5 * sw); s.haze = 1 - ease((b - .18) / .46); s.dust = .35 * lit * (1 - ease((b - .55) / .4));
-      draw(s); gl.disable(gl.SCISSOR_TEST); if (b > .74) d.style.opacity = 1 - ease((b - .74) / .26);
+      draw(s); gl.disable(gl.SCISSOR_TEST); if (b > .7) d.style.opacity = 1 - ease((b - .7) / .3); if (b > .3 && !free) { free = true; d.style.pointerEvents = 'none'; }   /* the page behind can be used as soon as it can be seen */
       if (b >= 1) { clearTimeout(guard); end(); return; } requestAnimationFrame(frame);
     }
     requestAnimationFrame(frame); return true;
@@ -152,7 +172,7 @@
   function plain(hooks) {
     var d = document.createElement('div'), over = false; d.className = 'dr dr-plain'; d.innerHTML = '<i style="background-image:url(' + url() + ')"></i><i style="background-image:url(' + url() + ')"></i>'; document.body.appendChild(d); playing = true;
     function end() { if (over) return; over = true; playing = false; hooks.done && hooks.done(); d.remove(); }
-    d.onclick = end; if (d.animate) d.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 160 }); setTimeout(function () { hooks.route(); if (hooks.sound) hooks.sound('latch'); d.classList.add('go'); setTimeout(end, 760); }, 190); return true;
+    d.onclick = end; if (d.animate) d.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 160 }); setTimeout(function () { hooks.route(); if (hooks.sound) hooks.sound('latch'); d.classList.add('go'); setTimeout(end, 480); }, 120); return true;
   }
   Door.busy = function () { return playing; };
 })();

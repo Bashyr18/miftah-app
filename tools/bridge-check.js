@@ -13,7 +13,7 @@ const android = gateBlock
 const windows = new Set([...rs.matchAll(/"(\w+)"(?=\s*(?:\||=>))/g)].map(m => m[1]).concat([...shim.matchAll(/B\.(\w+)\s*=/g)].map(m => m[1])));
 const PHONE_ONLY = {
   lanInfo: 'the phone looks for the computer; the computer is the one that answers (windows/app/src/link.rs)',
-  lanFind: 'as above', lanProbe: 'as above', lanPair: 'as above', lanSync: 'as above', lanForget: 'as above'
+  lanFind: 'as above', lanProbe: 'as above', lanPair: 'as above', lanSync: 'as above', lanFiles: 'as above', lanForget: 'as above'
 };
 const missing = android.filter(m => !windows.has(m) && !PHONE_ONLY[m]);
 const used = new Set([...fs.readdirSync(path.join(R, 'web/js'), { recursive: true })].filter(f => String(f).endsWith('.js')).flatMap(f => [...fs.readFileSync(path.join(R, 'web/js', String(f)), 'utf8').matchAll(/(?:A\.N\.call\(\s*'|AndroidBridge\.)(\w+)/g)].map(m => m[1])));

@@ -293,11 +293,11 @@
     var vers = (w.versions || []).length;
     v.html = v.html.replace('</aside></div>', '<div class="trow" style="margin-top:8px">' + (vers ? '<button class="btn sec" id="t-w-v">' + esc(L(['Versions', 'النسخ'])) + ' · ' + N(vers) + '</button>' : '') + '<button class="btn sec" id="t-w-x">' + A.icon('trash', 18) + '<span>' + esc(L(['Delete', 'حذف'])) + '</span></button></div></aside></div>');
     var m0 = v.mount, un0 = v.unmount; var gone = false;
-    v.unmount = function () { if (!gone && un0) un0(); };
+    v.unmount = function () { if (gone) v.letGo(); else if (un0) un0(); };   /* deleted or replaced: what is still in the boxes must not be written back */
     v.mount = function (el) {
       m0(el);
       var x = $('#t-w-x', el); if (x) twoTap(x, function () { gone = true; var d = A.D(); d.deletedWork = d.deletedWork || {}; d.deletedWork[A.Sync.workId(w)] = A.now().getTime(); d.work.splice(+id, 1); A.saveNow(); A.go('write'); });
-      var vb = $('#t-w-v', el); if (vb) vb.onclick = function () { A.picker(L(['Versions', 'النسخ']), w.versions.map(function (q, i) { return { v: String(i), t: new Date(q.t).toLocaleDateString(A.ar() ? 'ar-u-nu-arab' : 'en', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }) + ' · ' + A.count(words(q.text), 'word', 'words', ['كلمة واحدة', 'كلمتان', 'كلمات', 'كلمة']) }; }).reverse(), '', function (i) { var q = w.versions[+i]; w.versions.push({ t: A.now().getTime(), text: w.text }); w.text = q.text; w.t = A.now().getTime(); A.saveNow(); gone = true; A.rerender(); }); };
+      var vb = $('#t-w-v', el); if (vb) vb.onclick = function () { A.picker(L(['Versions', 'النسخ']), w.versions.map(function (q, i) { return { v: String(i), t: new Date(q.t).toLocaleDateString(A.ar() ? 'ar-u-nu-arab' : 'en', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }) + ' · ' + A.count(words(q.text), 'word', 'words', ['كلمة واحدة', 'كلمتان', 'كلمات', 'كلمة']) }; }).reverse(), '', function (i) { var q = w.versions[+i]; if (A.flushDraft) A.flushDraft(); var now = A.now().getTime(); w.versions = w.versions.concat([{ t: now, text: w.text, plan: w.plan || '' }]).slice(-6); w.text = q.text; if (q.plan != null) w.plan = q.plan; w.t = A.Track.after(now, w.t); A.saveNow(); gone = true; A.rerender(); }); };
     };
     return v;
   };
@@ -306,9 +306,9 @@
     if (!A.P()) return { redirect: 'home' };
     var room = args[0], list = C.rooms[room] ? forgedIn(room) : [];
     if (list.length < 4) return { redirect: 'study' };
-    var tm = 0, left = 20 * 60, t0 = 0, last = (A.D().papers || []).filter(function (x) { return x.r === room; }).slice(-1)[0], qn = Math.min(15, list.length);
+    var tm = 0, left = 20 * 60, t0 = 0, seen = null, last = (A.D().papers || []).filter(function (x) { return x.r === room; }).slice(-1)[0], qn = Math.min(15, list.length);
     return {
-      bare: true, html: '<div id="t-paper"><div class="t-lob">' + photo(room, true) + '<div class="t-lob-t"><a class="backp" href="#/study">' + A.icon('back', 18) + '<span>' + esc(L(['Study', 'الدراسة'])) + '</span></a><h1>' + esc(L(['Timed paper: ', 'اختبار موقوت: '])) + esc(L(C.rooms[room].name)) + '</h1><p>' + esc(L([(qn > 14 ? 'Up to ' : '') + qn + ' mixed questions in 20 minutes, from lessons you have finished.', (qn > 14 ? 'حتى ' : '') + N(qn) + ' سؤالًا متنوعًا في ٢٠ دقيقة، من دروس أكملتها.'])) + '</p><p>' + esc(L(['There are no hints in a paper. Anything you miss comes back for review.', 'لا تتوفر تلميحات أثناء الاختبار، وأي موضوع تخطئ فيه يعود إلى قائمة مراجعتك.'])) + '</p>' + (last ? '<p class="t-lob-l">' + esc(L(['Last score: ', 'آخر نتيجة: '])) + '<b>' + N(last.p) + '%</b></p>' : '') + '<button class="btn pri big" id="t-paper-go">' + esc(L(['Start timed paper', 'ابدأ الاختبار الموقوت'])) + '</button></div></div></div>', unmount: function () { clearInterval(tm); Player.stop(); Voice.stop(); },
+      bare: true, html: '<div id="t-paper"><div class="t-lob">' + photo(room, true) + '<div class="t-lob-t"><a class="backp" href="#/study">' + A.icon('back', 18) + '<span>' + esc(L(['Study', 'الدراسة'])) + '</span></a><h1>' + esc(L(['Timed paper: ', 'اختبار موقوت: '])) + esc(L(C.rooms[room].name)) + '</h1><p>' + esc(L([(qn > 14 ? 'Up to ' : '') + qn + ' mixed questions in 20 minutes, from lessons you have finished.', (qn > 14 ? 'حتى ' : '') + N(qn) + ' سؤالًا متنوعًا في ٢٠ دقيقة، من دروس أكملتها.'])) + '</p><p>' + esc(L(['There are no hints in a paper. Anything you miss comes back for review.', 'لا تتوفر تلميحات أثناء الاختبار، وأي موضوع تخطئ فيه يعود إلى قائمة مراجعتك.'])) + '</p>' + (last ? '<p class="t-lob-l">' + esc(L(['Last score: ', 'آخر نتيجة: '])) + '<b>' + N(last.p) + '%</b></p>' : '') + '<button class="btn pri big" id="t-paper-go">' + esc(L(['Start timed paper', 'ابدأ الاختبار الموقوت'])) + '</button></div></div></div>', unmount: function () { clearInterval(tm); if (seen) document.removeEventListener('visibilitychange', seen); Player.stop(); Voice.stop(); },
       mount: function (v) { $('#t-paper-go', v).onclick = function () {
         t0 = A.now().getTime(); $('#t-paper', v).innerHTML = '';
         var rng = A.rng(A.seed()), steps = [];
@@ -316,7 +316,7 @@
         Player.start($('#t-paper', v), {
           steps: steps, hue: C.rooms[room].hue, rng: rng, mode: 'review', exam: true, onExit: function () { A.go('study'); },
           onDone: function (res, host) {
-            clearInterval(tm); var d = A.D(), pct = res.solo ? Math.round(res.soloOk / res.solo * 100) : 0, weak = {};
+            clearInterval(tm); if (seen) document.removeEventListener('visibilitychange', seen); var d = A.D(), pct = res.solo ? Math.round(res.soloOk / res.solo * 100) : 0, weak = {};
             d.led.forEach(function (e) { if (e.t >= t0 && !e.ok && e.k !== 'forge') weak[e.s] = 1; });
             d.papers = (d.papers || []).concat([{ r: room, t: A.now().getTime(), p: pct, n: res.solo, s: 1200 - left }]).slice(-100); A.saveNow();
             var mm = Math.floor((1200 - left) / 60), wk = Object.keys(weak).map(C.skill).filter(Boolean).slice(0, 6);
@@ -327,7 +327,13 @@
         var sp = $('.pl-sp', v); if (sp) sp.replaceWith(clock); else $('.pl-top', v).appendChild(clock);
         var paint = function () { clock.textContent = N(Math.floor(left / 60)) + ':' + A.num(('0' + (left % 60)).slice(-2)); clock.classList.toggle('hot', left <= 120); };
         paint();
-        tm = setInterval(function () { left = Math.max(0, left - 1); paint(); if (left <= 0) { clearInterval(tm); Player.finishNow(); } }, 1000);
+        /* twenty minutes by the clock: a tablet that sleeps, or a page left behind another, does not stop it */
+        var over = false, tell = function () {
+          if (over) return; left = Math.max(0, Math.min(left, Math.ceil((t0 + 1200000 - A.now().getTime()) / 1000))); paint();
+          if (left <= 0) { over = true; clearInterval(tm); Player.finishNow(); }
+        };
+        seen = function () { if (!document.hidden) tell(); }; document.addEventListener('visibilitychange', seen);
+        tm = setInterval(tell, 1000);
       }; }
     };
   };
@@ -349,7 +355,7 @@
       tot += n; strSum += str;
       return '<a class="t-sr" href="#/room/' + id + '">' + photo(id) + '<span class="grow"><b>' + esc(L(R.name)) + '</b><small>' + esc(L(C.yearName(y))) + ': ' + esc(L([yMet + ' of ' + yAll, N(yMet) + ' من ' + N(yAll)])) + (n > yMet ? ' · ' + esc(L([n + ' across all years', N(n) + ' في كل السنوات'])) : '') + '</small>' + (Chart ? Chart.year(id, p.id, y, { cls: 't-sr-ch' }) : '') + '</span><span class="num">' + (n ? N(Math.round(str / n * 100)) + '%' : '') + '</span></a>';
     }).join('');
-    var pp = d.papers || [], ten = pp.slice(-10), pAvg = ten.length ? Math.round(ten.reduce(function (s, x) { return s + x.p; }, 0) / ten.length) : null, certs = d.certs || [], h = Hifz.state(), ay = Object.keys(h.u).length, su = window.QURAN && window.QURAN.order ? window.QURAN.order[h.i] : null, recall = tot ? Math.round(strSum / tot * 100) : null;
+    var pp = A.ofRooms(d.papers), ten = pp.slice(-10), pAvg = ten.length ? Math.round(ten.reduce(function (s, x) { return s + x.p; }, 0) / ten.length) : null, certs = A.ofRooms(d.certs), h = Hifz.state(), ay = Object.keys(h.u).length, su = window.QURAN && window.QURAN.order ? window.QURAN.order[h.i] : null, recall = tot ? Math.round(strSum / tot * 100) : null;
     var hasTime = Object.keys(d.time || {}).some(function (k) { return d.time[k] > 0; }) || Object.keys(d.screen || {}).some(function (k) { return d.screen[k] > 0; });
     var big = function (v, t, sub, href) { return '<' + (href ? 'a href="' + href + '"' : 'div') + ' class="t-big"><b>' + v + '</b><span>' + esc(L(t)) + '</span>' + (sub ? '<small>' + esc(sub) + '</small>' : '') + '</' + (href ? 'a' : 'div') + '>'; };
     var nums = tot || ay || pp.length ? '<div class="t-bigs">' + big(N(tot), ['lessons finished', 'دروس مكتملة'], cnt.proven ? L([cnt.proven + ' remembered later', N(cnt.proven) + ' أُعيد تذكّرها لاحقًا']) : '') +

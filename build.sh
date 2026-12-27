@@ -58,6 +58,7 @@ node tools/checks.js
 
 echo "[2/8] stage web assets"
 "$PY" tools/bundle.py web "$OUT/assets/www"
+node tools/pack-check.js "$OUT/assets/www"   # the very files that ship
 if [ -n "${MIFTAH_UPDATE_PUBLIC_KEY:-}" ]; then
   printf '%s' "$MIFTAH_UPDATE_PUBLIC_KEY" > "$OUT/assets/update-public-key.txt"
 fi

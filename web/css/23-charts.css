@@ -177,7 +177,6 @@ button.ch-c[aria-pressed=true]{background:var(--tint);box-shadow:0 0 0 1px color
 .surah-ayat-bar-h b{color:var(--t1);font-weight:700}
 .surah-ayat-bar .ch-ayk{margin:0;font-size:12.5px}
 .bk-sum{display:grid;gap:6px}
-.dk-rm-q{display:block;font-size:12px;color:var(--t2);margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 
 /* ---------- once, on first sight ---------- */
 body[data-motion=off] .ch *,body[data-motion=off] .ch-w *{animation:none!important;transition:none!important}

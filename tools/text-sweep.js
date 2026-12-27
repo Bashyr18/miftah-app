@@ -10,7 +10,7 @@ module.exports = async (p) => {
   for (let i = 0; i < 80 && !(await p.eval('!!(window.A && A.S && A.saveNow && window.Print && window.C && window.M && window.Voice)').catch(() => false)); i++) await p.wait(200);
   await p.eval(`(function(){
     var y = 2026;
-    A.S.profiles = [{ id:'u9', name:'Yusuf', by:y-9, bm:1, g:'m', hue:'teal', since:'2026-09-01' }, { id:'t13', name:'Maryam', by:y-13, bm:1, g:'f', hue:'rose', since:'2026-09-01' }, { id:'k5', name:'Amina', by:y-5, bm:3, g:'f', hue:'amber', since:'2026-09-01' }, { id:'s16', name:'Khadijah', by:y-16, bm:1, g:'f', hue:'violet', since:'2026-09-01' }];
+    A.S.profiles = [{ id:'u9', name:'Yusuf', by:y-9, bm:1,bk:1, g:'m', hue:'teal', since:'2026-09-01' }, { id:'t13', name:'Maryam', by:y-13, bm:1,bk:1, g:'f', hue:'rose', since:'2026-09-01' }, { id:'k5', name:'Amina', by:y-5, bm:3, g:'f', hue:'amber', since:'2026-09-01' }, { id:'s16', name:'Khadijah', by:y-16, bm:1,bk:1, g:'f', hue:'violet', since:'2026-09-01' }];
     A.S.data = {}; A.S.lang = '${lang}'; A.S.cur = 'u9'; A.S.motion = 'off'; A.S.pin = '';
     var n = 0; ['math','arabic','english','deen','science'].forEach(function(r){ C.rooms[r].units.forEach(function(u){ if (u.band <= 2) u.skills.forEach(function(s){ if (n++ < 60) M.forge(s.id, 'u9') }) }) });
     ['practice-math','trace-ar'].forEach(function(k, i){ var r = Print.make(k, 'u9', 1000 + i); r.opts = {}; Print.keep(r, 'u9') });

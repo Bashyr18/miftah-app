@@ -44,7 +44,9 @@ body[data-age="3"] .pl-body,body[data-age="4"] .pl-body{align-items:stretch}
 [dir=rtl] .pl-next svg{transform:scaleX(-1)}
 .xkeys button.w2:not(.ok){grid-column:auto!important}
 
-.pad-code{width:100%;max-width:460px;margin:0 auto var(--sp3);padding:12px 14px;border-radius:var(--r2);background:var(--s2);border:1px solid var(--line2);font-family:ui-monospace,Menlo,Consolas,monospace;font-size:15px;line-height:1.6;white-space:pre-wrap;overflow-wrap:anywhere;text-align:left;color:var(--t1)}
+.pad-code{width:100%;max-width:460px;margin:0 auto var(--sp3);padding:12px 14px;border-radius:var(--r2);background:var(--s2);border:1px solid var(--line2);font-family:ui-monospace,Menlo,Consolas,monospace;font-size:clamp(12.5px,3.9vw,15px);line-height:1.6;white-space:pre;overflow-x:auto;tab-size:4;text-align:left;color:var(--t1)}
+.pad-code small{display:block;margin-bottom:6px;font:600 13px/1.4 Quicksand,'Plex Arabic',sans-serif;color:var(--t2);white-space:normal;text-align:start}
+.wk .pad-code{margin-inline:0;max-width:none}
 .pad-given{width:100%;max-width:460px;margin:0 auto var(--sp2);font-size:19px;font-weight:600;line-height:1.35;text-align:center;color:var(--t1)}
 .pad-given+.pad-eq,.pad-code+.pad-eq{margin-top:0}
 body[data-age="3"] .pl-msg,body[data-age="4"] .pl-msg{min-height:44px}

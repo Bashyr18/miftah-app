@@ -4,7 +4,7 @@
 
 html.is-desk{--rail:256px;scrollbar-color:var(--line2) transparent;scrollbar-width:thin}
 html.is-desk body.rail-mini{--rail:76px}
-html.is-desk ::selection{background:var(--gold-soft);color:var(--t1)}
+html.is-desk::selection{background:var(--gold-soft);color:var(--t1)}
 html.is-desk :focus-visible{outline:2px solid var(--gold);outline-offset:2px;border-radius:10px}
 html.is-desk kbd{display:inline-grid;place-items:center;min-width:22px;height:22px;padding:0 6px;margin:0 1px;border-radius:6px;border:1px solid var(--line2);border-bottom-width:2px;background:var(--s1);color:var(--t2);font:600 11.5px/1 var(--f);letter-spacing:.02em;white-space:nowrap}
 
@@ -26,6 +26,7 @@ html.is-desk body.has-rail .view{padding-bottom:28px}
 .rl-fold{width:30px;height:30px;display:grid;place-items:center;border-radius:9px;color:var(--t3);transition:background .15s,color .15s,transform .3s var(--out)}
 .rl-fold:hover{background:var(--s3);color:var(--t1)}
 html[dir=rtl] .rl-fold svg{transform:scaleX(-1)}
+.rl-top,.rl-search,.rl-me,.rl-kids,.rl-foot{flex:none}
 .rl-search{display:flex;align-items:center;gap:10px;height:40px;padding:0 8px 0 12px;margin:0 0 10px;border-radius:12px;border:1px solid var(--line2);background:var(--bg);color:var(--t3);font-size:14px;font-weight:600;transition:border-color .15s,color .15s}
 .rl-search span{flex:1;text-align:start;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .rl-search:hover{border-color:var(--gold-line);color:var(--t1)}
@@ -56,7 +57,7 @@ html[dir=rtl] .rl-i.on::before{border-radius:3px 0 0 3px}
 .rl-tool:hover{background:var(--s3);color:var(--t1)}
 .rl-foot .dn{margin-inline-start:auto}
 /* the narrow rail: icons only */
-body.rail-mini #rail .rl-word,body.rail-mini #rail .rl-search span,body.rail-mini #rail .rl-search kbd,body.rail-mini #rail .rl-i span,body.rail-mini #rail .rl-me .grow,body.rail-mini #rail .rl-me .rl-ring,body.rail-mini #rail .rl-sec,body.rail-mini #rail .rl-tool span,body.rail-mini #rail .rl-kids{display:none}
+body.rail-mini #rail .rl-word,body.rail-mini #rail .rl-search span,body.rail-mini #rail .rl-search kbd,body.rail-mini #rail .rl-i span:not(.rl-av),body.rail-mini #rail .rl-me .grow,body.rail-mini #rail .rl-me .rl-ring,body.rail-mini #rail .rl-sec,body.rail-mini #rail .rl-tool span,body.rail-mini #rail .rl-kids{display:none}
 body.rail-mini #rail{padding-inline:10px;align-items:stretch}
 body.rail-mini #rail .rl-top{flex-direction:column;padding-inline:0}
 body.rail-mini #rail .rl-fold svg{transform:scaleX(-1)}
@@ -268,28 +269,10 @@ html[dir=rtl] .dk-tile{padding:14px 44px 14px 14px}
 html.is-desk body.has-rail .topbtns .dn,html.is-desk body.has-rail .th .dn,html.is-desk body.has-rail .abar .dn{display:none}
 .dk .card>.dk-sw:last-child{border-bottom:0}
 
-/* ================= the whole window, used ================= */
-/* every page grows with the window instead of sitting in a phone-wide column */
+/* where a page begins and ends is decided in one place: 24-frame.css */
 @media (min-width:1040px){
-  html.is-desk body.has-rail .wrap,html.is-desk body.has-rail .dwrap,html.is-desk body.has-rail .tabs{max-width:min(1560px,100%);padding-inline:clamp(22px,2.6vw,44px)}
-  html.is-desk body.has-rail .th,html.is-desk body.has-rail .tw{max-width:min(1480px,100%);padding-inline:clamp(22px,2.6vw,44px)}
-  html.is-desk body.has-rail .ph{padding-inline:clamp(22px,2.6vw,44px)}
-  html.is-desk body.has-rail .home-a,html.is-desk body.has-rail .home-b{max-width:none}
-  html.is-desk body.has-rail .rooms{grid-template-columns:repeat(auto-fill,minmax(184px,1fr));gap:26px 22px}
   html.is-desk body.has-rail .tl-grid{max-width:none;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px}
-  html.is-desk body.has-rail .lamp-rows{grid-template-columns:repeat(auto-fill,minmax(420px,1fr));column-gap:28px}
   html.is-desk body.has-rail .tgrid{grid-template-columns:repeat(auto-fill,minmax(220px,1fr))}
-  /* parent card pages (settings, child setup, log, rooms, record, plan, hear, voices): crisp 2-column grid instead of 1200px stretched single column */
-  html.is-desk body[data-view=parent] .wrap:has(> .card + .card):not(:has(> .dcols)){display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;align-items:start}
-  html.is-desk body[data-view=parent] .wrap:has(> .card + .card):not(:has(> .dcols)) > .card{margin:0}
-  html.is-desk body[data-view=parent] .wrap:has(> .card + .card):not(:has(> .dcols)) > :is(.card-wide,.pending,#del-c,.legend,p.ref,.bkp){grid-column:1/-1}
-  /* keys & record: balanced 2-column mastery overview on desktop */
-  html.is-desk body[data-view=keys] .wrap{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.25fr);gap:20px;align-items:start}
-  html.is-desk body[data-view=keys] .wrap > :is(.kstats,.empty,.sec-h,.cert-card){grid-column:1/-1}
-  /* a teenager's day: the plan on the left, the week beside it */
-  html.is-desk body.has-rail .tw.dk2{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(300px,1fr);column-gap:28px;align-items:start}
-  html.is-desk body.has-rail .tw.dk2>.tnext{grid-column:1/-1}
-  html.is-desk body.has-rail .tw.dk2 .dk-side .tgrid{grid-template-columns:repeat(2,minmax(0,1fr))}
 }
 /* subtle desktop interactive polish */
 @media (hover:hover){
@@ -303,26 +286,6 @@ html.is-desk body.has-rail .topbtns .dn,html.is-desk body.has-rail .th .dn,html.
   html.is-desk .portal:hover{transform:translateY(-3px)}
 }
 /* the parent's dashboard: deterministic reading order in 2 columns */
-.dk-units-h{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px}
-.dk-units-h h3{margin:0}
-
-/* a subject's path, with every unit and lesson beside it */
-.dk-room{display:grid;grid-template-columns:minmax(420px,1fr) minmax(320px,440px);gap:32px;align-items:start}
-.dk-room>.rmap{margin:0 auto;width:100%}
-.dk-units{position:sticky;top:20px;max-height:calc(100vh - 40px);overflow:auto;padding:18px;border-radius:20px;background:var(--s1);border:1px solid var(--line2);box-shadow:var(--hi)}
-.dk-units h3{font-size:13px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--t3);margin:0 0 10px}
-.dk-u+.dk-u{margin-top:14px;padding-top:14px;border-top:1px solid var(--line)}
-.dk-u-h{display:flex;align-items:center;gap:8px;font-weight:700;font-size:14.5px;margin-bottom:6px}
-.dk-u-h small{margin-inline-start:auto;font-weight:600;color:var(--t3);font-size:12px}
-.dk-l{display:flex;align-items:center;gap:10px;width:100%;padding:7px 8px;border-radius:10px;text-align:start;font-size:13.5px;color:var(--t2)}
-.dk-l .st{width:22px;height:22px;flex:none;display:grid;place-items:center;border-radius:50%;border:1.5px solid var(--line2);color:var(--t3)}
-.dk-l.met .st{background:var(--h2,var(--gold));border-color:transparent;color:#fff}
-.dk-l.open{color:var(--t1);font-weight:600}
-.dk-l.open .st{border-color:var(--h2,var(--gold));color:var(--h2,var(--gold))}
-.dk-l.next{background:var(--gold-soft)}
-.dk-l[disabled]{opacity:.6;cursor:default}
-.dk-l:not([disabled]):hover{background:var(--s3)}
-@media (max-width:1180px){ .dk-room{grid-template-columns:1fr} .dk-units{position:static;max-height:none} }
 
 /* the family page: the week, and paper waiting */
 .dk-fam{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(300px,1fr);gap:16px;margin-top:20px;align-items:start}
@@ -342,7 +305,7 @@ html.is-desk body.has-rail .topbtns .dn,html.is-desk body.has-rail .th .dn,html.
 .dk-sp{display:flex;align-items:center;gap:12px;padding:10px 0;color:var(--t1);text-decoration:none;border-bottom:1px solid var(--line)}
 .dk-sp:last-child{border-bottom:0}
 .dk-sp b{display:block;font-size:14px;font-weight:600}
-.dk-sp i{display:block;height:5px;border-radius:5px;background:var(--line2);margin-top:6px;overflow:hidden}
+.dk-sp i:not([class]){display:block;height:5px;border-radius:5px;background:var(--line2);margin-top:6px;overflow:hidden}
 .dk-sp em{display:block;height:100%;border-radius:5px;background:var(--h2)}
 .dk-sp small{font-size:12.5px;color:var(--t3);font-weight:600;font-variant-numeric:tabular-nums;flex:none}
 .dk-sp:hover b{color:var(--gold)}
@@ -356,19 +319,7 @@ html.is-desk .rl-i:focus-visible,html.is-desk .dk-pal-i:focus-visible,html.is-de
 .rl-prog{display:block;height:4px;border-radius:4px;background:var(--line2);margin-top:6px;overflow:hidden}
 .rl-prog em{display:block;height:100%;border-radius:4px;background:linear-gradient(90deg,#f6dda5,var(--gold))}
 
-/* ================= a child's home on a big screen ================= */
-@media (min-width:861px){
-  html.is-desk body.has-rail[data-view=home] .sky{margin:16px clamp(18px,2vw,32px) 0;border-radius:26px;height:clamp(195px,27vh,270px);box-shadow:0 26px 52px -34px rgba(0,0,0,.6)}
-}
-@media (min-width:1100px){
-  html.is-desk body.has-rail[data-view=home] .pathbox{margin-top:0;border-radius:0;background:none;box-shadow:none;padding:20px clamp(18px,2vw,32px) 32px;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);gap:24px;align-items:start}
-  html.is-desk body.has-rail[data-view=home] .pathbox::before,html.is-desk body.has-rail[data-view=home] .pathbox::after{display:none}
-  html.is-desk body.has-rail[data-view=home] .dk-hx{grid-column:1}
-}
-@media (min-width:1480px){
-  html.is-desk body.has-rail[data-view=home] .pathbox{grid-template-columns:minmax(0,1fr) minmax(0,1.1fr) minmax(300px,.85fr)}
-  html.is-desk body.has-rail[data-view=home] .dk-hx{grid-column:3;grid-row:1 / span 3}
-}
+/* a child's home on a big screen: what stands beside the path */
 .dk-hx{display:grid;gap:16px;align-content:start}
 .dk-hx-c{padding:18px;border-radius:22px;background:var(--s1);border:1px solid var(--line2);box-shadow:var(--hi)}
 .dk-hx-c h3{display:flex;align-items:baseline;gap:8px;font-size:16px;margin-bottom:12px}
@@ -382,17 +333,7 @@ html.is-desk .rl-i:focus-visible,html.is-desk .dk-pal-i:focus-visible,html.is-de
 .dk-wd.on b{color:var(--t1)}.dk-wd.on i{box-shadow:0 0 0 2px var(--gold-line)}
 .dk-hx-n{margin-top:12px;padding-top:12px;border-top:1px solid var(--line);font-size:13.5px;color:var(--t2)}
 .dk-hx-n b{font-size:18px;color:var(--t1);margin-inline-end:4px}
-.dk-rooms{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}
-.dk-rm{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:14px;border:1px solid var(--line);background:var(--bg);color:var(--t1);text-decoration:none;transition:border-color .15s,transform .15s}
-.dk-rm:hover{border-color:var(--h2);transform:translateY(-1px)}
-.dk-rm img{width:30px;height:38px;object-fit:contain;flex:none}
-.dk-rm-d{width:26px;height:26px;flex:none;border-radius:8px;background:linear-gradient(135deg,var(--h),var(--h2))}
-.dk-rm b{display:block;font-size:13px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.dk-rm i{display:block;height:4px;border-radius:4px;background:var(--line2);margin-top:5px;overflow:hidden}
-.dk-rm em{display:block;height:100%;background:var(--h2)}
 img.rl-mark{padding:0;background:none;box-shadow:0 8px 18px -10px rgba(0,0,0,.6);border-radius:10px}
-.dk-rm-a{width:30px;height:34px;flex:none;display:grid;place-items:center}
-.dk-rm-a svg,.dk-rm-a img{max-width:30px;max-height:34px}
 
 /* the āyah of the day's memorising */
 .dk-q{background:radial-gradient(260px 140px at 100% 0,var(--gold-soft),transparent 70%),var(--s1)}
@@ -402,12 +343,6 @@ img.rl-mark{padding:0;background:none;box-shadow:0 8px 18px -10px rgba(0,0,0,.6)
 .dk-q-f .btn{gap:6px}
 .dk-side .dk-q{margin-bottom:6px}
 
-/* the banner's glass strip */
-.dk-sum{position:absolute;z-index:4;inset-inline-start:clamp(16px,2vw,28px);bottom:18px;display:flex;gap:8px;flex-wrap:wrap}
-.dk-sum span{display:inline-flex;align-items:baseline;gap:7px;height:38px;padding:0 15px;border-radius:99px;background:rgba(8,12,26,.42);border:1px solid rgba(255,255,255,.22);color:rgba(255,255,255,.86);font-size:13px;font-weight:600;-webkit-backdrop-filter:blur(10px) saturate(1.3);backdrop-filter:blur(10px) saturate(1.3);line-height:38px}
-.dk-sum b{font-size:16px;color:#fff;font-weight:700}
-@media (max-width:1099px){ .dk-sum{display:none} }
-.home-a>.dk-q{margin-top:22px}
 /* a simulation fills what the rail leaves */
 html.is-desk body.has-rail .simstage{inset-inline-start:var(--rail)}
 @media (max-width:860px){ html.is-desk body.has-rail .simstage{inset-inline-start:0} }

@@ -198,8 +198,9 @@
         var ln = Math.floor(+ls.n || 0);
         if (!filled(ls) || !(ln > 0) || seenN[ln]) return;
         seenN[ln] = 1;
-        var id = 'bk.' + bk.id + '.' + ln;
-        var sk = C.add(id, lessonOf(bk, ls, kind, room));
+        var id = 'bk.' + bk.id + '.' + ln, made1 = null;
+        try { made1 = lessonOf(bk, ls, kind, room); } catch (e) { console.error(e); return; }   /* one lesson that cannot be read never keeps the others, or the app, from opening */
+        var sk = C.add(id, made1);
         sk.needs = prev ? [prev] : []; sk.y = y; sk.book = bk.id; prev = id;
       });
     });
@@ -214,7 +215,7 @@
     return r.shuffle(out).slice(0, 3);
   }
   function lessonOf(bk, ls, kind, room) {
-    var W = ls.words.slice(), S = ls.sents.slice(), Q = (ls.qs || []).slice(), ar = room === 'arabic';
+    var W = (ls.words || []).slice(), S = (ls.sents || []).slice(), Q = (ls.qs || []).slice(), G = ls.grammar || [], ar = room === 'arabic';
     var unitWord = ar ? kind.unit : ['Lesson', 'الدرس'];
     var title = [unitWord[0] + ' ' + ls.n + (ls.title ? ': ' + ls.title : ''), unitWord[1] + ' ' + String(ls.n).replace(/[0-9]/g, function (d) { return '٠١٢٣٤٥٦٧٨٩'[+d]; }) + (ls.title ? ': ' + ls.title : '')];
     var two = function (s) { return [s, s]; };
@@ -267,14 +268,14 @@
       if (W.length) fs.push(askMeaning, askWord);
       if (S.length) fs.push(askGap);
       for (var i = 0; i < 4; i++) { var got = r.pick(fs)(r); if (got) return got; }
-      return askQ(r) || askMeaning(r) || askGap(r) || { k: 'say', p: two(ls.grammar[0] || title[0]) };
+      return askQ(r) || askMeaning(r) || askGap(r) || { k: 'say', p: two(G[0] || title[0]) };
     };
     return {
       title: title, art: ar ? 'book' : (C.rooms[room] && C.rooms[room].art) || 'book', glyph: (W[0] || S[0] || [''])[0], soloN: Math.min(6, Math.max(3, W.length + Q.length)),
       meet: W.slice(0, 10).map(function (w) { return { k: 'say', p: w[1] ? two(w[1]) : ['Say it after me.', 'ردّدها.'], big: w[0], bigAr: isAr(w[0]) }; })
-        .concat(ls.grammar.map(function (g) { return { k: 'say', p: two(g), lab: ar ? ['The rule', 'القاعدة'] : ['Remember', 'تذكّر'] }; }))
+        .concat(G.map(function (g) { return { k: 'say', p: two(g), lab: ar ? ['The rule', 'القاعدة'] : ['Remember', 'تذكّر'] }; }))
         .concat(S.slice(0, 3).map(function (s) { return { k: 'say', p: s[1] ? two(s[1]) : ['Read it aloud.', 'اقرأها بصوت عالٍ.'], big: s[0], bigAr: isAr(s[0]) }; }))
-        .concat(!W.length && !ls.grammar.length && !S.length ? Q.slice(0, 2).map(function (q) { return { k: 'say', p: two(q[0]), lab: ['Worked', 'مثال'], big: q[1], bigAr: isAr(q[1]) }; }) : []),
+        .concat(!W.length && !G.length && !S.length ? Q.slice(0, 2).map(function (q) { return { k: 'say', p: two(q[0]), lab: ['Worked', 'مثال'], big: q[1], bigAr: isAr(q[1]) }; }) : []),
       guided: function (r) {
         var withM = W.filter(function (w) { return w[1]; });
         return withM.length >= 3 ? [{ k: 'match', p: ['Match each one to its meaning.', 'صِل كل واحد بمعناه.'], pairs: r.shuffle(withM).slice(0, 4).map(function (w) { return [{ t: two(w[0]), ar: isAr(w[0]) }, { t: mean(w) }]; }), err: 'vocab' }] : [practice(r)];

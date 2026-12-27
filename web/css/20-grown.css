@@ -221,8 +221,9 @@ body[data-view=parent] .card.pending{background:none!important}
 body[data-view=parent] details.logu summary{min-height:50px;font-size:16px}body[data-view=parent] .logr b{font-size:15.5px}body[data-view=parent] .logr small{font-size:14px}body[data-view=parent] .logr{padding:9px 0}
 /* a choice made of short words never breaks one in half */
 body[data-view=parent] .card .segs{gap:8px}body[data-view=parent] .card .segs:not(.mini) .seg{flex:1 1 auto;min-width:46px;white-space:nowrap;border-width:1px;font-size:15px;min-height:48px;padding-inline:12px}
-body[data-view=parent] .wk7{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:5px}body[data-view=parent] .wk7 .seg{min-height:48px;min-width:0;font-size:14px;border-width:1px;border-radius:10px;padding:0}body[data-view=parent] .wk7 .seg.on{background:var(--tint);color:var(--accent);border-color:var(--accent)}
-@media (max-width:360px){body[data-view=parent] .card .segs:not(.mini) .seg{white-space:normal}}
+body[data-view=parent] .wk7{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:5px}@media(max-width:600px){html[lang=ar] body[data-view=parent] .wk7{grid-template-columns:repeat(4,minmax(0,1fr))}}@media(max-width:1240px){html.is-desk[lang=ar] body[data-view=parent] .wk7{grid-template-columns:repeat(4,minmax(0,1fr))}}body[data-view=parent] .wk7 .seg{min-height:48px;min-width:0;font-size:14px;border-width:1px;border-radius:10px;padding:0}body[data-view=parent] .wk7 .seg.on{background:var(--tint);color:var(--accent);border-color:var(--accent)}
+body[data-view=parent] .card .segs.st-pick{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}body[data-view=parent] .card .segs.st-pick .seg{min-width:0;padding-inline:4px}
+@media (max-width:360px){body[data-view=parent] .card .segs:not(.mini) .seg{white-space:normal}body[data-view=parent] .card .segs.st-pick{grid-template-columns:repeat(2,minmax(0,1fr))}}
 body[data-view=parent] .strand{border-color:var(--gu-line)}body[data-view=parent] .strand-h{font-size:16px}body[data-view=parent] .strand-h small{font-size:14px;color:var(--t2)}
 body[data-view=parent] .linkb.kn{min-height:44px;font-size:14px;background:none;color:var(--accent);padding:0 4px;margin:0}
 body[data-view=parent] .rm-now{font-size:15.5px;line-height:1.55;color:var(--t2)}
@@ -255,7 +256,7 @@ body[data-view=parent] .card .segs.wrap-sm{display:grid;grid-template-columns:re
 .gu-grp>summary::after{content:"";width:8px;height:8px;flex:none;margin:0 6px;border-inline-end:2.2px solid var(--t2);border-bottom:2.2px solid var(--t2);transform:rotate(45deg) translate(-2px,-2px);transition:transform .2s}[dir=rtl] .gu-grp>summary::after{transform:rotate(-45deg) translate(2px,-2px)}
 .gu-grp[open]>summary::after{transform:rotate(225deg)}[dir=rtl] .gu-grp[open]>summary::after{transform:rotate(135deg)}
 body[data-view=parent] .gu-sheet>.gu-grp:not([open]){padding:6px 0!important}
-html body[data-view=parent] .gu-tab .card .lst,html body[data-view=parent] .gu-tab .card>.lst:has(>:nth-child(6)){display:grid!important;grid-template-columns:minmax(0,1fr)!important}
+html body[data-view=parent] .gu-tab .card:not(.shut) .lst,html body[data-view=parent] .gu-tab .card:not(.shut)>.lst:has(>:nth-child(6)){display:grid!important;grid-template-columns:minmax(0,1fr)!important}
 /* pages whose head is drawn elsewhere (this week's teaching, media) wear the same wood */
 body[data-view=parent] :is(.ph,.view>.abar):not(:has(.gu-wood)){background:linear-gradient(to right,rgba(20,9,4,.95) 18%,rgba(20,9,4,.74) 58%,rgba(20,9,4,.4)),url(../img/door/leaves-s.webp) 50% 34%/cover}
 [dir=rtl] body[data-view=parent] :is(.ph,.view>.abar):not(:has(.gu-wood)){background:linear-gradient(to left,rgba(20,9,4,.95) 18%,rgba(20,9,4,.74) 58%,rgba(20,9,4,.4)),url(../img/door/leaves-s.webp) 50% 34%/cover}

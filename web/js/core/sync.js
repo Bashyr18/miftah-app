@@ -2,11 +2,11 @@
    Nothing is overwritten. Evidence is an event log, so two devices' histories join cleanly and memory is replayed from the joined log. */
 (function () {
   'use strict';
-  var A = window.A, M = window.M, $ = A.$, L = A.L, esc = A.esc;
+  var A = window.A, M = window.M, $ = A.$, L = A.L, esc = A.esc, T = A.Track;
   var Sync = A.Sync = {};
-  Sync.parse = function (txt) {
-    return JSON.parse(typeof txt === "string" ? txt.replace(/^\uFEFF/, "") : txt, function (k, v) { return k === '__proto__' || k === 'constructor' || k === 'prototype' ? undefined : v; });
-  };
+  Sync.parse = A.Record.parse;
+  Sync.NEWER = ['That file was made by a newer Miftāḥ. Update this device first.', 'هذا الملف من إصدار أحدث من مفتاح. حدّث هذا الجهاز أولًا.'];
+  Sync.PARTLY = ['Some of this file is damaged. Those parts will be left out.', 'في هذا الملف أجزاء تالفة، وستُترك.'];
   Sync.id = function () {
     return Array.from(crypto.getRandomValues(new Uint8Array(12)), function (n) { return n.toString(16).padStart(2, '0'); }).join('');
   };
@@ -15,41 +15,69 @@
     var at = +a[field] || 0, bt = +b[field] || 0;
     return at !== bt ? (at > bt ? a : b) : (JSON.stringify(a) >= JSON.stringify(b) ? a : b);
   }
+  /* An essay has three things that change by themselves, each with its own time: the writing (t), whether it is shared (sharedAt) and what a parent
+     wrote back (markAt). So a parent's reply never opens an essay its writer has made private, and never replaces newer writing. */
   function mergeWork(a, b) {
     // A tied legacy timestamp is possible on the first transfer. Keep privacy if either copy is private.
     var w = revision(a, b, 't'), other = w === a ? b : a;
-    var versions = unionBy(w.versions, other.versions, function (v) { return JSON.stringify([v.t, v.text]); });
-    if (other.text && other.text !== w.text && !versions.some(function (v) { return v.t === (other.t || 0) && v.text === other.text; })) {
-      versions.push({ t: other.t || 0, text: other.text });
+    var idea = function (v) { return JSON.stringify([v.t, v.text, v.plan || '']); };
+    var versions = unionBy(w.versions, other.versions, idea);
+    if ((other.text && other.text !== w.text) || (other.plan && other.plan !== w.plan)) {
+      var left = { t: other.t || 0, text: other.text || '' }; if (other.plan) left.plan = other.plan;
+      if (!versions.some(function (v) { return idea(v) === idea(left); })) versions.push(left);
     }
     var result = Object.assign({}, w);
-    if (versions.length) result.versions = versions.sort(function (x, y) { return x.t - y.t || (x.text < y.text ? -1 : x.text > y.text ? 1 : 0); }).slice(-6);
-    if ((a.t || 0) === (b.t || 0) && (!a.shared || !b.shared)) result.shared = false;
+    var newer = function (at) { return a[at] && b[at] && a[at] === b[at] ? null : (+a[at] || 0) > (+b[at] || 0) ? a : b; };
+    if (a.sharedAt || b.sharedAt) {
+      var s = newer('sharedAt'); result.sharedAt = Math.max(a.sharedAt || 0, b.sharedAt || 0); result.shared = s ? !!s.shared : !!(a.shared && b.shared);
+    }
+    if (a.markAt || b.markAt) {
+      var m = newer('markAt') || (String(a.mark || '') >= String(b.mark || '') ? a : b); result.markAt = Math.max(a.markAt || 0, b.markAt || 0); result.mark = m.mark || '';
+    } else if (!w.mark && other.mark) result.mark = other.mark;
+    if (versions.length) result.versions = versions.sort(function (x, y) { return x.t - y.t || (x.text < y.text ? -1 : x.text > y.text ? 1 : 0) || (idea(x) < idea(y) ? -1 : 1); }).slice(-6);
+    if (!a.sharedAt && !b.sharedAt && (a.t || 0) === (b.t || 0) && (!a.shared || !b.shared)) result.shared = false;
     return result;
   }
   function size(ink) { return JSON.stringify(ink || {}).length; }
   function richer(a, b) {
     return size(a) !== size(b) ? (size(a) > size(b) ? a : b) : (JSON.stringify(a || {}) >= JSON.stringify(b || {}) ? a : b);
   }
+  /* Writing on a sheet is joined stroke by stroke: what either device has, less what either has rubbed out (sheet.rub, by the stroke's own name).
+     So nothing written on one device is lost to the other, and what a child rubbed out stays rubbed out. */
+  Sync.strokeId = function (st) { return st && st.i ? String(st.i) : T.key(JSON.stringify(st)); };
+  function joinInk(a, b, rub) {
+    var first = richer(a, b), second = first === a ? b : a, o = {};
+    Object.keys(first || {}).concat(Object.keys(second || {})).forEach(function (page) {
+      if (o[page]) return; var seen = Object.create(null), old = [], dated = [];
+      [first, second].forEach(function (x) {
+        var l = x && x[page]; if (!Array.isArray(l)) return;
+        l.forEach(function (st) { if (!st) return; var id = Sync.strokeId(st); if (seen[id] || rub && rub[id]) return; seen[id] = 1; (st.i ? dated : old).push(st); });
+      });
+      dated.sort(function (x, y) { return x.i < y.i ? -1 : x.i > y.i ? 1 : 0; });
+      o[page] = old.concat(dated);
+    });
+    return o;
+  }
   function mergeSheet(a, b) {
     var marked = a.marked && b.marked ? revision(a, b, 'marked') : a.marked ? a : b.marked ? b : null;
     var w = marked || revision(a, b, 't');
     var o = Object.assign({}, w, { n: Math.max(a.n || 1, b.n || 1), t: Math.max(a.t || 0, b.t || 0) });
-    if (!marked) { o.done = a.done || b.done; o.skip = o.done ? undefined : a.skip || b.skip; }
+    if (!marked) { o.done = a.done || b.done; o.skip = o.done ? undefined : Math.max(a.skip || 0, b.skip || 0) || undefined; if (o.skip < o.t) o.skip = undefined; }   /* printed again after it was put away: it is wanted again */
     if (a.madeAt || b.madeAt) o.madeAt = Math.min(a.madeAt || Infinity, b.madeAt || Infinity);
     if (!(a.scr || b.scr)) return o;
     o.scr = Math.max(a.scr || 0, b.scr || 0);
+    var rub = a.rub || b.rub ? maxMap(a.rub, b.rub) : undefined; if (rub) o.rub = rub;
     var again = Math.max(a.againT || 0, b.againT || 0);
     var as = (a.sub || 0) > again ? a.sub : 0, bs = (b.sub || 0) > again ? b.sub : 0;
     var sameMark = a.marked && a.marked === b.marked && a.right === b.right && a.markId === b.markId;
     if (marked) {
       // Allow a replica of the same mark to supply missing ink, with the original submission intact.
-      if (sameMark) { o.ink = richer(a.ink, b.ink); o.mk = richer(a.mk, b.mk); }
+      if (sameMark) { o.ink = joinInk(a.ink, b.ink, rub); o.mk = joinInk(a.mk, b.mk, rub); }
       else if (!o.ink && (!a.marked || !b.marked) && (a.sub || 0) === (b.sub || 0)) o.ink = richer(a.ink, b.ink);
       return o;
     }
-    o.ink = as !== bs ? (as > bs ? a : b).ink : (a.againT || 0) !== (b.againT || 0) ? ((a.againT || 0) > (b.againT || 0) ? a : b).ink : richer(a.ink, b.ink);
-    o.mk = richer(a.mk, b.mk);
+    o.ink = as !== bs ? (as > bs ? a : b).ink : (a.againT || 0) !== (b.againT || 0) ? ((a.againT || 0) > (b.againT || 0) ? a : b).ink : joinInk(a.ink, b.ink, rub);
+    o.mk = joinInk(a.mk, b.mk, rub);
     o.again = Math.max(a.again || 0, b.again || 0) || undefined;
     o.againT = again || undefined;
     o.sub = Math.max(as, bs) || undefined;
@@ -69,10 +97,11 @@
   function activityTotal(entry) {
     return entry.base + Object.values(entry.devices).reduce(function (total, n) { return total + n; }, 0);
   }
+  /* this device's own mark, on what it adds to a total and on the pages written here. It never leaves in a family file */
+  Sync.device = function () { return A.S.activityDevice || (A.S.activityDevice = Sync.id()); };
   Sync.track = function (d, field, amount) {
     var day = A.day();
-    var id = A.S.activityDevice || (A.S.activityDevice = Sync.id());
-    var entry = activityDay(d, field, day);
+    var id = Sync.device(), entry = activityDay(d, field, day);
     entry.devices[id] = (+entry.devices[id] || 0) + amount;
     d.activity = d.activity || {};
     (d.activity[field] || (d.activity[field] = {}))[day] = entry;
@@ -103,7 +132,6 @@
     });
     return o;
   }
-  function newer(a, b) { return (b.t || 0) > (a.t || 0) ? b : a; }
   /* recitation: each āyah keeps the newer review's (h, last) pair so a newer lapse is never undone, and (surah, āyah) advance as a pair */
   function mergeHifz(a, b) {
     if (!b || !b.u) return a || {}; if (!a || !a.u) return b;
@@ -150,28 +178,32 @@
         return false;
       }).sort(function (x, y) { return x.t - y.t || (x.i < y.i ? -1 : x.i > y.i ? 1 : 0); });
     if (led.length > 20000) led = led.slice(led.length - 20000);
-    var deletedWork = maxMap(a.deletedWork, b.deletedWork);
+    var deletedWork = maxMap(a.deletedWork, b.deletedWork), LS = T.LISTS.child, set = T.sets(a.set, b.set) || {};
     var o = Object.assign({}, b, a, {
       led: led, keys: mergeKeys(led, a.keys, b.keys, discarded), hifz: mergeHifz(a.hifz, b.hifz), path: a.path || null, resume: a.resume || null,
       time: maxMap(a.time, b.time), screen: maxMap(a.screen, b.screen), extra: maxMap(a.extra, b.extra), recs: maxMap(a.recs, b.recs),
       investigations: unionBy(Array.isArray(a.investigations)?a.investigations:[], Array.isArray(b.investigations)?b.investigations:[], function (r) { return r.id; })
         .sort(function (x,y) { return x.t-y.t || String(x.id).localeCompare(String(y.id)); }).slice(-120),
       lab: maxMap(a.lab, b.lab), read: maxMap(a.read, b.read), rounds: maxMap(a.rounds, b.rounds), watched: maxMap(a.watched, b.watched),
-      placed: fill(a.placed, b.placed), notyet: fill(a.notyet, b.notyet), units: mergeUnits(a.units, b.units), obs: unionBy(a.obs, b.obs, JSON.stringify),
-      pending: unionBy(a.pending, b.pending, JSON.stringify).filter(function (claim) {
+      placed: T.map(a.placed, b.placed, set.placed), notyet: T.map(a.notyet, b.notyet, set.notyet, function (p, q) { return revision(p, q, 't'); }), units: mergeUnits(a.units, b.units), obs: unionBy(a.obs, b.obs, JSON.stringify),
+      pending: T.list(LS.pending, a.pending, b.pending, set.pending, function (p, q) { return revision(p, q, 't'); }).filter(function (claim) {
         return String(claim.id).indexOf('transfer:')!==0 || !(a.obs||[]).concat(b.obs||[]).some(function(x){return x.id===claim.id;});
-      }), pin: unionBy(a.pin, b.pin, String),
+      }), pin: T.list(LS.pin, a.pin, b.pin, set.pin),
       hist: unionBy(a.hist, b.hist, JSON.stringify),
       sheets: Print.limitSheets(sheets),
       exams: unionBy(a.exams, b.exams, function (x) { return x.r + x.y + x.t; }), papers: unionBy(a.papers, b.papers, function (x) { return x.r + x.t; }),
       certs: unionBy(a.certs, b.certs, function (x) { return x.r + x.y; }, function (p, q) { return q.p > p.p ? q : p; }),
-      cards: unionBy(a.cards, b.cards, function (x) { return String(x.f || '').trim().toLowerCase() + '\u0000' + String(x.b || '').trim().toLowerCase() + '\u0000' + String(x.deck || '').trim().toLowerCase(); }, function (p, q) { return (q.next || 0) > (p.next || 0) ? q : p; }),
-      books: unionBy(a.books, b.books, function (x) { return x.title; }, function (p, q) { return (q.at || 0) > (p.at || 0) ? q : p; }),
-      work: unionBy(a.work, b.work, Sync.workId, mergeWork).filter(function (w) { return !deletedWork[Sync.workId(w)]; }),
+      cards: T.list(LS.cards, a.cards, b.cards, set.cards, function (p, q) { return p.u || q.u ? T.last(p, q) : (q.next || 0) > (p.next || 0) ? q : p; }),
+      books: T.list(LS.books, a.books, b.books, set.books, function (p, q) { return p.u || q.u ? T.last(p, q) : (q.at || 0) > (p.at || 0) ? q : p; }),
+      work: T.list(LS.work, a.work, b.work, set.work, mergeWork).filter(function (w) { var id = Sync.workId(w); return !deletedWork[id] || (set.work || {})[T.key(id)] > deletedWork[id]; }),
       deletedWork: Object.keys(deletedWork).length ? deletedWork : undefined
     });
     ['hist', 'sheets', 'exams', 'papers', 'certs', 'cards', 'books', 'work', 'obs', 'pending', 'pin'].forEach(function (k) { if (!a[k] && !b[k]) delete o[k]; });
     if (!a.pin && !b.pin) o.pin = undefined;
+    if (Object.keys(set).length) o.set = set; else delete o.set;
+    /* the week's goal and how it went are written together, so the later writing stands whole */
+    if (a.weekly && b.weekly) o.weekly = revision(a.weekly, b.weekly, 't');
+    if (a.seenWeek || b.seenWeek) o.seenWeek = Math.max(a.seenWeek || 0, b.seenWeek || 0);
     mergeActivity(a, b, o);
     if (a.wb || b.wb) o.wb = Book.merge(a.wb, b.wb);
     if (a.labNotes || b.labNotes) o.labNotes = window.LAB && LAB.merge ? LAB.merge(a.labNotes, b.labNotes) : Object.assign({}, b.labNotes || {}, a.labNotes || {});
@@ -206,7 +238,7 @@
   /* pure: two states in, the joined state and what changed out */
   Sync.merge = function (mine, theirs, withFiles) {
     var S = JSON.parse(JSON.stringify(mine)), report = [], data = theirs.data || {};
-    var deleted = maxMap(S.deletedProfiles, theirs.deletedProfiles);
+    var deleted = maxMap(S.deletedProfiles, theirs.deletedProfiles), kept = maxMap(S.keptProfiles, theirs.keptProfiles), alive = function (id) { return T.alive(id, deleted, kept); };
     var links = Object.assign(Object.create(null), theirs.profileLinks || {}, S.profileLinks || {});
     function canonical(id) {
       var seen = new Set();
@@ -218,21 +250,28 @@
     }
     if (Object.keys(links).length) S.profileLinks = links;
     if (Object.keys(deleted).length) S.deletedProfiles = deleted;
+    if (Object.keys(kept).length) S.keptProfiles = kept;
+    theirs = JSON.parse(JSON.stringify(theirs)); data = theirs.data || {};   /* what is joined is never shared with the file it came from */
     S.profiles = S.profiles.filter(function (p) {
-      var keep = !deleted[p.id] && !deleted[canonical(p.id)];
+      var keep = alive(p.id) && alive(canonical(p.id));
       if (!keep) delete S.data[p.id];
       return keep;
     });
     function mergeProfile(tp, source, summarize) {
       var id = canonical(tp.id);
-      if (!id || deleted[tp.id] || deleted[id]) return;
+      if (!id || !alive(tp.id) || !alive(id)) return;
       var lp = S.profiles.find(function (p) { return p.id === id; });
       var fresh = !lp;
       if (fresh) { lp = JSON.parse(JSON.stringify(tp)); lp.id = id; S.profiles.push(lp); }
-      else lp.exams = unionBy(lp.exams, tp.exams, function (e) { return e.title + e.date; });
-      /* the courses a child follows, by subject (the first version kept only an Arabic book, as arBook) */
-      var tc = Object.assign({}, tp.arBook ? { arabic: tp.arBook } : {}, tp.courses || {});
-      if (Object.keys(tc).length) { lp.courses = lp.courses || {}; if (lp.arBook && !lp.courses.arabic) lp.courses.arabic = lp.arBook; delete lp.arBook; Object.keys(tc).forEach(function (r) { if (!lp.courses[r]) lp.courses[r] = tc[r]; }); }
+      else {
+        /* the first version kept only an Arabic book, as arBook */
+        [lp, tp].forEach(function (p) { if (p.arBook) { p.courses = Object.assign({ arabic: p.arBook }, p.courses); delete p.arBook; } });
+        /* two profiles a parent has joined into one: the one they kept is right about its own name and settings */
+        T.person(lp, tp, tp.id !== id);
+        var sets = T.sets(lp.set, tp.set) || {}, PL = T.LISTS.person; if (Object.keys(sets).length) lp.set = sets;
+        if (lp.exams || tp.exams) lp.exams = T.list(PL.exams, lp.exams, tp.exams, sets.exams);
+        if (lp.promises || tp.promises) lp.promises = T.list(PL.promises, lp.promises, tp.promises, sets.promises, function (p, q) { var o = Object.assign({}, q, p); ['fired', 'shown', 'kept'].forEach(function (f) { if (p[f] || q[f]) o[f] = Math.min(p[f] || Infinity, q[f] || Infinity); }); return o; });
+      }
       var a = S.data[lp.id], b = source[tp.id], before = a ? Object.keys(a.keys || {}).filter(function (k) { return a.keys[k].forged; }).length : 0, beforeA = a && a.hifz && a.hifz.u ? Object.keys(a.hifz.u).length : 0, ledA = a && a.led ? a.led.length : 0;
       if (b) S.data[lp.id] = mergeChild(a, b, lp.id, tp.id);
       var d = S.data[lp.id] || {}, after = Object.keys(d.keys || {}).filter(function (k) { return d.keys[k].forged; }).length;
@@ -249,13 +288,22 @@
     if (!S.profiles.some(function (p) { return p.id === S.cur; })) S.cur = S.profiles.length ? S.profiles[0].id : null;
     (theirs.profiles || []).forEach(function (p) { mergeProfile(p, data, true); });
     /* links always travel; files travel only inside a family file that carries them */
-    S.media = unionBy(S.media, (theirs.media || []).filter(function (m) { return withFiles || m.kind === 'youtube'; }), function (m) { return m.kind + m.ref; });
-    /* the grown-up's own profile travels too, unless this device already has one */
-    if (!S.grown && theirs.grown) S.grown = JSON.parse(JSON.stringify(theirs.grown));
+    var FL = T.LISTS.family, fs = T.sets(S.set, theirs.set) || {}; if (Object.keys(fs).length) S.set = fs;
+    S.media = T.list(FL.media, S.media, (theirs.media || []).filter(function (m) { return withFiles || m.kind === 'youtube'; }), fs.media, function (p, q) { return p.u || q.u ? T.last(p, q) : p; });
+    /* the parent's own name, and the family's days off */
+    T.shared(S, theirs);
+    /* a challenge from the group: one try for each learner, whichever device they took it on */
+    if (S.challenges || theirs.challenges) S.challenges = T.list(FL.challenges, S.challenges, theirs.challenges, fs.challenges, function (p, q) {
+      var res = Object.assign({}, q.res, p.res); Object.keys(q.res || {}).forEach(function (id) { var x = (p.res || {})[id], y = q.res[id]; if (x && y) res[id] = !x.incomplete !== !y.incomplete ? (x.incomplete ? y : x) : (y.t || 0) < (x.t || 0) ? y : x; });
+      return Object.assign({}, q, p, { res: res });
+    }).slice(-30);
     /* courses (Arabic books and others) travel with the family: a book entered on one device is there on the other, lesson by lesson, the fuller one kept */
+    var off = function (b) { return (fs.books || {})[T.key(b.id)] < 0; };
+    if (Array.isArray(S.books)) S.books = S.books.filter(function (b) { return !off(b); });
     if (Array.isArray(theirs.books)) {
       if (!Array.isArray(S.books)) S.books = [];
       theirs.books.forEach(function (tb) {
+        if (off(tb)) return;
         var lb = S.books.filter(function (b) { return b.id === tb.id; })[0];
         if (!lb) { S.books.push(JSON.parse(JSON.stringify(tb))); return; }
         (tb.lessons || []).forEach(function (tl) {
@@ -263,6 +311,8 @@
           if (!ll) lb.lessons.push(JSON.parse(JSON.stringify(tl))); else if ((tl.modifiedAt || ll.modifiedAt) ? revision(tl, ll, "modifiedAt") === tl : size(tl) > size(ll)) Object.assign(ll, JSON.parse(JSON.stringify(tl)));
         });
         lb.lessons.sort(function (x, y) { return x.n - y.n; });
+        /* its name, subject and year: the later change */
+        if ((tb.u || 0) > (lb.u || 0)) Object.keys(tb).forEach(function (k) { if (k !== 'lessons') lb[k] = tb[k]; });
         if (!lb.room && tb.room) lb.room = tb.room; if (lb.y == null && tb.y != null) lb.y = tb.y;
       });
     }
@@ -272,7 +322,9 @@
   /* ---------- the phone and the family's computer, on the home Wi-Fi (Android with Miftāḥ for Windows) ---------- */
   var B = function () { return window.AndroidBridge && window.AndroidBridge.lanInfo ? window.AndroidBridge : null; };
   Sync.lan = function () { var b = B(); if (!b) return null; try { return JSON.parse(b.lanInfo()); } catch (e) { return null; } };
-  Sync.readFamily = function (txt) {
+  /* a record from outside: checked whole before anything here is touched. info.why and info.faults say what was wrong */
+  Sync.readFamily = function (txt, info) {
+    info = info || {}; info.faults = [];
     var state = Sync.parse(txt);
     if (!state || !Array.isArray(state.profiles) || state.profiles.some(function (p) {
       return !p || typeof p.id !== 'string' || !/^[a-z0-9_-]{1,96}$/i.test(p.id) || typeof p.name !== 'string' || !p.name.trim();
@@ -280,7 +332,9 @@
         (state.data != null && (typeof state.data !== 'object' || Array.isArray(state.data)))) {
       throw new Error('Invalid family record');
     }
-    return state;
+    var got = A.Record.check(state); info.why = got.fatal; info.faults = got.faults;
+    if (got.fatal) throw new Error('Unreadable family record: ' + got.fatal);
+    return got.state;
   };
   var restoreKey = 'miftah.before-restore';
   Sync.saveRestorePoint = function () {
@@ -292,9 +346,9 @@
     if (A.N.has()) return A.N.call('loadRestorePoint');
     try { return localStorage.getItem(restoreKey); } catch (e) { return null; }
   };
-  Sync.recordOut = function () { if (A.flushDraft) A.flushDraft(); var c = Object.assign({}, A.S); delete c.pin; delete c.gate; delete c.upd; delete c.activityDevice; c.recordFormat = 2; return c; };
+  Sync.recordOut = function () { if (A.flushDraft) A.flushDraft(); T.stamp(); var c = Object.assign({}, A.S); delete c.pin; delete c.gate; delete c.upd; delete c.activityDevice; delete c.recordNote; c.recordFormat = A.Record.FORMAT; return c; };
   Sync.stateOut = function () { return JSON.stringify(Object.assign(Sync.recordOut(), { familyFile: 1 })); };
-  Sync.lanNow = function (quiet) { var b = B(), i = Sync.lan(); if (!b || !i || !i.paired || Sync.busy || pendingLan || !Sync.canJoin()) return false; Sync.busy = true; b.lanSync(Sync.stateOut(), !!quiet); return true; };
+  Sync.lanNow = function (quiet) { var b = B(), i = Sync.lan(); if (!b || !i || !i.paired || Sync.busy || Files.busy() || pendingLan || !Sync.canJoin()) return false; Sync.busy = true; b.lanSync(Sync.stateOut(), !!quiet); return true; };
   var WHY = {
     away: ['Could not find your computer. Make sure Miftāḥ is open on it and both devices are on the same Wi-Fi.', 'لم يُعثر على حاسوبك. هل مفتاح مفتوح عليه، على الشبكة نفسها؟'],
     forgotten: ['Your computer no longer recognises this phone. Pair them again.', 'لم يعد الحاسوب يعرف هذا الهاتف. اقرنهما من جديد.'],
@@ -303,6 +357,7 @@
     home: ['Only computers on your home Wi-Fi network can be paired.', 'لا يُقرن إلا حاسوب على شبكة بيتك.'],
     fail: ['Something went wrong. Please try again in a moment.', 'لم ينجح ذلك. حاول بعد لحظة.']
   };
+  Sync.why = function (w) { return L(WHY[w] || WHY.fail); };
   var pendingLan = null, ignoreLan = false;
   Sync.resetPending = function () { pendingLan = null; ignoreLan = Sync.busy; };
   Sync.canJoin = function (navigating) {
@@ -312,14 +367,17 @@
   function applyLan(payload, render) {
     try {
       if (A.flushDraft) A.flushDraft();
-      var o = Sync.readFamily(payload.merged), r = Sync.merge(A.S, o, true); A.S = A.shape(r.S);
-      if (A.Books) A.Books.register();
-      if (window.Voice && Voice.refreshVoices) Voice.refreshVoices();
-      A.saveNow();
+      T.stamp(); var o = Sync.readFamily(payload.merged), r = Sync.merge(A.S, o, true); A.adopt(r.S);
+      Files.changed();
       if (render) A.rerender();
       var gotL = r.report.reduce(function (n, x) { return n + Math.max(0, x.lessons) + Math.max(0, x.ayat); }, 0);
-      if (!payload.quiet || gotL || payload.got) A.toast(L(['Synced with', 'تم الدمج مع']) + ' ' + payload.name +
-        (gotL ? ' · +' + A.num(gotL) : '') + (payload.got ? ' · ' + A.count(payload.got, 'file', 'files', ['ملف واحد', 'ملفان', 'ملفات', 'ملفًا']) : ''));
+      A.saveNow(function (ok) {
+      if (!ok) { A.toast(L(['Joined with', 'دُمج مع']) + ' ' + payload.name + '. ' + L(['Not saved on this device yet.', 'لكنه لم يُحفظ على هذا الجهاز بعد.'])); return; }
+      if (!payload.quiet || gotL) A.toast(L(['Synced with', 'تم الدمج مع']) + ' ' + payload.name +
+        (gotL ? ' · +' + A.num(gotL) : ''));
+      /* the record is safe: now the photos and recordings it uses, each one confirmed */
+      Files.copy(!!payload.quiet);
+      });
     } catch (e) { if (!payload.quiet) A.toast(L(WHY.fail)); }
   }
   Sync.applyPending = function (navigating) {
@@ -384,11 +442,11 @@
   /* ---------- the sheet ---------- */
   Sync.open = function () {
     var last = A.S.lastSync, when = last ? new Date(last).toLocaleDateString(A.ar() ? 'ar-u-nu-arab' : 'en', { day: 'numeric', month: 'short' }) : '';
-    A.sheet(L(['Sync with another device', 'جهازك الآخر']), '<div class="sy">' + (B() ? '<h4 class="sy-h">' + esc(L(['My computer', 'حاسوبي'])) + '</h4>' + lanBlock() + '<h4 class="sy-h">' + esc(L(['Or share a file', 'أو بملف'])) + '</h4>' : '') + '<button class="btn pri wide" id="sy-out">' + esc(L(['Export to another device', 'أرسل إلى جهازي الآخر'])) + '</button><ol class="sy-how"><li>' + esc(L(['Send using Quick Share, Bluetooth, or WhatsApp', 'اختر المشاركة السريعة أو البلوتوث أو واتساب'])) + '</li><li>' + esc(L(['Open the file with Miftāḥ on the other device', 'في الجهاز الآخر افتح الملف بتطبيق مفتاح'])) + '</li></ol><button class="btn ghost wide" id="sy-in">' + esc(L(['Import a family file', 'افتح ملفًا لدي'])) + '</button>' + (when ? '<small class="sy-last">' + esc(L(['Last synced', 'آخر دمج'])) + ' · ' + esc(when) + '</small>' : '') + '</div>', function (sh) {
-      bindLan(sh);
+    A.sheet(L(['Sync with another device', 'جهازك الآخر']), '<div class="sy">' + (B() ? '<h4 class="sy-h">' + esc(L(['My computer', 'حاسوبي'])) + '</h4>' + lanBlock() + Files.card(true) + '<h4 class="sy-h">' + esc(L(['Or share a file', 'أو بملف'])) + '</h4>' : '') + '<button class="btn pri wide" id="sy-out">' + esc(L(['Export to another device', 'أرسل إلى جهازي الآخر'])) + '</button><ol class="sy-how"><li>' + esc(L(['Send using Quick Share, Bluetooth, or WhatsApp', 'اختر المشاركة السريعة أو البلوتوث أو واتساب'])) + '</li><li>' + esc(L(['Open the file with Miftāḥ on the other device', 'في الجهاز الآخر افتح الملف بتطبيق مفتاح'])) + '</li></ol><button class="btn ghost wide" id="sy-in">' + esc(L(['Import a family file', 'افتح ملفًا لدي'])) + '</button>' + '<p class="sy-p">' + esc(L(['Everything your family has done and chosen is shared. Language, look, sounds and the parent PIN stay separate on each device.', 'يُشارَك كل ما أنجزته الأسرة واختارته. أما اللغة والمظهر والأصوات ورمز وليّ الأمر فلكل جهاز إعداداته.'])) + '</p>' + (when ? '<small class="sy-last">' + esc(L(['Last synced', 'آخر دمج'])) + ' · ' + esc(when) + '</small>' : '') + '</div>', function (sh) {
+      bindLan(sh); Files.bind(sh);
       $('#sy-out', sh).onclick = function () {
-        var json = Sync.stateOut(); A.closeSheet();
-        if (A.N.has()) A.N.call('shareFamily', json); else { var u = URL.createObjectURL(new Blob([json], { type: 'application/json' })), a = document.createElement('a'); a.href = u; a.download = 'miftah-family.json'; a.click(); setTimeout(function () { URL.revokeObjectURL(u); }, 10000); }
+        A.closeSheet(); if (A.N.has()) { Files.send('share'); return; }
+        var json = Sync.stateOut(); { var u = URL.createObjectURL(new Blob([json], { type: 'application/json' })), a = document.createElement('a'); a.href = u; a.download = 'miftah-family.json'; a.click(); setTimeout(function () { URL.revokeObjectURL(u); }, 10000); }
       };
       $('#sy-in', sh).onclick = function () {
         A.closeSheet(); A.__syncIn = true;
@@ -405,24 +463,24 @@
     A.__syncIn = false;
     var discard = function () { if (token) A.N.call('finishImport', token, false); };
     function preview() {
-      var o;
-      try { o = Sync.readFamily(txt); } catch (e) { discard(); A.toast(L(['That file could not be read', 'تعذرت قراءة الملف'])); return; }
+      var o, info = {};
+      try { o = Sync.readFamily(txt, info); } catch (e) { discard(); A.toast(L(info.why === 'newer' ? Sync.NEWER : ['That file could not be read', 'تعذرت قراءة الملف'])); return; }
       var names = o.profiles.map(function (p) { return p.name; }).join(' · ');
       var attachments = withFiles ?
         L([A.num(files || 0) + ' new attachment(s) ready to copy', A.num(files || 0) + ' من المرفقات الجديدة جاهزة للنسخ']) :
         L(['This file contains learning records only.', 'يحتوي هذا الملف على سجلات التعلّم فقط.']);
-      A.sheet(L(['Merge family records?', 'هل تدمج سجلات الأسرة؟']), '<p>' + esc(names) + '</p><p>' + esc(attachments) +
-        '</p><button class="btn pri wide" id="family-join-confirm">' + esc(L(['Merge records', 'ادمج السجلات'])) + '</button>', function (sheet) {
+      A.sheet(L(['Merge family records?', 'هل تدمج سجلات الأسرة؟']), '<p>' + esc(names) + '</p><p>' + esc(attachments) + '</p>' + (info.faults.length ? '<p><b>' + esc(L(Sync.PARTLY)) + '</b></p>' : '') +
+        '<button class="btn pri wide" id="family-join-confirm">' + esc(L(['Merge records', 'ادمج السجلات'])) + '</button>', function (sheet) {
         $('#family-join-confirm', sheet).onclick = function () {
           if (!A.grownOpen()) { A.closeSheet(); return; }
           try {
             if (A.flushDraft) A.flushDraft();
+            T.stamp();
             var result = Sync.merge(A.S, o, withFiles);
             if (token && A.N.call('finishImport', token, true) !== true) throw new Error('Attachment copy failed');
             token = 0;
-            A.S = A.shape(result.S);
-            if (A.Books) A.Books.register();
-            if (withFiles && window.Voice && Voice.refreshVoices) Voice.refreshVoices();
+            A.adopt(result.S);
+            if (withFiles) Files.changed();
             A.closeSheet();
             A.saveNow(function (ok) {
               if (!ok) { A.toast(A.T('Not saved')); return; }

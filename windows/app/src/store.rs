@@ -92,8 +92,38 @@ fn save_queue() -> &'static (Mutex<SaveQ>, Condvar) {
 pub fn load_state() -> Option<String> {
     flush_state();
     let _g = STATE.lock().unwrap();
-    fs::read_to_string(&dirs().state).ok().map(|s| s.trim_start_matches('\u{feff}').to_string())
+    read_record(&dirs().state)
 }
+/* No file is a new family. A file that cannot be read is not: the page is told, so it never starts an empty record over it. */
+fn read_record(path: &Path) -> Option<String> {
+    match fs::read(path) {
+        Ok(b) => Some(String::from_utf8_lossy(&b).trim_start_matches('\u{feff}').to_string()),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => None,
+        Err(_) => Some("!unreadable".into()),
+    }
+}
+/* the daily copies, newest first (as text, the way the phone answers), for when the record itself is damaged: web/js/core/record.js */
+pub fn spares() -> String {
+    let mut all: Vec<String> = json_files(&dirs().backups).iter().filter_map(|f| f.file_stem().map(|s| s.to_string_lossy().into_owned())).filter(|n| n.len() == 10).collect();
+    all.sort(); all.reverse();
+    serde_json::to_string(&all).unwrap_or_default()
+}
+/* a damaged record is kept whole, the last five of them, so nothing is ever thrown away unread */
+fn keep_damaged_in(root: &Path, state: &Path, text: &str) -> bool {
+    let dir = root.join("damaged");
+    let _ = fs::create_dir_all(&dir);
+    let path = dir.join(format!("{}-{}.json", today(), now_ms()));
+    let ok = if text == "!unreadable" { fs::rename(state, &path).is_ok() } else { !text.is_empty() && write_atomic(&path, text.as_bytes()).is_ok() };
+    if ok {
+        let mut all = json_files(&dir);
+        all.sort();
+        let n = all.len();
+        for f in all.into_iter().take(n.saturating_sub(5)) { let _ = fs::remove_file(f); }
+    }
+    ok
+}
+pub fn keep_damaged(text: &str) -> bool { let _g = STATE.lock().unwrap(); keep_damaged_in(&dirs().root, &dirs().state, text) }
+pub fn load_damaged() -> Option<String> { let mut all = json_files(&dirs().root.join("damaged")); all.sort(); read_record(all.last()?) }
 fn saved(seq: u64, ok: bool) {
     if seq == 0 { return; }
     miftah_common::post(move || if let Some(app) = crate::app() {
@@ -102,7 +132,7 @@ fn saved(seq: u64, ok: bool) {
 }
 
 pub fn save_state(json: String, seq: u64) {
-    if json.len() < 2 || json.len() > 60_000_000 { saved(seq, false); return; }
+    if json.len() < 2 || json.len() as u64 > MAX_ZIP_JSON { saved(seq, false); return; }
     let (m, cv) = save_queue();
     let mut g = m.lock().unwrap();
     g.pending = Some((json, seq));
@@ -210,52 +240,32 @@ pub fn safe(name: &str) -> Option<String> {
 pub fn ext(path: &Path) -> String { path.extension().map(|e| format!(".{}", e.to_string_lossy().to_lowercase())).unwrap_or_default() }
 pub fn kind_of(path: &Path) -> Option<&'static str> {
     Some(match ext(path).as_str() {
-        ".mp4" | ".webm" | ".mov" | ".m4v" | ".mkv" => "video",
+        ".mp4" | ".webm" | ".mov" | ".m4v" | ".mkv" | ".3gp" => "video",
         ".mp3" | ".m4a" | ".ogg" | ".opus" | ".wav" | ".aac" => "audio",
         ".png" | ".jpg" | ".jpeg" | ".webp" | ".gif" | ".bmp" => "image",
         ".html" | ".htm" => "html",
         _ => return None,
     })
 }
-/* a picked or dropped file is copied in under a fresh name; the original stays where it was */
-pub fn import_media(path: &Path) -> Option<String> {
+/* a picked or dropped file is copied in under a fresh name, whole or not at all; the original stays where it was */
+pub fn import_media(path: &Path) -> Result<String, &'static str> {
+    let len = fs::metadata(path).map_err(|_| "read")?.len();
+    if len > MAX_FILE { return Err("big"); }
+    if len > crate::files::free_space(&dirs().media) { return Err("space"); }
     let e = ext(path);
     let ticks = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_nanos() / 100).unwrap_or(0);
     let seq = MEDIA_SEQ.fetch_add(1, Ordering::Relaxed);
     let name = format!("m{:x}_{:x}{}", ticks, seq, if e == ".htm" { ".html".to_string() } else { e });
-    fs::copy(path, dirs().media.join(&name)).ok()?;
-    Some(name)
+    let (tmp, to) = (dirs().media.join(format!("{name}.tmp")), dirs().media.join(&name));
+    if fs::copy(path, &tmp).is_ok_and(|n| n == len) && fs::rename(&tmp, &to).is_ok() { return Ok(name); }
+    let _ = fs::remove_file(&tmp);
+    Err("read")
 }
 pub fn names(dir: &Path) -> Vec<String> {
     fs::read_dir(dir).map(|r| r.flatten().filter(|e| e.path().is_file()).map(|e| e.file_name().to_string_lossy().into_owned())
         .filter(|n| !n.ends_with(".tmp") && !n.ends_with(".part")).collect()).unwrap_or_default()
 }
 
-/* the family file: the record, with photos, videos, simulations and recordings. The same zip the phone makes. */
-pub fn pack_family(path: &Path, json: &str) -> bool {
-    let mut temp_name = path.as_os_str().to_owned();
-    temp_name.push(format!(".miftah-{}-{}.tmp", std::process::id(), MEDIA_SEQ.fetch_add(1, Ordering::Relaxed)));
-    let temp = PathBuf::from(temp_name);
-    let go = || -> zip::result::ZipResult<()> {
-        let mut z = zip::ZipWriter::new(fs::File::options().create_new(true).write(true).open(&temp)?);
-        z.start_file("family.json", zip::write::SimpleFileOptions::default().compression_method(zip::CompressionMethod::Deflated))?;
-        z.write_all(json.as_bytes())?;
-        let stored = zip::write::SimpleFileOptions::default().compression_method(zip::CompressionMethod::Stored).large_file(true);
-        for (dir, pre) in [(&dirs().media, "media/"), (&dirs().voice, "voice/")] {
-            for n in names(dir) {
-                let mut src = fs::File::open(dir.join(&n))?;
-                z.start_file(format!("{}{}", pre, n), stored)?;
-                std::io::copy(&mut src, &mut z)?;
-            }
-        }
-        z.finish()?.sync_all()?;
-        fs::rename(&temp, path)?;
-        Ok(())
-    };
-    let ok = go().is_ok();
-    if !ok { let _ = fs::remove_file(temp); }
-    ok
-}
 /* a challenge for a group: one small zip */
 pub fn pack_one(path: &Path, entry: &str, json: &str) -> bool {
     let go = || -> zip::result::ZipResult<()> {
@@ -267,9 +277,7 @@ pub fn pack_one(path: &Path, entry: &str, json: &str) -> bool {
     };
     go().is_ok()
 }
-const MAX_ZIP_ENTRIES: usize = 5000;
-const MAX_ZIP_JSON: u64 = 60_000_000;
-const MAX_ZIP_TOTAL: u64 = 2 * 1024 * 1024 * 1024;
+use crate::files::{MAX_FAMILY as MAX_ZIP_TOTAL, MAX_FILE, MAX_FILES as MAX_ZIP_ENTRIES, MAX_RECORD as MAX_ZIP_JSON};
 
 fn extract_zip_entry_capped<R: Read>(reader: R, expected_len: u64, dst: &Path, budget: u64) -> Option<u64> {
     if expected_len > budget { return None; }
@@ -315,38 +323,40 @@ pub fn finish_import(token: u64, accept: bool) -> bool {
     true
 }
 
-pub fn read_import(path: &Path, restore_only: bool) -> Option<FamilyImport> {
+pub fn read_import(path: &Path, restore_only: bool) -> Result<FamilyImport, &'static str> {
     let mut head = [0u8; 2];
-    let n = fs::File::open(path).ok()?.read(&mut head).ok()?;
+    let n = fs::File::open(path).map_err(|_| "read")?.read(&mut head).map_err(|_| "read")?;
     if n != 2 || &head != b"PK" {
-        if fs::metadata(path).ok()?.len() > MAX_ZIP_JSON { return None; }
-        let json = fs::read_to_string(path).ok()?.trim_start_matches('\u{feff}').to_owned();
-        return Some(FamilyImport { json, token: 0, files: 0 });
+        if fs::metadata(path).map_err(|_| "read")?.len() > MAX_ZIP_JSON { return Err("size"); }
+        let json = fs::read_to_string(path).map_err(|_| "read")?.trim_start_matches('\u{feff}').to_owned();
+        return Ok(FamilyImport { json, token: 0, files: 0 });
     }
-    if restore_only { return None; }
-    let mut zip = zip::ZipArchive::new(fs::File::open(path).ok()?).ok()?;
-    if zip.len() > MAX_ZIP_ENTRIES { return None; }
+    if restore_only { return Err("zip"); }
+    let mut zip = zip::ZipArchive::new(fs::File::open(path).map_err(|_| "read")?).map_err(|_| "read")?;
+    if zip.len() > MAX_ZIP_ENTRIES { return Err("size"); }
     let mut json = String::new();
     let mut is_family = false;
     {
         let name = if zip.file_names().any(|n| n == "family.json") { is_family = true; "family.json" } else { "challenge.json" };
-        let entry = zip.by_name(name).ok()?;
-        if entry.size() > MAX_ZIP_JSON { return None; }
-        entry.take(MAX_ZIP_JSON + 1).read_to_string(&mut json).ok()?;
-        if json.len() as u64 > MAX_ZIP_JSON { return None; }
+        let entry = zip.by_name(name).map_err(|_| "read")?;
+        if entry.size() > MAX_ZIP_JSON { return Err("size"); }
+        entry.take(MAX_ZIP_JSON + 1).read_to_string(&mut json).map_err(|_| "read")?;
+        if json.len() as u64 > MAX_ZIP_JSON { return Err("size"); }
     }
-    let value: Value = serde_json::from_str(json.trim_start_matches('\u{feff}')).ok()?;
-    if !is_family { return Some(FamilyImport { json, token: 0, files: 0 }); }
-    value.get("profiles")?.as_array()?;
+    let value: Value = serde_json::from_str(json.trim_start_matches('\u{feff}')).map_err(|_| "read")?;
+    if !is_family { return Ok(FamilyImport { json, token: 0, files: 0 }); }
+    value.get("profiles").and_then(Value::as_array).ok_or("read")?;
+    /* everything is unpacked beside its final place first, so there must be room for it */
+    if (0..zip.len()).filter_map(|i| zip.by_index_raw(i).ok().map(|e| e.size())).fold(0u64, u64::saturating_add) > crate::files::free_space(&dirs().root) { return Err("space"); }
 
     let token = now_ms().saturating_mul(1000) + IMPORT_SEQ.fetch_add(1, Ordering::Relaxed) % 1000;
     let stage_path = dirs().root.join(format!("family-stage-{token}"));
-    fs::create_dir(&stage_path).ok()?;
+    fs::create_dir(&stage_path).map_err(|_| "read")?;
     let mut stage = StagedFamily { token, path: stage_path, files: Vec::new() };
     let mut total = 0u64;
     let mut destinations = std::collections::HashSet::new();
     for i in 0..zip.len() {
-        let entry = zip.by_index(i).ok()?;
+        let entry = zip.by_index(i).map_err(|_| "read")?;
         let full = entry.name();
         let (dir, rest, media) = if let Some(r) = full.strip_prefix("media/") { (&dirs().media, r, true) }
             else if let Some(r) = full.strip_prefix("voice/") { (&dirs().voice, r, false) }
@@ -356,19 +366,19 @@ pub fn read_import(path: &Path, restore_only: bool) -> Option<FamilyImport> {
         let Some(name) = safe(rest) else { continue };
         if media && kind_of(Path::new(&name)).is_none() || !media && !name.to_ascii_lowercase().ends_with(".m4a") { continue; }
         let dest = dir.join(name);
-        if !destinations.insert(dest.to_string_lossy().to_ascii_lowercase()) { return None; }
+        if !destinations.insert(dest.to_string_lossy().to_ascii_lowercase()) { return Err("read"); }
         let expected = entry.size();
         let budget = MAX_ZIP_TOTAL.saturating_sub(total);
-        if expected > budget { return None; }
+        if expected > budget { return Err("size"); }
         total += expected;
         if dest.exists() { continue; }
         let tmp = stage.path.join(i.to_string());
-        extract_zip_entry_capped(entry, expected, &tmp, budget)?;
+        extract_zip_entry_capped(entry, expected, &tmp, budget).ok_or("read")?;
         stage.files.push((tmp, dest));
     }
     let files = stage.files.len();
     *STAGED.lock().unwrap() = Some(stage);
-    Some(FamilyImport { json, token, files })
+    Ok(FamilyImport { json, token, files })
 }
 
 /* ---------- recitations that do not ship with the app: fetched once from their source, then kept ---------- */
@@ -501,6 +511,25 @@ mod tests {
         fs::remove_dir(dir).unwrap();
         assert!(missing.unwrap().is_empty());
         assert!(damaged.is_err());
+    }
+
+    #[test]
+    fn a_damaged_record_is_told_apart_from_none_and_kept() {
+        let dir = std::env::temp_dir().join(format!("miftah-damaged-{}-{}", std::process::id(), now_ms()));
+        fs::create_dir_all(&dir).unwrap();
+        let state = dir.join("state.json");
+        assert!(read_record(&state).is_none());
+        fs::write(&state, [b'{', 0xff, 0xfe]).unwrap();
+        assert!(read_record(&state).unwrap().starts_with('{'));
+        for i in 0..7 { assert!(keep_damaged_in(&dir, &state, &format!("{{broken {i}"))); std::thread::sleep(std::time::Duration::from_millis(2)); }
+        let mut kept = json_files(&dir.join("damaged"));
+        kept.sort();
+        assert_eq!(kept.len(), 5);
+        assert_eq!(fs::read_to_string(&kept[4]).unwrap(), "{broken 6");
+        assert!(state.exists());
+        assert!(keep_damaged_in(&dir, &state, "!unreadable"));
+        assert!(!state.exists());
+        let _ = fs::remove_dir_all(&dir);
     }
 
     #[test]

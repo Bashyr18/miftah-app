@@ -100,6 +100,8 @@
   var DEEP = { math: 1, english: 1, science: 1, world: 1, think: 1, computing: 1, engineering: 1 };
   function one(sk, rng) { for (var i = 0; i < 6; i++) { var q = sk.review(rng); q = Array.isArray(q) ? q[0] : q; if (q && (q.k === 'pad' || q.k === 'choice')) return q; } return null; }
   function rightOf(q) { if (q.k === 'pad') return { t: [String(q.a), A.num ? String(q.a).replace(/[0-9]/g, function (d) { return '٠١٢٣٤٥٦٧٨٩'[+d]; }) : String(q.a)] }; var o = (q.o || []).filter(function (x) { return x.ok; })[0]; return o && o.t != null && !o.art ? o : null; }
+  /* a program is shown as a program, never squeezed into one line of a sum */
+  function codeOf(q) { return q.k === 'pad' && !!q.eq && A.eqKind(q.eq).code; }
   /* the question as the child would read it: a sum on its own, or the words of the question */
   function askOf(q, fill) {
     if (q.k === 'pad' && q.eq && q.eq !== '?' && /[0-9]/.test(q.eq)) { var ek = A.eqKind(q.eq), eq = ek.rtl ? ek.text : q.eq, e = eq.indexOf('?') < 0 ? eq + ' = ?' : eq; return (q.q ? L(q.q) + ' · ' : '') + (fill != null ? e.replace('?', fill) : e); }
@@ -118,7 +120,7 @@
     }
     var why = q.hint ? L(q.hint) : '';
     return { k: 'say', ph: 'try', lab: ['Worked example', 'مثال محلول'], p: ['Here is one worked out for you.', 'هذا مثال محلول لك.'],
-      html: '<div class="wk">' + (q.k === 'pad' && /[0-9]/.test(q.eq || '') ? '<p class="wk-a">' + A.icon('check', 20) + '<b' + (A.eqKind(q.eq).rtl ? ' dir="rtl"' : '') + '>' + esc(A.num(askOf(q, q.a))) + '</b></p>' : '<p class="wk-q">' + esc(A.num(askOf(q))) + '</p><p class="wk-a">' + A.icon('check', 20) + '<b>' + esc(A.num(L(ok.t))) + '</b></p>') + (why ? '<p class="wk-w">' + esc(why) + '</p>' : '') + '</div>' };
+      html: '<div class="wk">' + (codeOf(q) ? '<p class="wk-q">' + esc(L(q.p)) + '</p>' + A.codeHtml(q.eq) + '<p class="wk-a">' + A.icon('check', 20) + '<b>' + esc(A.num(L(ok.t))) + '</b></p>' : q.k === 'pad' && /[0-9]/.test(q.eq || '') ? '<p class="wk-a">' + A.icon('check', 20) + '<b' + (A.eqKind(q.eq).rtl ? ' dir="rtl"' : '') + '>' + esc(A.num(askOf(q, q.a))) + '</b></p>' : '<p class="wk-q">' + esc(A.num(askOf(q))) + '</p><p class="wk-a">' + A.icon('check', 20) + '<b>' + esc(A.num(L(ok.t))) + '</b></p>') + (why ? '<p class="wk-w">' + esc(why) + '</p>' : '') + '</div>' };
   }
   /* "check the work": someone answered; were they right? Half the time they were, so guessing does not pay */
   var WHO = [['Sami', 'سامي'], ['Huda', 'هدى', 1], ['Bilal', 'بلال'], ['Maryam', 'مريم', 1]];
@@ -134,7 +136,7 @@
     }
     var A2 = [{ t: ['Yes, that is right', 'نعم، هذا صحيح'], ok: isRight, e: q.err || 'understanding' }, { t: ['No, that is not right', 'لا، هذا غير صحيح'], ok: !isRight, e: q.err || 'understanding' }];
     return { k: 'choice', lab: ['Check the work', 'تحقّق من الحل'], p: [who[0] + ' gave this answer. Is ' + who[0] + ' right?', who[2] ? 'أجابت ' + who[1] + ' هكذا. هل إجابتها صحيحة؟' : 'أجاب ' + who[1] + ' هكذا. هل إجابته صحيحة؟'],
-      qHtml: '<div class="wk">' + (q.k === 'pad' && /[0-9]/.test(q.eq || '') ? '<p class="wk-c">' + esc(L(who)) + ':</p><p class="wk-s"' + (A.eqKind(q.eq).rtl ? ' dir="rtl" style="direction:rtl"' : '') + '>' + esc(A.num(askOf(q, (Array.isArray(claim.t) ? claim.t[0] : claim.t)))) + '</p>' : '<p class="wk-q">' + esc(A.num(askOf(q))) + '</p><p class="wk-c">' + esc(L(who)) + ': <b>' + esc(A.num(L(claim.t))) + '</b></p>') + '</div>', o: A2, shuffle: false, cols: 1, err: q.err || 'understanding',
+      qHtml: '<div class="wk">' + (codeOf(q) ? '<p class="wk-q">' + esc(L(q.p)) + '</p>' + A.codeHtml(q.eq) + '<p class="wk-c">' + esc(L(who)) + ': <b>' + esc(A.num(L(claim.t))) + '</b></p>' : q.k === 'pad' && /[0-9]/.test(q.eq || '') ? '<p class="wk-c">' + esc(L(who)) + ':</p><p class="wk-s"' + (A.eqKind(q.eq).rtl ? ' dir="rtl" style="direction:rtl"' : '') + '>' + esc(A.num(askOf(q, (Array.isArray(claim.t) ? claim.t[0] : claim.t)))) + '</p>' : '<p class="wk-q">' + esc(A.num(askOf(q))) + '</p><p class="wk-c">' + esc(L(who)) + ': <b>' + esc(A.num(L(claim.t))) + '</b></p>') + '</div>', o: A2, shuffle: false, cols: 1, err: q.err || 'understanding',
       hint: ['Work it out yourself first. Then compare your answer.', 'حاول حلّها بنفسك أولًا ثم قارن إجابتك.'] };
   }
   /* "why": the right reason, from the lesson's own hint, among reasons from other lessons in the same room */
@@ -170,7 +172,7 @@
   /* o: {i: place in a list, so neighbours never match; own: false keeps to the room, beside a question the photograph could answer} */
   A.lessonPic = function (id, o) {
     o = o || {}; var sk = C.skill(id), room = sk ? sk.room : id, own = o.own !== false && sk && window.Look && Look.forSkill ? Look.forSkill(id)[0] : null;
-    if (own) return '<span class="lsp lsp-p' + (own.id === 'bacteria' ? ' cut' : '') + '"><img src="' + Look.src(own.id) + '" style="' + Look.at(own) + '" alt="" draggable="false" decoding="async" loading="lazy"></span>';
+    if (own) return '<span class="lsp lsp-p' + (own.id === 'bacteria' ? ' cut' : '') + '"><img src="' + (o.i != null ? Look.small : Look.src)(own.id) + '" style="' + Look.at(own) + '" alt="" draggable="false" decoding="async" loading="lazy"></span>';
     if (o.own !== false && !o.photo && sk && window.Full && window.Scene) {
       var f = Full.get(sk.id) || (Full.shown().indexOf(sk.id) >= 0 ? Full.step(sk.id) : null);
       if (f) { try { return '<span class="lsp lsp-s">' + Scene.frame(f.scene, Math.min(1, f.caps.length - 1), f.o || {}, 1.3) + '</span>'; } catch (e) { } }
@@ -197,11 +199,14 @@
     run = { o: o, at: at, i: at ? at.i : 0, phases: stepKinds(o.steps), solo: at ? at.solo || 0 : 0, soloOk: at ? at.soloOk || 0 : 0, stN: at && at.stN, stOk: at && at.stOk, tries: 0, hinted: false, started: Date.now(), last: Date.now(), wrong: [], retried: false, retries: [] };
     if (o.mode === 'review') run.phases = ['review'];
     var home = o.skill && C.skill(o.skill), roomPic = home && A.portalImg(home.room) ? A.lessonPic(home.id, { own: false, whole: true }) : '';
-    host.innerHTML = '<div class="pl lx lx' + st + (roomPic ? '' : ' np') + ' h-' + (o.hue || 'gold') + (o.quiet ? ' quiet' : '') + '">' +
-      (roomPic ? '<div class="lx-pic"><span class="lx-img" aria-hidden="true">' + roomPic + '</span><div class="lx-t"><small>' + esc(L(C.rooms[home.room].name)) + '</small><b>' + esc(L(home.title)) + '</b></div></div>' : '') +
-      '<div class="pl-top"><button class="pl-x" data-a="pl-exit" aria-label="' + esc(T('Leave')) + '">' + A.icon('close', 24) + '</button><div class="pl-bar"></div>' + (st > 0 && o.mode === 'lesson' && o.skill && !o.exam ? '<button class="pl-x pl-way" data-a="pl-way" aria-label="' + esc(L(['More: explain it another way, save it for later, or report a problem', 'خيارات الدرس: شرح آخر أو تأجيل أو إبلاغ عن مشكلة'])) + '">' + A.icon('list', 22) + '</button>' + (window.Book && Book.pages(o.skill).length ? '<button class="pl-x pl-book' + (Book.list(A.S.cur, o.skill).length ? ' has' : '') + '" data-a="bk-open" data-s="' + esc(o.skill) + '" aria-label="' + esc(L(['Write in my workbook', 'اكتب في دفتري'])) + '">' + Book.icon.book + '</button>' : '') : '') + '<button class="pl-sp" data-a="pl-say" aria-label="' + esc(T('Hear it again')) + '">' + A.icon('speak', 26) + '</button></div>' +
+    host.innerHTML = '<div class="pl lx lx' + st + (roomPic ? A.S.lxAway ? ' np lx-away' : '' : ' np') + ' h-' + (o.hue || 'gold') + (o.quiet ? ' quiet' : '') + '">' +
+      (roomPic ? '<div class="lx-pic"><span class="lx-img" aria-hidden="true">' + roomPic + '</span><div class="lx-t"><small>' + esc(L(C.rooms[home.room].name)) + '</small><b>' + esc(L(home.title)) + '</b></div><button type="button" class="lx-hide" data-a="pl-pic">' + A.icon('next', 16) + '<span>' + esc(L(['Hide picture', 'أخفِ الصورة'])) + '</span></button></div>' : '') +
+      '<div class="pl-top"><button class="pl-x" data-a="pl-exit" aria-label="' + esc(T('Leave')) + '">' + A.icon('close', 24) + '</button>' + (roomPic ? '<button type="button" class="pl-x pl-pic" data-a="pl-pic" aria-label="' + esc(L(['Show the picture', 'أظهر الصورة'])) + '" title="' + esc(L(['Show the picture', 'أظهر الصورة'])) + '">' + A.icon('next', 20) + '</button>' : '') + '<div class="pl-bar"></div>' + (st > 0 && o.mode === 'lesson' && o.skill && !o.exam ? '<button class="pl-x pl-way" data-a="pl-way" aria-label="' + esc(L(['More: explain it another way, save it for later, or report a problem', 'خيارات الدرس: شرح آخر أو تأجيل أو إبلاغ عن مشكلة'])) + '">' + A.icon('list', 22) + '</button>' + (window.Book && Book.pages(o.skill).length ? '<button class="pl-x pl-book' + (Book.list(A.S.cur, o.skill).length ? ' has' : '') + '" data-a="bk-open" data-s="' + esc(o.skill) + '" aria-label="' + esc(L(['Write in my workbook', 'اكتب في دفتري'])) + '">' + Book.icon.book + '</button>' : '') : '') + '<button class="pl-sp" data-a="pl-say" aria-label="' + esc(T('Hear it again')) + '">' + A.icon('speak', 26) + '</button></div>' +
       '<div class="pl-head"><div class="pl-ph"></div><div class="pl-prompt"></div></div><div class="pl-body"></div><div class="pl-msg" aria-live="polite" aria-atomic="true"></div><div class="pl-foot"></div></div>';
     run.host = host; run.st = st;
+    var lx = $('.pl', host); lx.addEventListener('click', hold, true);
+    /* a key held down answers once: it must not run on into the next step */
+    lx.addEventListener('keydown', function (e) { if (e.repeat && e.key === 'Enter' && e.target.closest('button')) e.preventDefault(); });
     show();
   };
   /* the clock ran out: what was not reached counts as not done */
@@ -213,6 +218,12 @@
   A.acts['gu-show'] = function (t) { A.toast(t.dataset.w); };
   A.acts['pl-say'] = function () { if (run && run.step) sayStep(run.step); };
   A.acts['pl-exit'] = function () { if (!run) return; Voice.stop(); var o = run.o; Player.stop(); if (o.onExit) o.onExit(); };
+  /* on a wide window the photograph can be put away, and stays away until it is asked for */
+  A.acts['pl-pic'] = function () {
+    var pl = run && run.host && $('.pl', run.host); if (!pl) return; var away = !pl.classList.contains('lx-away');
+    pl.classList.toggle('lx-away', away); pl.classList.toggle('np', away); if (away) A.S.lxAway = 1; else delete A.S.lxAway; A.save();
+    var b = $(away ? '.pl-pic' : '.lx-hide', pl); if (b) b.focus({ preventScroll: true }); window.dispatchEvent(new Event('resize'));
+  };
   A.acts['pl-help'] = function () { if (run && !run.o.exam && !run.step.noHelp) hint(); };
   A.acts['pl-next'] = function () { if (run) advance(); };
   /* a keyboard answers too: figures and Enter on the number pad, 1 to 9 for a choice, Enter to go on. The Windows app has its own keys. */
@@ -288,6 +299,28 @@
     inner.classList.add('pl-split');
   }
 
+  /* ---------- the keyboard and a screen reader, inside a lesson ----------
+     A new step starts at its question. A choice that goes away hands over to the next one. Once a step is answered, Next is waiting. */
+  function lost() { var a = document.activeElement; return !a || a === document.body || !!a.disabled || !a.isConnected; }
+  function ours(r) { return !document.querySelector('.sheet[aria-modal]') && (lost() || r.host.contains(document.activeElement)); }
+  function shown(e) { return !e.getClientRects || !!e.getClientRects().length; }
+  function land(r) {
+    var q = A.$$('.pl-context-prompt,.pl-p', r.host).filter(function (e) { return shown(e) && e.textContent.trim(); })[0] || $('.pl-ph', r.host);
+    q.setAttribute('role', 'heading'); q.setAttribute('aria-level', '1'); q.tabIndex = -1; q.classList.add('no-ring');
+    if (ours(r) && (lost() || !$('.step', r.host).contains(document.activeElement))) q.focus({ preventScroll: true });
+  }
+  function hold(e) {   /* after a press: if the thing pressed is gone or spent, stay where it was */
+    var r = run, a = e.target.closest('button,a,input,select,[tabindex]'), step = r && r.step, at = a && A.place(a), box = r && $('.step', r.host);
+    if (!at || !box) return;
+    var list = function () { return A.$$('button,a[href],input,select,textarea,[tabindex="0"]', box); }, n = Math.max(0, list().indexOf(a));
+    setTimeout(function () {
+      if (run !== r || r.step !== step || !lost() || !ours(r)) return;
+      var next = r.answered ? $('.pl-next', r.host) : A.placed(at), l = list();
+      if (!next) next = l.slice(n).concat(l.slice(0, n)).filter(function (x) { return !x.disabled && shown(x); })[0];
+      if (next) next.focus({ preventScroll: true }); else land(r);
+    }, 60);
+  }
+
   function show() {
     var r = run, s = r.o.steps[r.i];
     if (!s) return finish();
@@ -356,6 +389,7 @@
     if (window.Aids) Aids.after(r, foot);
     Workshop.offer(r, inner);
     if (!r.o.exam && s.hint && !s.noHelp && r.st < 2) { var h = document.createElement('button'); h.className = 'pl-help'; h.dataset.a = 'pl-help'; h.innerHTML = A.icon('help', 22) + '<span>' + esc(T('Help me')) + '</span>'; foot.appendChild(h); }
+    land(r);
     if (!s.silent && (r.st <= 1 || s.autoSay)) setTimeout(function () { if (run === r && r.step === s) sayStep(s); }, 240);
   }
 
@@ -438,6 +472,8 @@
     var b = document.createElement('button'); b.className = 'pl-next btn pri big'; b.dataset.a = 'pl-next';
     b.innerHTML = '<span>' + esc(r.step.nextLabel ? L(r.step.nextLabel) : T('Next')) + '</span>' + A.icon('next', 24);
     f.appendChild(b);
+    /* a moment later, so the key that gave the answer is not also taken as pressing Next */
+    if (r.answered) setTimeout(function () { if (run === r && b.isConnected && ours(r)) b.focus({ preventScroll: true }); }, 80);
     if (!A.reduced()) b.animate([{ opacity: 0, transform: 'translateY(10px)' }, { opacity: 1, transform: 'none' }], { duration: 280 });
   }
   function advance() {
@@ -453,5 +489,7 @@
     var host = r.host; run = null;
     if (o.track) { A.D().resume = null; A.save(); }
     if (o.onDone) o.onDone(res, host);
+    /* what follows the last step starts at its own heading */
+    setTimeout(function () { if (!run && lost() && host.isConnected && host.firstElementChild && A.toHeading) A.toHeading(host); }, 60);
   }
 })();

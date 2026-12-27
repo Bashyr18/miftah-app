@@ -5,7 +5,7 @@
   'use strict';
   var A = window.A;
   var V = window.Voice = {};
-  var audio = null, endCb = null, sayCb = null, have = {};
+  var audio = null, endCb = null, sayCb = null, sayN = 0, have = {};
   V.web = {
     h: 'https://everyayah.com/data/Husary_Muallim_128kbps/', a: 'https://everyayah.com/data/Alafasy_128kbps/',
     w: 'https://audio.qurancdn.com/wbw/', d: 'https://www.hisnmuslim.com/audio/ar/'
@@ -61,12 +61,16 @@
     return list.length;
   };
   V.stats = function () { try { return JSON.parse(A.N.call('audioStats') || '{}'); } catch (e) { return {}; } };
+  var counted = {};
+  function wordCount(surah, su) {   /* counted once for each sūrah: the whole Qurʾān is six thousand verses */
+    var c = counted[surah]; if (c && c.v === su.v.length) return c.n;
+    var n = 0; su.v.forEach(function (v) { n += V.words(v[1]).length; }); counted[surah] = { v: su.v.length, n: n }; return n;
+  }
   V.surahCoverage = function (surah, stats, r) {
     r = r || A.S.reciter || 'h';
     var su = window.QURAN && window.QURAN.q[surah];
     if (!su) return { verses: 0, totalVerses: 0, words: 0, totalWords: 0, versesReady: false, wordsReady: false, state: 'online' };
-    var totalVerses = su.v.length, totalWords = 0;
-    su.v.forEach(function (v) { totalWords += V.words(v[1]).length; });
+    var totalVerses = su.v.length, totalWords = wordCount(surah, su);
     var bundled = V.isBundled(surah, r);
     var verses = bundled ? totalVerses : ((stats && stats.counts && stats.counts[r] && stats.counts[r][String(surah)]) || 0);
     var words = (stats && stats.counts && stats.counts.w && stats.counts.w[String(surah)]) || 0;
@@ -74,7 +78,12 @@
     var state = (versesReady && wordsReady) ? (bundled ? 'bundled' : 'saved') : versesReady ? 'verses' : (verses > 0 || words > 0) ? 'partial' : 'online';
     return { verses: Math.min(verses, totalVerses), totalVerses: totalVerses, words: Math.min(words, totalWords), totalWords: totalWords, versesReady: versesReady, wordsReady: wordsReady, bundled: bundled, state: state };
   };
-  V.surahState = function (surah, stats, r) { return V.surahCoverage(surah, stats, r).state; };
+  V.surahState = function (surah, stats, r) {
+    var su = window.QURAN && window.QURAN.q[surah], c = stats && stats.counts; r = r || A.S.reciter || 'h';
+    /* nothing of it is kept here, which is true of most of a long list: no need to count its words */
+    if (su && !V.isBundled(surah, r) && !(c && ((c[r] && c[r][String(surah)]) || (c.w && c.w[String(surah)])))) return 'online';
+    return V.surahCoverage(surah, stats, r).state;
+  };
   V.clearAudio = function () {
     V.skipAutoKeep = true;
     V._autoKept = Object.create(null);
@@ -98,6 +107,7 @@
   };
   V.available = function () { return window.MIFTAH_NO_AUDIO !== true; };
 
+  var recordingDone = Object.create(null);
   V.refreshVoices = function () {
     var s = A.N.call('voiceList');
     have = {};
@@ -112,6 +122,9 @@
   /* a phone's voice starts up a moment after the app, and says so */
   window.__native.onSpeakLangs = function () { V.refreshLangs(); };
   V.hasVoice = function (k) { return !!have[k]; };
+  V.keys = function () { return Object.keys(have); };
+  /* stopped, and still being written by the app: not in the record yet, and not to be tidied away either */
+  V.unfinished = function () { return Object.keys(recordingDone); };
   V.recKey = function (pid, s, a) { return 'rec_' + pid + '_' + s + '_' + a; };
   V.recSources = function (data, verse, pid) {
     var entry = data && data.recSources && data.recSources[verse];
@@ -123,7 +136,6 @@
     var take = data && data.recTakes && data.recTakes[verse];
     return take && take.t === (data.recs || {})[verse] && /^take_[a-f0-9]{24}$/.test(take.key) ? take : null;
   };
-  var recordingDone = Object.create(null);
   window.__native.onCaptureInterrupted = function () {
     document.dispatchEvent(new Event('miftah-recording-interrupted'));
   };
@@ -153,9 +165,23 @@
     });
     return source ? V.recKey(source, s, a) : '';
   };
+  /* every recording a learner's record uses: [{ verse, key, also }]. `also` are older names the same recitation may have (core/files.js) */
+  V.recKeys = function (pid, S) {
+    var data = (S || A.S).data[pid] || {}, out = [];
+    Object.keys(data.recs || {}).forEach(function (verse) {
+      if (!/^\d{1,3}:\d{1,3}$/.test(verse) || !data.recs[verse]) return;
+      var take = V.recordingTake(data, verse), at = verse.split(':');
+      if (take) { out.push({ verse: verse, key: take.key }); return; }
+      var ids = V.recSources(data, verse, pid).filter(function (id) { return !(S || A.S).profiles.some(function (p) { return p.id !== pid && String(p.id).toLowerCase() === id.toLowerCase(); }); });
+      if (ids.length) out.push({ verse: verse, key: V.recKey(ids[0], at[0], at[1]), also: ids.slice(1).map(function (id) { return V.recKey(id, at[0], at[1]); }) });
+    });
+    return out;
+  };
   V.keyOf = function (text) { var h = 0; for (var i = 0; i < text.length; i++) { h = (h * 31 + text.charCodeAt(i)) | 0; } return 'p' + (h >>> 0).toString(36); };
 
-  function stopAudio() { if (audio) { try { audio.pause(); } catch (e) { } audio.onended = audio.onerror = null; audio.removeAttribute('src'); audio = null; } if (endCb) { var c = endCb; endCb = null; c(false); } }
+  /* one recording at a time. Each playing answers once, and only for itself: a recording that was stopped can still fail a moment
+     later (the browser reports it then), and that must not count against the one now playing */
+  function stopAudio() { var a = audio, c = endCb; audio = endCb = null; if (c) c(false); if (a) { try { a.pause(); } catch (e) { } a.removeAttribute('src'); } }
   V.stop = function () {
     stopAudio();
     if (sayCb) { var c = sayCb; sayCb = null; A.N.call('speakStop'); c(false); }
@@ -165,17 +191,18 @@
     V.stop();
     return new Promise(function (res) {
       if (!V.available()) { res(false); return; }
-      audio = new Audio(url);
-      endCb = res;
-      if (opts.rate) audio.playbackRate = opts.rate;
-      audio.onended = function () { var c = endCb; endCb = null; if (c) c(true); };
-      audio.onerror = function () {
+      var a = new Audio(url), over = false;
+      function end(ok) { if (over) return; over = true; a.onended = a.onerror = a.onplaying = null; if (audio === a) audio = endCb = null; res(ok); }
+      audio = a; endCb = end;
+      if (opts.rate) a.playbackRate = opts.rate;
+      a.onended = function () { end(true); };
+      a.onerror = function () {
         console.info('audio failed ' + url);
         if (/^audio\/.*\.mp3$/.test(url)) A.toast(A.L(['This recording needs the internet once. After that it stays on this device.', 'يحتاج هذا التسجيل إلى الإنترنت مرة واحدة، ثم يبقى على الجهاز.']));
-        var c = endCb; endCb = null; if (c) c(false);
+        end(false);
       };
-      audio.onplaying = function () { console.info('audio playing ' + url); };
-      var p = audio.play(); if (p && p.catch) p.catch(function () { var c = endCb; endCb = null; if (c) c(false); });
+      a.onplaying = function () { console.info('audio playing ' + url); };
+      var p = a.play(); if (p && p.catch) p.catch(function () { end(false); });
     });
   };
   V.ayah = function (s, a, opts) { opts = opts || {}; return V.play(V.url(opts.r || A.S.reciter || 'h', ('00' + s).slice(-3) + ('00' + a).slice(-3) + '.mp3'), opts); };
@@ -208,7 +235,7 @@
     var wav = A.N.call('speakWav', text, lang);
     if (wav) return V.play('data:audio/wav;base64,' + wav);
     if (wav === '') return Promise.resolve(false);
-    return new Promise(function (res) { sayCb = res; A.N.call('speak', text, lang, 0.85); });
+    return new Promise(function (res) { sayCb = res; A.N.call('speak', text, lang, 0.85, ++sayN); });
   };
   /* a question built on hearing, with nothing real to hear: a grown-up becomes the voice */
   V.adapt = function (s) {
@@ -222,7 +249,8 @@
     if (asksToHear) { o.p = ['A grown-up says a word. ' + en.replace(/^(Which|What) (.+?) do you hear\??$/i, '$1 $2 is it?').replace(/\s*you hear\.?/i, '').replace(/^Which word do\??$/i, 'Find it.'), 'يقول أحد الكبار كلمة، فجدها.']; o.gu = t; }
     return o;
   };
-  window.__native.onSpeakEnd = function () { var c = sayCb; sayCb = null; if (c) c(true); };
+  /* the phone says which one it finished: news of a word that was cut short is not news of the word being said now */
+  window.__native.onSpeakEnd = function (n) { if (n && n !== sayN) return; var c = sayCb; sayCb = null; if (c) c(true); };
 
   /* the tokens of a verse that are words, with their recording index */
   V.words = function (text) {

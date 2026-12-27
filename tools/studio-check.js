@@ -5,7 +5,7 @@ async function probe(lang,theme,sample){
     if(A.S.profiles.length)throw Error('fresh profile required');
     window.studioTest=true;
     A.now=()=>new Date(2026,10,12,10);
-    A.S.profiles=[{id:'qa',name:'Test',by:2010,bm:1,hue:'teal',since:'2026-09-01'}];
+    A.S.profiles=[{id:'qa',name:'Test',by:2010,bm:1,bk:1,hue:'teal',since:'2026-09-01'}];
     Object.assign(A.S,{cur:'qa',data:{},motion:'off',sound:false});
     A.placeDefault(A.P());
   }

@@ -4,6 +4,7 @@
   var A = window.A, L = A.L, esc = A.esc, bank = Object.create(null);
   var Casework = window.Casework = {};
   Casework.get = function (id) { return bank[id]; };
+  Casework.ids = function () { return Object.keys(bank); };
   Casework.add = function (id, pairs, prompt, answers, why, task) {
     if (bank[id]) throw Error('Duplicate activity ' + id);
     bank[id] = {pairs: pairs, prompt: prompt, answers: answers, why: why, task: task};

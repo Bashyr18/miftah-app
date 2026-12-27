@@ -5,7 +5,7 @@ module.exports = async (p) => {
   const out = process.argv[3]; fs.mkdirSync(out, { recursive: true });
   await p.open('#/home');
   for (let i = 0; i < 80 && !(await p.eval('!!(window.A && A.S && A.saveNow && window.Player && window.C && window.Voice)').catch(() => false)); i++) await p.wait(200);
-  await p.eval(`(function(){ A.S.profiles=[{id:'s1',name:'Sam',by:2017,bm:1,g:'m',hue:'teal',since:'2026-09-01'}]; A.S.cur='s1'; A.S.motion='off'; A.S.sound=false; A.saveNow(); location.hash='#/keys'; return 1 })()`);
+  await p.eval(`(function(){ A.S.profiles=[{id:'s1',name:'Sam',by:2017,bm:1,bk:1,g:'m',hue:'teal',since:'2026-09-01'}]; A.S.cur='s1'; A.S.motion='off'; A.S.sound=false; A.saveNow(); location.hash='#/keys'; return 1 })()`);
   await p.wait(700);
   /* the first lesson step of each kind, for the age it is meant for */
   const picks = JSON.parse(await p.eval(`JSON.stringify((function(){ var seen={}, out=[]; Object.keys(C.skills).forEach(function(id){ var sk=C.skills[id], st; A.S.profiles[0].by=2026-({0:3,1:5,2:9,3:13,4:16}[sk.band]||9); try { st=Player.compose(sk, A.rng(11)); } catch(e){ return; }

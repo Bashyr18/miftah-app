@@ -163,7 +163,7 @@ async function pageChecks(lang) {
   const kit = require('./tutor-kit.js'), index = fs.readFileSync(path.join(WEB, 'index.html'), 'utf8'), wired = index.includes(DATA) && index.includes(VIEW);
   const wait = ms => new Promise(r => setTimeout(r, ms));
   const open = st => { const b = kit.boot(st); if (!wired) [DATA, VIEW].forEach(f => b.w.eval(fs.readFileSync(path.join(WEB, f), 'utf8'))); b.w.confirm = b.w.alert = () => { throw new Error('a browser dialog was used'); }; b.go('mathexam'); return b; };
-  const st0 = { profiles: [{ id: 'c1', name: 'Test', by: new Date().getFullYear() - 15, bm: 1, g: 'f', hue: 'emerald', since: '2026-09-01' }], cur: 'c1', lang, motion: 'off', sound: false };
+  const st0 = { profiles: [{ id: 'c1', name: 'Test', by: new Date().getFullYear() - 15, bm: 1, bk: 1, g: 'f', hue: 'emerald', since: '2026-09-01' }], cur: 'c1', lang, motion: 'off', sound: false };
   let b = open(st0), { w, A } = b, E = w.ExamMath, d = w.document; const ar = lang === 'ar', tag = ' (' + lang + ')';
   let $ = s => d.querySelector(s), $$ = s => [...d.querySelectorAll(s)], at = () => w.location.hash.replace('#/', '');
   const norm = s => String(s).replace(/[\u200e\u200f]/g, '').replace(/\s+/g, ' ').trim(), plain = t => { const x = d.createElement('i'); x.innerHTML = w.A.xmRich(t); return norm(x.textContent); };

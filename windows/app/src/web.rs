@@ -370,7 +370,7 @@ pub fn open_file(a: &App, path: &Path) {
         std::thread::spawn(move || {
             let r = store::read_import(&p, false);
             mc::post(move || if let Some(a) = app() {
-                match r { Some(r) => a.post(&format!("__native.onImport({},{},true,{},{})", js(&r.json), r.token != 0, r.token, r.files)), None => a.toast("That file could not be read", "تعذرت قراءة الملف") }
+                match r { Ok(r) => a.post(&format!("__native.onImport({},{},true,{},{})", js(&r.json), r.token != 0, r.token, r.files)), Err(why) => a.post(&format!("__native.onImportFailed&&__native.onImportFailed({})", js(why))) }
             });
         });
         return;
@@ -380,7 +380,7 @@ pub fn open_file(a: &App, path: &Path) {
     std::thread::spawn(move || {
         let r = store::import_media(&p);
         mc::post(move || if let Some(a) = app() {
-            match r { Some(r) => a.post(&format!("window.Desk&&Desk.onDropMedia({},{},{})", js(&r), js(kind), js(&name))), None => a.toast("That file could not be copied", "تعذر نسخ الملف") }
+            match r { Ok(r) => a.post(&format!("window.Desk&&Desk.onDropMedia({},{},{})", js(&r), js(kind), js(&name))), Err(why) => a.post(&format!("__native.onImportFailed&&__native.onImportFailed({})", js(if why == "read" { "copy" } else { why }))) }
         });
     });
 }

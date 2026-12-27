@@ -38,7 +38,7 @@ module.exports = async (p) => {
       await p.send('Input.dispatchMouseEvent', { type: 'mouseReleased', ...point(6), button: 'left', clickCount: 1 });
     }
   }
-  await p.eval(`(function(){var y=2026;A.now=function(){return new Date(2026,10,12,10,0,0)};A.S.profiles=[{id:'u9',name:'Yusuf',by:y-9,bm:1,g:'m',hue:'teal',since:'2026-09-01'}];A.S.data={};A.S.cur='u9';A.S.pin='';A.S.schoolBreak=null;A.S.motion='off';A.S.lang='en';A.S.theme='light';
+  await p.eval(`(function(){var y=2026;A.now=function(){return new Date(2026,10,12,10,0,0)};A.S.profiles=[{id:'u9',name:'Yusuf',by:y-9,bm:1,bk:1,g:'m',hue:'teal',since:'2026-09-01'}];A.S.data={};A.S.cur='u9';A.S.pin='';A.S.schoolBreak=null;A.S.motion='off';A.S.lang='en';A.S.theme='light';
     var n=0;C.rooms.math.units.forEach(function(u){if(u.y<=4)u.skills.forEach(function(s){if(n++<40)M.forge(s.id,'u9')})});A.saveNow();return 1})()`);
   /* the parent sends a practice sheet on screen */
   const code = await p.eval(`(function(){var r=Print.make('practice-math','u9',4242);var sh=Print.toScreen(r,'u9');A.rerender();return sh.id})()`);
