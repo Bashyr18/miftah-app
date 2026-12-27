@@ -148,7 +148,7 @@
       if (b.dataset.self) { d.self = +b.dataset.self; save(); say(); if (d.self < 3) { Pen.pick.c = 'g'; Pen.pick.t = 'p'; cmp = false; draw(); acts(); say(); var sheet = $('.pn-t[data-pt="p"]', host); if (sheet) { sheet.click(); var pp = $('.pn-pop', host); if (pp) pp.hidden = true; } A.toast(L(['Switched to green pen. Add what you missed.', 'القلم الأخضر: أضف ما نقص.'])); } else if (window.Fx) Fx.bloomAt(b, '#f1d59e'); return; }
       if (k === 'words') { words = !words; if (who) { if (words) who.typed = 1; else delete who.typed; A.save(); } lay(); acts(); say(); }
       else if (k === 'cmp') { cmp = !cmp; draw(); acts(); say(); }
-      else if (k === 'ask') { var again = Book.shown(d) === 'again'; Book.show(d); A.save(); acts(); if (o.onChange) o.onChange(d, at); A.toast(L(again ? ['Shared again with your parent.', 'أُرسلت من جديد إلى وليّ أمرك.'] : ['Shared. Your parent can see this page now.', 'سيرى وليّ أمرك هذه الصفحة.'])); }
+      else if (k === 'ask') { var again = Book.shown(d) === 'again'; Book.show(d); A.save(); acts(); if (o.onChange) o.onChange(d, at); A.toast(L(again ? ['Shared again with your parent.', 'أُرسلت من جديد إلى وليّ أمرك.'] : ['Shared. Your parent can see this page now.', 'سيرى وليّ أمرك هذه الصفحة.']), 'ok'); }
       else if (k === 'two') two();
       else if (k === 'play') replay();
       else if (k === 'big') Book.open({ skill: o.skill, page: at.id, pid: o.pid, mode: o.mode, done: function () { show(at); } });

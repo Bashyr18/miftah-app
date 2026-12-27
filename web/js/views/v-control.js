@@ -109,7 +109,7 @@
     });
     return { html: A.practiceWeek(pid, { parent: true }) + Library.history(pid) + '<div class="card"><h3>' + esc(L(['This week', 'هذا الأسبوع'])) + '</h3><p style="line-height:1.6">' + esc(L(['New topics mastered: ', 'موضوعات جديدة أُتقنت: '])) + N(met7) + '<br>' + esc(L(['Time learning: ', 'وقت التعلم: '])) + N(Math.round(mins)) + ' ' + esc(L(['min', 'دقيقة'])) + '<br>' + esc(L(['Certificates earned: ', 'الشهادات: '])) + N((d.certs || []).length) + '</p></div>' + (stuck ? '<div class="card pending"><h3>' + esc(L(['Needs help', 'تعثر وأسبابه'])) + '</h3><div class="lst">' + stuck + '</div></div>' : '') + (ex ? '<div class="card"><h3>' + esc(L(['Year exams', 'اختبارات السنة'])) + '</h3><div class="lst">' + ex + '</div></div>' : '') + secs };
   };
-  A.acts['c-assign'] = function (t) { var d = A.D(t.dataset.p); d.pin = (d.pin || []).filter(function (x) { return x !== t.dataset.s; }).concat([t.dataset.s]); d.path = null; A.saveNow(); t.textContent = L(['Queued next', 'سيأتي تاليًا']); A.toast(L(['It is now first in their plan.', 'سيأتي تاليًا.'])); };
+  A.acts['c-assign'] = function (t) { var d = A.D(t.dataset.p); d.pin = (d.pin || []).filter(function (x) { return x !== t.dataset.s; }).concat([t.dataset.s]); d.path = null; A.saveNow(); t.textContent = L(['Queued next', 'سيأتي تاليًا']); A.toast(L(['It is now first in their plan.', 'سيأتي تاليًا.']), 'ok'); };
 
   /* ---------- year exams: mixed, unhelped, with a real result and a certificate ---------- */
   function yearSkills(room, y, pid) { var st = A.stage(A.profile(pid)), o = []; C.rooms[room].units.forEach(function (u) { if (u.y === y && u.band <= st) u.skills.forEach(function (s) { o.push(s); }); }); return o; }
@@ -201,7 +201,7 @@
       var delIdx = v.html.indexOf('<button class="btn ghost wide" id="del-c"');
       if (delIdx >= 0) v.html = v.html.slice(0, delIdx) + block + v.html.slice(delIdx);
       else v.html += block;
-      var m0 = v.mount; v.mount = function (el) { if (m0) m0(el); A.$$('[data-c-start]', el).forEach(function (s) { s.onchange = function () { var q = A.profile(s.dataset.p); q.start = q.start || {}; if (s.value) q.start[s.dataset.cStart] = +s.value; else delete q.start[s.dataset.cStart]; A.D(q.id).path = null; A.saveNow(); A.toast(L(['Saved', 'حُفظ'])); }; }); };
+      var m0 = v.mount; v.mount = function (el) { if (m0) m0(el); A.$$('[data-c-start]', el).forEach(function (s) { s.onchange = function () { var q = A.profile(s.dataset.p); q.start = q.start || {}; if (s.value) q.start[s.dataset.cStart] = +s.value; else delete q.start[s.dataset.cStart]; A.D(q.id).path = null; A.saveSay(L(['Saved', 'حُفظ'])); }; }); };
     }
     return v;
   };
@@ -214,11 +214,11 @@
   };
   A.acts['c-p'] = function (t) { if (A.grownOpen && !A.grownOpen()) return; var p = A.profile(t.dataset.p), k = t.dataset.k, v = t.dataset.v; if (k === 'hifzSize') p.hifzSize = v ? +v : 0; else if (k === 'ahead') p.ahead = !!v; else p[k] = v; A.D(p.id).path = null; A.saveNow(); A.rerender(); };
   /* the microphone, explained honestly */
-  A.micHelp = function () { if (A.N.call('micAllowed') === true) A.toast(L(['The microphone is busy. Close other apps using it, then try again.', 'الميكروفون مشغول. أغلق التطبيقات التي تستعمله وحاول مجددًا.'])); };
+  A.micHelp = function () { if (A.N.call('micAllowed') === true) A.toast(L(['The microphone is busy. Close other apps using it, then try again.', 'الميكروفون مشغول. أغلق التطبيقات التي تستعمله وحاول مجددًا.']), 'bad'); };
   window.__native = window.__native || {};
   window.__native.onMic = function (ok, never) {
-    if (ok) { A.toast(L(['Microphone ready. Tap to record.', 'الميكروفون جاهز. انقر للتسجيل.'])); return; }
-    A.toast(L(never ? ['The microphone is blocked. Allow it in the phone’s settings for Miftāḥ.', 'الميكروفون محظور. اسمح به من إعدادات الهاتف لمفتاح.'] : ['Recording needs the microphone.', 'يحتاج التسجيل إلى الميكروفون.']));
+    if (ok) { A.toast(L(['Microphone ready. Tap to record.', 'الميكروفون جاهز. انقر للتسجيل.']), 'ok'); return; }
+    A.toast(L(never ? ['The microphone is blocked. Allow it in the phone’s settings for Miftāḥ.', 'الميكروفون محظور. اسمح به من إعدادات الهاتف لمفتاح.'] : ['Recording needs the microphone.', 'يحتاج التسجيل إلى الميكروفون.']), 'bad');
     if (never) A.N.call('openAppSettings');
   };
 })();

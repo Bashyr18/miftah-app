@@ -175,7 +175,7 @@
     if (!t) {
       var title = $('#t-w-t'); title.setAttribute('aria-invalid', 'true');
       title.oninput = function () { title.removeAttribute('aria-invalid'); };
-      title.focus(); A.toast(L(['Enter a title or question first.', 'اكتب عنوانًا أو سؤالًا أولًا.'])); return;
+      title.focus(); A.toast(L(['Enter a title or question first.', 'اكتب عنوانًا أو سؤالًا أولًا.']), 'hint'); return;
     }
     var d = A.D();
     d.work = (d.work || []).concat([{ id: A.Sync.id(), title: t, text: '', plan: '', t: A.now().getTime() }]);
@@ -225,7 +225,7 @@
     }
     ta.oninput = function () { if (!finished && compared !== null) resetCheck(); cnt.textContent = N(words(ta.value)) + ' / ' + N(minW) + ' ' + L(['words', 'كلمة']); };
     if (c.onReveal) c.onReveal(function () { go.hidden = true; chBox.hidden = false; endBtn.disabled = true; ta.disabled = true; });
-    go.onclick = function () { if (words(ta.value) < minW) { A.toast(L(['Write at least ' + minW + ' words before checking your answer.', 'اكتب ' + N(minW) + ' كلمة على الأقل قبل مراجعة إجابتك.'])); return; } compared = ta.value; go.hidden = true; chBox.hidden = false; };
+    go.onclick = function () { if (words(ta.value) < minW) { A.toast(L(['Write at least ' + minW + ' words before checking your answer.', 'اكتب ' + N(minW) + ' كلمة على الأقل قبل مراجعة إجابتك.']), 'hint'); return; } compared = ta.value; go.hidden = true; chBox.hidden = false; };
     A.$$('.wcheck', c.el).forEach(function (b) { b.onclick = function () { if (finished) return; var i = b.dataset.i; done[i] = !done[i]; b.classList.toggle('on', done[i]); b.setAttribute('aria-checked', done[i] ? 'true' : 'false'); }; });
     endBtn.onclick = function () {
       if (finished) return;

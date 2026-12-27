@@ -31,7 +31,10 @@
       }).join('') + '</section>';
   };
   A.acts['tu-idea'] = function (t) { if (Plan.over()) { A.go('rest'); return; } if (GUARD.test(t.dataset.s)) { openLesson(t.dataset.s); return; } Fx.door(t.dataset.hue, t.dataset.to); };
-  A.acts['tu-hide'] = function (t) { Tutor.dismiss(t.dataset.k); A.rerender(); };
+  A.acts['tu-hide'] = function (t) {
+    var k = t.dataset.k, pid = A.S.cur; Tutor.dismiss(k); A.rerender();
+    A.toast(L(['Put away for today', 'أُخفي لليوم']), 'ok', [L(['Undo', 'تراجع']), function () { delete Tutor.box(pid).hide[k]; A.saveNow(); A.rerender(); }]);
+  };
 
   /* ---------- a closed door says why, and offers three ways through ---------- */
   /* the nearest open lesson on the way to this one */
@@ -72,7 +75,7 @@
         if (k === 'know') { A.closeSheet(); A.go('prove/' + id); }
         else if (k === 'bridge') { A.closeSheet(); A.go('bridge/' + id); }
         else if (k === 'flag') flagSheet(id);
-        else { A.closeSheet(); Tutor.rest(id); var res = A.D().resume; Player.stop(); if (res && res.skill === id) A.D().resume = null; Plan.today().stops.forEach(function (s) { if (s.t === 'lesson' && s.s === id && !s.done) { s.done = true; s.later = true; } }); A.saveNow(); A.toast(L(['Saved for later. It will come back in a few days.', 'تم تأجيله، وسيعود بعد أيام.'])); A.go('home'); }
+        else { A.closeSheet(); Tutor.rest(id); var res = A.D().resume; Player.stop(); if (res && res.skill === id) A.D().resume = null; Plan.today().stops.forEach(function (s) { if (s.t === 'lesson' && s.s === id && !s.done) { s.done = true; s.later = true; } }); A.saveSay(L(['Saved for later. It will come back in a few days.', 'تم تأجيله، وسيعود بعد أيام.'])); A.go('home'); }
       }; });
     });
   };
@@ -89,7 +92,7 @@
     var run = Player.run(), q = run && run.step ? L(run.step.q || run.step.p || '') : '';
     A.closeSheet();
     A.sheet(L(['What went wrong?', 'ما المشكلة؟']), '<div class="tu-door">' + Object.keys(Tutor.FLAGS).map(function (k) { return '<button class="tu-opt" data-f="' + k + '">' + A.icon('flag', 20) + '<span class="grow"><b>' + esc(L(Tutor.FLAGS[k])) + '</b></span></button>'; }).join('') + '<p class="ref">' + say('This note stays on this device and appears on the parent page.', 'تبقى هذه الملاحظة على هذا الجهاز وتظهر في صفحة الوالدين.') + '</p></div>', function (sh) {
-      $$('[data-f]', sh).forEach(function (b) { b.onclick = function () { Tutor.flag(b.dataset.f, { s: id, q: q }); A.closeSheet(); A.toast(L(['Thank you. Your grown-up will see this note.', 'شكرًا لك. سيرى الكبير هذه الملاحظة.'])); }; });
+      $$('[data-f]', sh).forEach(function (b) { b.onclick = function () { Tutor.flag(b.dataset.f, { s: id, q: q }); A.closeSheet(); A.toast(L(['Thank you. Your grown-up will see this note.', 'شكرًا لك. سيرى الكبير هذه الملاحظة.']), 'ok'); }; });
     });
   }
 
@@ -270,7 +273,7 @@
     if (!A.grownOpen()) return; var pid = t.dataset.p, id = t.dataset.s, d = A.D(pid);
     if (M.met(id, pid)) { var pl = Plan.today(pid), rv = pl.stops.filter(function (s) { return s.t === 'review' && !s.done; })[0]; if (rv) { rv.items = [id].concat(rv.items.filter(function (x) { return x !== id; })); } else pl.stops.unshift({ t: 'review', items: [id], done: false }); }
     else { d.pin = [id].concat((d.pin || []).filter(function (x) { return x !== id; })); if (!Plan.today(pid).stops.some(function (s) { return s.s === id; })) Plan.today(pid).stops.unshift({ t: 'lesson', s: id, done: false }); }
-    A.saveNow(); A.toast(L(['Added to the top of today’s plan', 'أُضيف إلى بداية خطة اليوم'])); A.rerender();
+    A.saveSay(L(['Added to the top of today’s plan', 'أُضيف إلى بداية خطة اليوم'])); A.rerender();
   };
   A.acts['tu-seen'] = function (t) { if (!A.grownOpen()) return; Tutor.unflag(t.dataset.id, t.dataset.p); A.rerender(); };
   /* how the days are chosen, and this week's five when the tutor is asked to choose */

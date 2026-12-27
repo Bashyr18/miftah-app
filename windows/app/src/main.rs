@@ -306,6 +306,8 @@ extern "system" fn wndproc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> LRES
     }
 }
 
+fn pipe_key() -> String { format!("Local\\{}", installer::pipe_name().rsplit('\\').next().unwrap_or("Miftah")) }
+
 /* ---------- a second launch hands its request to the window already open ---------- */
 fn listen() {
     let pipe = installer::pipe_name();
@@ -396,7 +398,9 @@ fn main() {
     /* what an update or an install moved aside is gone once this copy runs */
     let _ = std::fs::remove_file(format!("{}.old", mc::exe_path()));
 
-    let mutex = unsafe { CreateMutexW(None, true, &h("Local\\Miftah.Desktop.v2")).ok() };
+    /* one copy at a time for each family record */
+    let one = if mc::env("MIFTAH_DATA").is_some() { pipe_key() } else { "Local\\Miftah.Desktop.v2".into() };
+    let mutex = unsafe { CreateMutexW(None, true, &h(&one)).ok() };
     let mut first = unsafe { GetLastError() } != ERROR_ALREADY_EXISTS;
     /* handed over from another copy (after installing or updating): wait for that one to close */
     if !first && has("--handover") {

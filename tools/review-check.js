@@ -7,7 +7,7 @@ const family = o => Object.assign({ v: 2, lang: 'en', cur: 'a', motion: 'off', p
 const wait = ms => new Promise(r => setTimeout(r, ms));
 function open(more) {
   const x = boot(family(more), NOW, FROM); x.d = x.w.document; x.$ = s => x.d.querySelector(s); x.$$ = s => [...x.d.querySelectorAll(s)];
-  x.said = []; x.A.toast(' '); const t = x.A.toast; x.A.toast = m => { x.said.push(String(m)); t(m); }; return x;
+  x.said = []; x.A.toast(' '); const t = x.A.toast; x.A.toast = (m, k, a) => { x.said.push(String(m)); t(m, k, a); }; return x;
 }
 function gate(x) { const p = x.$('.gate p'); if (!p) return; const n = p.textContent.split('+').map(v => parseInt(v.replace(/^\D+/, ''))); x.$$('.numopt').find(b => +b.dataset.v === n[0] + n[1]).click(); }
 const grown = (x, h) => { x.go(h); gate(x); x.go(h); };
@@ -111,6 +111,38 @@ async function part(name, f) { try { await f(); } catch (e) { ok(false, name + '
     const x = open(), { A, w } = x, d = A.D('a'), sk = w.C.rooms.math.units.flatMap(u => u.skills).filter(s => s.review && s.band <= 3).slice(0, 8); sk.forEach(s => { d.keys[s.id] = Object.assign(w.M.blank(), { forged: T0 - 9e8, first: T0 - 9e8, lastOk: T0 - 9e8, h: 5 }); });
     x.go('paper/math'); x.$('#t-paper-go').click(); ok(/^20:00/.test(x.$('.pclock').textContent), 'it starts at twenty'); w.__t += 15 * 60000; x.d.dispatchEvent(new w.Event('visibilitychange')); ok(/^5:00/.test(x.$('.pclock').textContent), 'fifteen minutes asleep are fifteen minutes: ' + x.$('.pclock').textContent);
     w.__t += 6 * 60000; x.d.dispatchEvent(new w.Event('visibilitychange')); ok(x.$('.t-res') && (d.papers || []).length === 1 && d.papers[0].s === 1200, 'and it ends at twenty'); ok(!x.errors.length, 'paper: ' + x.errors[0]);
+  });
+
+  /* ---- a build that could not check for updates, and blamed GitHub (27 December) */
+  await part('updates', async () => {
+    const fs = require('fs'), path = require('path'), crypto = require('crypto'), at = f => fs.readFileSync(path.join(__dirname, '..', f), 'utf8'), key = at('tools/update-public-key.txt').trim();
+    ok(crypto.createPublicKey({ key: Buffer.from(key, 'base64'), format: 'der', type: 'spki' }).asymmetricKeyDetails.namedCurve === 'prime256v1', 'the public key every build carries is a real one');
+    ok(/update-public-key/.test(at('build.sh')) && /update-public-key/.test(at('windows/app/build.rs')), 'and both builds take it from there');
+    for (const lang of ['en', 'ar']) {
+      const x = open({ lang }), U = x.w.Upd, say = (j, why) => { U.onCheck(j, why); const d = x.d.createElement('div'); d.innerHTML = U.card('x'); return d; };
+      const t = ['net', 'sig', 'key'].map(why => say(null, why).querySelector('small').textContent); ok(new Set(t).size === 3 && /GitHub/.test(t[0]) && !/GitHub/.test(t[1] + t[2]), lang + ': each reason is said as it is: ' + t);
+      ok(!say(null, 'key').querySelector('[data-upd-act="chk"]') && say(null, 'net').querySelector('[data-upd-act="chk"]'), lang + ': Try again is offered only where it can help');
+      ok(U.onCheck(J({ latest: { name: '2.10.0', code: 17 }, current: { name: '2.10.0', code: 17 } })) === undefined && U.state === 'latest', lang + ': the same version is up to date');
+    }
+  });
+  /* ---- a press that said nothing (R11). tools/feedback-check.js presses every button in a real browser; this keeps the rules behind it */
+  await part('feedback', async () => {
+    for (const lang of ['en', 'ar']) {
+      const x = open({ lang, data: { a: {}, b: {} } }), A = x.A, w = x.w, say = () => { const n = x.$('.notice'); return n && !n.hidden ? n.dataset.kind + ':' + x.$('#toast').textContent : ''; };
+      const chip = () => { const c = x.$('.fb-say.on'); return c ? c.textContent : ''; }, btn = f => { const b = x.d.createElement('button'); b.onclick = f; x.$('#app').appendChild(b); return b; };
+      A.dismissNotice(); x.go('keys');
+      btn(() => { A.S.sound = !A.S.sound; A.saveNow(); }).click(); await wait(30); ok(chip() === A.T('Saved') && !say(), lang + ': a small choice is answered beside the finger: ' + chip());
+      x.$('.fb-say').classList.remove('on');
+      btn(() => { A.saveSay('Kept'); }).click(); await wait(30); ok(say() === 'ok:Kept' && !chip(), lang + ': and never answered twice: ' + say());
+      btn(() => { A.toast('Gone home', 'ok'); x.go('home'); }).click(); await wait(30); ok(say() === 'ok:Gone home', lang + ': a message outlives the page its own press opened: ' + say());
+      btn(() => x.go('keys')).click(); await wait(30); ok(!say(), lang + ': and the next press that leaves takes it away');
+      const set = w.Storage.prototype.setItem; w.Storage.prototype.setItem = () => { throw Error('full'); };
+      btn(() => { A.S.sound = !A.S.sound; A.saveNow(); }).click(); await wait(30); ok(say() === 'bad:' + A.T('Not saved') && !chip(), lang + ': what could not be saved is not ticked: ' + say()); w.Storage.prototype.setItem = set;
+      let n = 0; const slow = btn(() => { n++; end = A.busy(slow); }); let end; slow.click(); slow.click(); ok(n === 1 && slow.getAttribute('aria-busy') === 'true', lang + ': a busy button is not pressed twice'); end(); await wait(520); ok(!slow.classList.contains('is-busy'), lang + ': and is ready again');
+      const k = 'look:test'; x.go('home'); const h = x.d.createElement('button'); h.dataset.a = 'tu-hide'; h.dataset.k = k; x.$('#app').appendChild(h); h.click(); await wait(30);
+      ok(w.Tutor.box().hide[k] && !x.$('.notice-act').hidden, lang + ': a suggestion put away can be brought back'); x.$('.notice-act').click(); ok(!w.Tutor.box().hide[k], lang + ': with Undo');
+      ok(!x.errors.length, lang + ' feedback: ' + x.errors[0]);
+    }
   });
   T.done(); process.exit(process.exitCode);
 })();

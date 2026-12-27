@@ -13,6 +13,7 @@ Work order for the [audit of 26 December](../AUDIT-2026-12-26.md). One build at 
 | R7 Keys page | Opens as quickly as the other pages with years of work in it | M12 | Closed 26 Dec |
 | R8 Wording and layout notes | Promises match what the app does. Family, workbook and lesson pages use their space | M8, M9, design notes | Closed 26 Dec |
 | R10 Last outside review | A brother's or sister's essay is never touched, an empty file is not a new family, rubbed-out writing stays rubbed out | 13 of the final review | Closed 27 Dec |
+| R11 A press that said nothing | Every button on every page answers, the update check works in every build | the family's own report | Closed 27 Dec |
 | R9 Proof | Both shells built and tested, faults tested on the packaged app | all | Windows closed 26 Dec. Android built and all suites passed, still to be tried on a real phone |
 
 ## Rules for every build
@@ -173,4 +174,28 @@ CDP_ORIGIN=http://localhost:8791 node tools/cdp.js tools/design/state.js build/d
 python tools/bundle.py web build/www
 python tools/design/build.py build/www build/design/state.json build/design/Miftah-design-review.html
 AT="1366,768,en,light" PART=1/2 node tools/cdp.js tools/design-check.js <outdir> 9471          # and 2/2; PANEL=1 for the review panel
+```
+
+## R11 A press that said nothing
+
+Reported by the family on 27 December, with a picture of the update card saying it could not reach GitHub.
+
+**The update card.** The app had never contacted GitHub. Builds made on this computer lacked the public key that proves an update is genuine. The key is now `tools/update-public-key.txt` and every build carries it. The card gives the true reason, and a check made by hand ends with a message.
+
+**Every other button.** `tools/feedback-check.js` presses every kind of button on every page, as five children and as a parent, and asks whether a person could see that it worked. Causes, and what was done:
+
+| Cause | Now |
+|---|---|
+| Most choices saved without a word | A tick and "Saved" beside the finger, only once the lasting copy is written (`core/feedback.js`). Otherwise "Not saved" |
+| A message was cleared when its own button opened another page | It stays until the next press that leaves |
+| Good news, bad news and "still working" looked the same | Each has its own mark. Bad news stays longer |
+| On a wide screen the message sat in a corner | It is in the middle of the page, above the tabs |
+| A button that needed something first did nothing, or only shook | It says what is needed |
+| Printing, PDF and downloads began in silence | They say they have started, and downloads say they have ended |
+| A suggestion put away was gone | Undo |
+
+Rules for new screens: save with `A.saveNow()` and the tick comes by itself; give a message with `A.toast(text, 'ok' | 'bad' | 'hint' | 'busy', [label, action])`; use `A.saveSay` when the words claim something was saved; use `A.need(field, text)` when something is missing. Lessons and exercises answer in their own way and are not ticked.
+
+```bash
+PART=1/12 CDP_ORIGIN=http://localhost:8791 node tools/cdp.js tools/feedback-check.js <outdir> 9601     # to 12/12, side by side; LANG2=ar AT=390,844 for a phone in Arabic
 ```

@@ -1,6 +1,6 @@
 """dist/version.json: what the apps' optional update check reads (web/js/core/update.js), uploaded with every release.
 
-    python -I tools/release_meta.py        (after building both apps with MIFTAH_UPDATE_PUBLIC_KEY)
+    python -I tools/release_meta.py        (after building both apps, which carry tools/update-public-key.txt)
 
 It carries the version (name and code from version.txt), the short notes (release-notes.json, English and Arabic), and for
 each platform the stable download link and the SHA-256 of the file in dist/. The apps install a file only if its SHA-256
@@ -39,7 +39,7 @@ def sign_manifest(out):
         except KeyError:
             embedded = b''
     if embedded != public or public not in Path(DIST, 'Miftah.exe').read_bytes():
-        raise SystemExit('Build both apps with MIFTAH_UPDATE_PUBLIC_KEY from this signing key')
+        raise SystemExit('Both apps must carry this signing key's public half: tools/update-public-key.txt, or MIFTAH_UPDATE_PUBLIC_KEY')
     payload = json.dumps(out, ensure_ascii=False, separators=(',', ':')).encode('utf8')
     signature = key.sign(payload, ec.ECDSA(hashes.SHA256()))
     key.public_key().verify(signature, payload, ec.ECDSA(hashes.SHA256()))

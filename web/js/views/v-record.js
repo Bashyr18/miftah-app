@@ -54,7 +54,7 @@
       : L(['Some of it could not be read and has been left out. Please check each child’s name and progress.', 'تعذّرت قراءة جزء منه فتُرك. راجع اسم كل طفل وتقدّمه.']);
     return '<section class="rcv-card" role="note"><h2>' + esc(L(['Part of the family’s record was damaged', 'تلف جزء من سجل الأسرة'])) + '</h2><p>' + esc(t) + ' ' + esc(L(['The damaged copy has been kept.', 'وحُفظت النسخة التالفة.'])) + '</p><div class="rcv-row"><button class="btn sec sm" data-a="rcv-save">' + esc(L(['Save the damaged copy', 'احفظ النسخة التالفة'])) + '</button><button class="btn ghost sm" data-a="rcv-ok">' + esc(L(['I have read this', 'قرأت هذا'])) + '</button></div></section>';
   };
-  A.acts['rcv-save'] = function () { var t = damagedText(); if (t) out('miftah-damaged-' + A.day() + '.json', t); else A.toast(L(['The damaged copy is no longer on this device', 'لم تعد النسخة التالفة على هذا الجهاز'])); };
+  A.acts['rcv-save'] = function () { var t = damagedText(); if (t) out('miftah-damaged-' + A.day() + '.json', t); else A.toast(L(['The damaged copy is no longer on this device', 'لم تعد النسخة التالفة على هذا الجهاز']), 'bad'); };
   A.acts['rcv-ok'] = function () { if (!A.grownOpen()) return; delete A.S.recordNote; A.saveNow(); A.rerender(); };
 
   /* ---------- not saved: said once, and shown until it is ---------- */
@@ -66,6 +66,6 @@
     bar.innerHTML = '<p><b>' + esc(L(['Not saved yet.', 'لم يُحفظ بعد.'])) + '</b> ' + esc(L(['Keep Miftāḥ open and free up some space on this device.', 'أبقِ مفتاح مفتوحًا وأفرغ بعض المساحة على هذا الجهاز.'])) + '</p><button class="btn sm pri" data-a="uns-again">' + esc(L(['Try again', 'أعد المحاولة'])) + '</button><button class="btn sm ghost" data-a="uns-copy">' + esc(L(['Save a copy', 'احفظ نسخة'])) + '</button>';
     document.body.appendChild(bar);
   };
-  A.acts['uns-again'] = function (b) { b.disabled = true; A.saveNow(function (ok) { b.disabled = false; A.toast(ok ? A.T('Saved') : L(['Still not saved', 'لم يُحفظ بعد'])); }); };
+  A.acts['uns-again'] = function (b) { b.disabled = true; A.saveNow(function (ok) { b.disabled = false; A.toast(ok ? A.T('Saved') : L(['Still not saved', 'لم يُحفظ بعد']), ok ? 'ok' : 'bad'); }); };
   A.acts['uns-copy'] = function () { A.askGrown(function () { out('miftah-backup-' + A.day() + '.json', JSON.stringify(A.Sync.recordOut())); }); };
 })();

@@ -73,12 +73,12 @@
   };
   A.acts['x-add'] = function () {
     A.sheet(L(['Add an exam', 'أضف اختبارًا']), '<div class="ed"><input class="tin" id="x-t" placeholder="' + esc(L(['Exam name', 'اسم الاختبار'])) + '"><input class="tin" id="x-d" type="date" aria-label="' + esc(L(['Date', 'التاريخ'])) + '"><button class="btn pri wide" id="x-go">' + esc(L(['Add', 'إضافة'])) + '</button></div>', function (sh) {
-      $('#x-go', sh).onclick = function () { var t = $('#x-t', sh).value.trim(), dt = $('#x-d', sh).value; if (!t) { Fx.shake($('#x-t', sh)); return; } if (!dt) { Fx.shake($('#x-d', sh).nextSibling || $('#x-d', sh)); return; } var p = A.P(); p.exams = (p.exams || []).concat([{ title: t, date: dt }]); A.saveNow(); A.closeSheet(); A.rerender(); };
+      $('#x-go', sh).onclick = function () { var t = $('#x-t', sh).value.trim(), dt = $('#x-d', sh).value; if (!t) { A.need($('#x-t', sh), L(['Write its name first', 'اكتب اسمه أولًا'])); return; } if (!dt) { Fx.shake($('#x-d', sh).nextSibling || $('#x-d', sh)); A.toast(L(['Choose the date', 'اختر التاريخ']), 'hint'); return; } var p = A.P(); p.exams = (p.exams || []).concat([{ title: t, date: dt }]); A.saveNow(); A.closeSheet(); A.rerender(); };
     });
   };
   A.acts['b-add'] = function () {
     A.sheet(L(['Add a book', 'أضف كتابًا']), '<div class="ed"><input class="tin" id="b-t" placeholder="' + esc(L(['Book title', 'عنوان الكتاب'])) + '"><input class="tin" id="b-p" type="number" inputmode="numeric" min="1" placeholder="' + esc(L(['Total pages (optional)', 'عدد الصفحات (اختياري)'])) + '"><button class="btn pri wide" id="b-go">' + esc(L(['Add', 'إضافة'])) + '</button></div>', function (sh) {
-      $('#b-go', sh).onclick = function () { var t = $('#b-t', sh).value.trim(); if (!t) { Fx.shake($('#b-t', sh)); return; } var d = A.D(); d.books = (d.books || []).concat([{ title: t, of: +$('#b-p', sh).value || 0, at: 0 }]); A.saveNow(); A.closeSheet(); A.rerender(); };
+      $('#b-go', sh).onclick = function () { var t = $('#b-t', sh).value.trim(); if (!t) { A.need($('#b-t', sh), L(['Write its title first', 'اكتب عنوانه أولًا'])); return; } var d = A.D(); d.books = (d.books || []).concat([{ title: t, of: +$('#b-p', sh).value || 0, at: 0 }]); A.saveNow(); A.closeSheet(); A.rerender(); };
     });
   };
   A.acts['b-edit'] = function (t) {
@@ -258,7 +258,7 @@
   A.acts['c-add'] = function () {
     A.sheet(L(['New card', 'بطاقة جديدة']), '<div class="ed"><textarea class="tin" id="t-f" rows="2" placeholder="' + esc(L(['Front (question or prompt)', 'الوجه الأول (السؤال أو المصطلح)'])) + '"></textarea><textarea class="tin" id="t-b" rows="2" placeholder="' + esc(L(['Back (answer)', 'الوجه الثاني (الجواب)'])) + '"></textarea><input class="tin" id="t-dk" placeholder="' + esc(L(['Subject or deck (optional)', 'المادة أو المجموعة (اختياري)'])) + '"><button class="btn pri wide" id="c-go">' + esc(L(['Add card', 'إضافة البطاقة'])) + '</button></div>', function (sh) {
       var f = $('#t-f', sh), b = $('#t-b', sh); setTimeout(function () { f.focus(); }, 220);
-      $('#c-go', sh).onclick = function () { if (!f.value.trim()) { Fx.shake(f); return; } if (!b.value.trim()) { Fx.shake(b); return; } var d = A.D(); d.cards = (d.cards || []).concat([{ f: f.value.trim(), b: b.value.trim(), deck: $('#t-dk', sh).value.trim(), next: 0, gap: 0 }]); A.saveNow(); f.value = ''; b.value = ''; f.focus(); A.__cardsDirty = true; A.toast(L(['Added', 'أُضيفت'])); };
+      $('#c-go', sh).onclick = function () { if (!f.value.trim()) { A.need(f, L(['Write the question first', 'اكتب السؤال أولًا'])); return; } if (!b.value.trim()) { A.need(b, L(['Write the answer too', 'اكتب الإجابة أيضًا'])); return; } var d = A.D(); d.cards = (d.cards || []).concat([{ f: f.value.trim(), b: b.value.trim(), deck: $('#t-dk', sh).value.trim(), next: 0, gap: 0 }]); A.saveNow(); f.value = ''; b.value = ''; f.focus(); A.__cardsDirty = true; A.toast(L(['Added', 'أُضيفت']), 'ok'); };
     });
   };
   A.acts['c-imp'] = function () {
@@ -267,14 +267,14 @@
       $('#ci-fb', sh).onclick = function () { fi.click(); };
       fi.onchange = function () {
         if (!fi.files || !fi.files[0]) return;
-        if (fi.files[0].size > MAX_CARD_BYTES) { A.toast(L(['That file is too large (max 2 MB)', 'هذا الملف كبير جدًا (الحد ٢ ميغابايت)'])); fi.value = ''; return; }
+        if (fi.files[0].size > MAX_CARD_BYTES) { A.toast(L(['That file is too large (max 2 MB)', 'هذا الملف كبير جدًا (الحد ٢ ميغابايت)']), 'bad'); fi.value = ''; return; }
         var r = new FileReader(); r.onload = function () { ta.value = String(r.result || ''); }; r.readAsText(fi.files[0]);
       };
       $('#ci-go', sh).onclick = function () {
         var r = A.Cards.importText(ta.value, $('#ci-dk', sh).value);
-        if (r.tooLarge) { A.toast(L(['That text is too large (max 2 MB)', 'هذا النص كبير جدًا (الحد ٢ ميغابايت)'])); return; }
-        if (!r.added) { A.toast(L(r.skipped ? ['All of those cards are already in your deck.', 'كل هذه البطاقات موجودة بالفعل.'] : ['No cards found. Write one on each line, like this: question = answer.', 'لم يُعثر على بطاقات صالحة. اكتب بطاقة في كل سطر بصيغة سؤال = جواب.'])); return; }
-        A.closeSheet(); A.toast(L(['Added ', 'أُضيف ']) + N(r.added) + L([' cards', ' بطاقة']) + (r.skipped ? ' · ' + N(r.skipped) + ' ' + L(['skipped', 'تم تخطيها']) : '')); A.rerender();
+        if (r.tooLarge) { A.toast(L(['That text is too large (max 2 MB)', 'هذا النص كبير جدًا (الحد ٢ ميغابايت)']), 'bad'); return; }
+        if (!r.added) { A.toast(L(r.skipped ? ['All of those cards are already in your deck.', 'كل هذه البطاقات موجودة بالفعل.'] : ['No cards found. Write one on each line, like this: question = answer.', 'لم يُعثر على بطاقات صالحة. اكتب بطاقة في كل سطر بصيغة سؤال = جواب.']), 'hint'); return; }
+        A.closeSheet(); A.toast(L(['Added ', 'أُضيف ']) + N(r.added) + L([' cards', ' بطاقة']) + (r.skipped ? ' · ' + N(r.skipped) + ' ' + L(['skipped', 'تم تخطيها']) : ''), 'ok'); A.rerender();
       };
     });
   };
@@ -282,7 +282,7 @@
     var cards = A.D().cards || []; if (!cards.length) return;
     var txt = A.Cards.text(cards), fname = 'Miftah-cards-' + A.day() + '.csv';
     if (A.N.has()) A.N.call('exportFile', fname, txt);
-    else { var u = URL.createObjectURL(new Blob([txt], { type: 'text/csv;charset=utf-8' })), a = document.createElement('a'); a.href = u; a.download = fname; a.click(); setTimeout(function () { URL.revokeObjectURL(u); }, 60000); A.toast(L(['Deck exported', 'تم تصدير البطاقات'])); }
+    else { var u = URL.createObjectURL(new Blob([txt], { type: 'text/csv;charset=utf-8' })), a = document.createElement('a'); a.href = u; a.download = fname; a.click(); setTimeout(function () { URL.revokeObjectURL(u); }, 60000); A.toast(L(['Deck exported', 'تم تصدير البطاقات']), 'ok'); }
   };
   var close1 = A.closeSheet; A.closeSheet = function () { var r = close1(); if (A.__cardsDirty) { A.__cardsDirty = false; if (A.route() === 'flash') A.rerender(); } return r; };
   /* ---------- essays: delete, and bring back an earlier version ---------- */

@@ -184,7 +184,7 @@
   };
   /* a second round of today: revision of what was learned, practice in the same subjects. Past the day's screen time, a grown-up decides. */
   A.acts['go-again'] = function () {
-    var run = function () { var n = Plan.again(); if (!n) { A.toast(L(['Nothing from today to review yet', 'لا شيء من اليوم للمراجعة بعد'])); return; } A.toast(L(['Round ' + n + ': reviewing today’s lessons', 'الجولة ' + A.num(n) + ': مراجعة اليوم'])); A.rerender(); };
+    var run = function () { var n = Plan.again(); if (!n) { A.toast(L(['Nothing from today to review yet', 'لا شيء من اليوم للمراجعة بعد']), 'hint'); return; } A.toast(L(['Round ' + n + ': reviewing today’s lessons', 'الجولة ' + A.num(n) + ': مراجعة اليوم'])); A.rerender(); };
     if (Plan.over()) A.askGrown(run); else run();
   };
   A.acts['go-resume'] = function () { var to = resumeRoute(), r = A.resumeOf(); if (!to) return; if (Plan.over()) { A.go('rest'); return; } Fx.door(C.rooms[C.skill(r.skill).room].hue, to); };
@@ -206,7 +206,7 @@
       unmount: function () { if (stop) stop.off(); }
     };
   };
-  A.acts['rest-more'] = function () { A.askGrown(function () { Plan.extend(15); A.toast(T('Saved')); A.go('home'); }); };
+  A.acts['rest-more'] = function () { A.askGrown(function () { Plan.extend(15); A.toast(T('Saved'), 'ok'); A.go('home'); }); };
 
   /* ===== the rooms ===== */
   function roomStatus(id, p) {
@@ -459,7 +459,7 @@
     Player.start(el, {
       steps: steps, skill: sk.id, hue: r.hue, rng: rng, mode: 'lesson', quiet: !!sk.quiet,
       track: { skill: sk.id, recall: steps[0] && steps[0].ph === 'recall' ? steps[0].skill : null, applied: !legacy, casework: casework, full: full, book: !res || !!res.book, look: (steps.filter(function (x) { return x.k === 'look'; })[0] || {}).pic || null, seed: seed, stop: stopI, fast: fastNow }, at: res,
-      onExit: function () { A.toast(T('Your place is saved')); A.go(stopI != null ? 'home' : 'room/' + sk.room); },
+      onExit: function () { A.toast(T('Your place is saved'), 'ok'); A.go(stopI != null ? 'home' : 'room/' + sk.room); },
       onDone: function (res2, host) {
         forgeScreen(host, sk, res2, r.hue, function () {
           if (stopI != null) afterStop(); else Fx.door(r.hue, 'room/' + sk.room);

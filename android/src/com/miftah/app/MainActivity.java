@@ -569,7 +569,7 @@ public class MainActivity extends Activity {
     }
     /** reads version.json from the latest release and caches the verified candidate natively */
     private void updCheck() {
-        String res = null;
+        String res = null, why = "net";   /* why not: "key" this copy was built without one, "net" GitHub did not answer, "sig" what came back is not signed by it */
         updUrl = null; updSha = null;
         try {
             org.json.JSONObject latest = fetchVersionJson();
@@ -582,8 +582,10 @@ public class MainActivity extends Activity {
                 org.json.JSONObject o = new org.json.JSONObject(); o.put("latest", latest); o.put("current", cur);
                 res = o.toString();
             }
-        } catch (Exception ignored) { }
-        js("window.Upd&&Upd.onCheck(" + jsq(res) + ")");
+        } catch (java.io.FileNotFoundException e) { why = "key"; }
+        catch (java.security.GeneralSecurityException | org.json.JSONException | IllegalArgumentException e) { why = "sig"; }
+        catch (Exception ignored) { }
+        js("window.Upd&&Upd.onCheck(" + jsq(res) + "," + jsq(why) + ")");
     }
     private static String sha256(File f) throws Exception {
         java.security.MessageDigest md = java.security.MessageDigest.getInstance("SHA-256");

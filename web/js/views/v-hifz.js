@@ -151,7 +151,7 @@
         key = 'take_' + A.Sync.id();
         if (!A.N.call('recStart', key)) { A.micHelp(); return; }
         recOn = true; b.classList.add('rec'); b.classList.remove('off'); b.setAttribute('aria-pressed', 'true'); b.setAttribute('aria-label', L(['Stop recording', 'إيقاف التسجيل']));
-        A.toast(L(['Recording. Recite, then tap again.', 'جارٍ التسجيل. اقرأ ثم انقر مجددًا.']));
+        A.toast(L(['Recording. Recite, then tap again.', 'جارٍ التسجيل. اقرأ ثم انقر مجددًا.']), 'hint');
         return;
       }
       recOn = false;
@@ -159,7 +159,7 @@
       b.classList.remove('rec'); b.classList.add('off'); b.setAttribute('aria-pressed', 'false'); b.setAttribute('aria-label', T('Record me'));
       Voice.finishRecording(key, function (ok) {
         b.disabled = false;
-        if (!ok) { A.toast(T('Not saved')); return; }
+        if (!ok) { A.toast(T('Not saved'), 'bad'); return; }
         /* the child was removed while this was being written: it belongs to nobody, and is put aside with the rest */
         if (!A.profile(pid)) { Files.tell(); return; }
         var d = A.D(pid), verse = s + ':' + a;
@@ -169,7 +169,7 @@
         if (d.recSources) delete d.recSources[verse];
         A.saveNow();
         if (b.isConnected) {
-          A.toast(L(['Saved. Listen to yourself, and your parent can hear it too.', 'حُفظ. استمع إلى نفسك، ويمكن لوالديك سماعه.']));
+          A.toast(L(['Saved. Listen to yourself, and your parent can hear it too.', 'حُفظ. استمع إلى نفسك، ويمكن لوالديك سماعه.']), 'ok');
           Voice.play('voice/' + key + '.m4a');
         }
       });
@@ -219,7 +219,7 @@
             if (!v.isConnected || done < total) return;
             var fresh = Voice.stats();
             $$('[data-qs]', v).forEach(function (a) { var slot = $('.qa-slot', a); if (slot) slot.innerHTML = shelfTag(+a.dataset.qs, fresh); });
-            if (bad > 0) A.toast(L(['Downloaded, but ' + A.num(bad) + (bad === 1 ? ' file' : ' files') + ' could not be saved', 'تم التنزيل، لكن تعذّر حفظ ' + A.arCount(bad, ['ملف واحد', 'ملفين', 'ملفات', 'ملفًا'])]));
+            if (bad > 0) A.toast(L(['Downloaded, but ' + A.num(bad) + (bad === 1 ? ' file' : ' files') + ' could not be saved', 'تم التنزيل، لكن تعذّر حفظ ' + A.arCount(bad, ['ملف واحد', 'ملفين', 'ملفات', 'ملفًا'])]), 'bad');
           });
         }
       },
@@ -227,7 +227,7 @@
     };
   };
   A.acts['hf-now'] = function () { if (Plan.over()) { A.go('rest'); return; } Fx.door('emerald', 'hifz'); };
-  A.acts['hf-keep'] = function (t) { var sv = +t.dataset.s; if (!sv || !window.Voice || !Voice.keep) return; Voice.keep(sv, true); A.toast(L(['Downloading verses and words for this sūrah', 'جارٍ تنزيل آيات وكلمات هذه السورة'])); };
+  A.acts['hf-keep'] = function (t) { var sv = +t.dataset.s; if (!sv || !window.Voice || !Voice.keep) return; if (Voice.onKeep) { var off = Voice.onKeep(function (done, total, bad) { if (done < total) return; if (off) off(); if (!bad) A.toast(L(['Downloaded. It works without the internet now.', 'تم التنزيل، ويعمل الآن دون إنترنت.']), 'ok'); }); } Voice.keep(sv, true); A.toast(L(['Downloading verses and words for this sūrah', 'جارٍ تنزيل آيات وكلمات هذه السورة']), 'busy'); };
   A.acts['hf-offline'] = function () {
     if (!A.N.has()) return;
     var h = Hifz.state(), curS = Q.order[h.i], r = A.S.reciter || 'h';
@@ -267,7 +267,7 @@
         if (!todo.length) { if (p0) { p0.hidden = false; p0.textContent = L(['Already on this device', 'جاهز بالفعل دون إنترنت']); } return; }
         lockDl(true); var n = Voice.keepMany(todo); if (p0) { p0.hidden = false; p0.textContent = n ? L(['Downloading…', 'جارٍ التنزيل…']) : L(['Already on this device', 'جاهز بالفعل دون إنترنت']); } if (!n) lockDl(false);
       };
-      var clrB = $('#qa-clr', sh); if (clrB) clrB.onclick = function () { if (clrB.dataset.arm !== '1') { clrB.dataset.arm = '1'; clrB.textContent = L(['Tap again to clear', 'انقر مجددًا للمسح']); return; } unsub(); Voice.clearAudio(); A.closeSheet(); A.toast(L(['Cleared', 'تم المسح'])); A.rerender(); };
+      var clrB = $('#qa-clr', sh); if (clrB) clrB.onclick = function () { if (clrB.dataset.arm !== '1') { clrB.dataset.arm = '1'; clrB.textContent = L(['Tap again to clear', 'انقر مجددًا للمسح']); return; } unsub(); Voice.clearAudio(); A.closeSheet(); A.toast(L(['Cleared', 'تم المسح']), 'ok'); A.rerender(); };
     });
   };
 

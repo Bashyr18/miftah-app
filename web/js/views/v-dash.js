@@ -123,7 +123,7 @@
         '</p><button class="btn pri wide" id="join-profiles">' + esc(L(['Combine profiles', 'ادمج الملفّات'])) + '</button>', function (sheet) {
         $('#join-profiles', sheet).onclick = function () {
           if (!A.grownOpen() || !A.profile(keep.id) || !A.profile(other.id)) return;
-          if (!A.Sync.saveRestorePoint()) { A.toast(L(['Could not save today’s record first.', 'تعذّر حفظ سجل اليوم أولًا.'])); return; }
+          if (!A.Sync.saveRestorePoint()) { A.toast(L(['Could not save today’s record first.', 'تعذّر حفظ سجل اليوم أولًا.']), 'bad'); return; }
           var links = Object.assign({}, A.S.profileLinks);
           links[other.id] = keep.id;
           A.Track.stamp(); A.adopt(A.Sync.merge(A.S, { profiles: [], profileLinks: links }, true).S);

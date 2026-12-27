@@ -199,7 +199,7 @@
   document.addEventListener('visibilitychange', function () { if (document.hidden) leaving(); });
   window.addEventListener('pagehide', leaving);
   /* save, then say so: the words appear only when the copy that lasts has been written */
-  A.saveSay = function (msg) { A.saveNow(function (ok) { A.toast(ok ? msg : A.T('Not saved')); }); };
+  A.saveSay = function (msg, act) { A.saveNow(function (ok) { if (ok) A.toast(msg, 'ok', act); else A.toast(A.T('Not saved'), 'bad'); }); };
 
   /* profiles */
   A.P = function () { var S = A.S; for (var i = 0; i < S.profiles.length; i++) if (S.profiles[i].id === S.cur) return S.profiles[i]; return null; };
@@ -520,11 +520,16 @@
   /* assets: the standalone build embeds images */
   A.asset = function (p) { return window.ASSETS && window.ASSETS[p] ? window.ASSETS[p] : p; };
   /* The live message and its controls are siblings so action labels aren't announced as updates.
-     Store only the user's anchoring preference. Never record messages across profiles. */
-  A.toast = function (msg) {
+     Store only the user's anchoring preference. Never record messages across profiles.
+     kind: 'ok' it worked · 'bad' it did not · 'hint' something is needed first · 'busy' still going, stays until the next message · none, plain news.
+     act: [label, what it does], for Undo and the like. */
+  var MARK = {
+    ok: '<path pathLength="1" d="M5 12.8l4.6 4.6L19.2 7.4"/>', bad: '<path d="M12 6.5v7M12 17.4v.2"/>', busy: '<path d="M20 12a8 8 0 1 1-5.5-7.6"/>', hint: '<path d="M12 10.8v6.4M12 6.9v.2"/>'
+  };
+  A.toast = function (msg, kind0, act0) {
     var live = A.$('#toast');
     if (!live) return;
-    var panel = document.createElement('aside'), timer, expanded = false, pinned = false, origin, route, profile;
+    var panel = document.createElement('aside'), timer, expanded = false, pinned = false, origin, route, profile, press = 0, kind = '', act = null;
     try { pinned = localStorage.getItem('miftah.notice.top') === '1'; } catch (ignore) { }
     panel.className = 'notice'; panel.hidden = true;
     live.parentNode.insertBefore(panel, live);
@@ -532,10 +537,11 @@
     var status = document.createElement('div'); status.className = 'notice-status';
     status.setAttribute('role', 'status'); status.setAttribute('aria-live', 'polite');
     panel.parentNode.appendChild(status);
-    var detail = document.createElement('button'), lock = document.createElement('button'), close = document.createElement('button');
+    var detail = document.createElement('button'), lock = document.createElement('button'), close = document.createElement('button'), mark = document.createElement('span'), go = document.createElement('button');
+    mark.className = 'notice-mark'; mark.setAttribute('aria-hidden', 'true'); go.type = 'button'; go.className = 'notice-act'; go.hidden = true;
     detail.type = lock.type = close.type = 'button';
     detail.className = 'notice-text'; lock.className = 'notice-pin'; close.className = 'notice-close';
-    detail.appendChild(live); panel.appendChild(detail); panel.appendChild(lock); panel.appendChild(close);
+    detail.appendChild(live); panel.appendChild(mark); panel.appendChild(detail); panel.appendChild(go); panel.appendChild(lock); panel.appendChild(close);
     lock.innerHTML = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 4h12M8 4v6l-3 4v1h14v-1l-3-4V4M12 15v6"/></svg>';
     close.innerHTML = A.icon('close', 18);
     function paint() {
@@ -553,7 +559,7 @@
       pause();
       if (panel.hidden) return;
       if (!expanded && !pinned && !panel.contains(document.activeElement) && !(window.matchMedia && matchMedia('(hover:hover)').matches && panel.matches(':hover')))
-        timer = setTimeout(hide, Math.min(10000, Math.max(3600, live.textContent.length * 70)));
+        timer = setTimeout(hide, kind === 'busy' ? 30000 : Math.min(10000, Math.max(act ? 7000 : kind === 'bad' ? 6000 : 3600, live.textContent.length * 70)));
     }
     function hide() {
       pause();
@@ -563,9 +569,12 @@
     }
     A.dismissNotice = function (navigating) {
       if (panel.hidden) return false;
+      /* a page that opened because of the same press keeps its message; the next press that leaves takes it away */
+      if (navigating && (press === A.presses || kind === 'busy')) { route = A.route(); profile = A.S.cur; return false; }
       if (navigating && profile === A.S.cur && route === A.route()) return false;
       hide(); return true;
     };
+    A.doneWaiting = function () { if (!panel.hidden && kind === 'busy') hide(); };
     detail.onclick = function () { expanded = !expanded; paint(); schedule(); };
     lock.onclick = function () {
       pinned = !pinned; paint();
@@ -573,6 +582,8 @@
       schedule();
     };
     close.onclick = hide;
+    go.onclick = function () { var f = act && act[1]; hide(); if (f) f(); };
+    A.announce = function (text) { status.textContent = ''; status.textContent = String(text); };
     panel.onpointerenter = pause; panel.onpointerleave = schedule;
     panel.onfocusin = pause; panel.onfocusout = function () { setTimeout(schedule, 0); };
     document.addEventListener('keydown', function (e) {
@@ -580,15 +591,20 @@
         e.preventDefault(); e.stopPropagation(); hide();
       }
     }, true);
-    A.toast = function (message) {
+    A.toast = function (message, k, a) {
       if (!panel.contains(document.activeElement)) origin = document.activeElement;
-      route = A.route(); profile = A.S.cur;
+      route = A.route(); profile = A.S.cur; press = A.presses; kind = k || ''; act = a || null;
+      panel.dataset.kind = kind || 'news'; mark.innerHTML = '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">' + (MARK[kind] || MARK.hint) + '</svg>';
+      go.hidden = !act; go.textContent = act ? act[0] : '';
+      panel.classList.remove('in'); void panel.offsetWidth; panel.classList.add('in');
       status.textContent = String(message);
       panel.hidden = false; live.textContent = String(message); detail.scrollTop = 0;
       paint(); schedule();
     };
-    A.toast(msg);
+    if (msg != null) A.toast(msg, kind0, act0);
   };
+  /* what was still going has ended without news of its own */
+  A.doneWaiting = function () { };
   A.motion = function () { return (A.S && A.S.motion) || 'calm'; };
   A.reduced = function () { return A.motion() === 'off' || (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches); };
   /* the rest of the Muṣḥaf loads only for those who have reached it */

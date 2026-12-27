@@ -13,7 +13,7 @@
     return { bare: true, html: '<div class="bk-pane page">' + bar('parent/' + pid + '/book', p.name, Book.title(skill)) + (Book.returned(d) ? '<p class="bk-again">' + A.icon('note', 18) + '<span>' + esc(L(['Changed since you last looked, and shown to you again.', 'تغيّرت منذ آخر مرة رأيتها، وأُرسلت إليك من جديد.'])) + '</span></p>' : '') + '<div class="bk-in"></div><form class="bk-note"><input class="tin" maxlength="240" value="' + esc(d.back || '') + '" placeholder="' + esc(L(['Write a short note back about what you noticed', 'اكتب له ملاحظة قصيرة عما لفت انتباهك'])) + '" aria-label="' + esc(L(['Your reply', 'ردّك'])) + '"><button class="btn pri sm">' + esc(L(['Send', 'أرسل'])) + '</button></form></div>',
       mount: function (v) {
         b = Book.mount($('.bk-in', v), { skill: skill, page: page, pid: pid, mode: 'parent' }); if (waits(d) || (d.ask && Book.shown(d) === 'again')) { Book.looked(d); A.save(); }
-        $('.bk-note', v).onsubmit = function (e) { e.preventDefault(); var x = b.data(), t = $('.bk-note input', v).value.trim(); if (t) x.back = t; else delete x.back; x.mt = Math.max(A.now().getTime(), (x.ask || 0) + 1); x.pv = x.t || 0; A.saveNow(); A.toast(L([p.name + ' will see it in the workbook.', 'سيراه ' + p.name + ' في دفتره.'])); };
+        $('.bk-note', v).onsubmit = function (e) { e.preventDefault(); var x = b.data(), t = $('.bk-note input', v).value.trim(); if (t) x.back = t; else delete x.back; x.mt = Math.max(A.now().getTime(), (x.ask || 0) + 1); x.pv = x.t || 0; A.saveSay(L([p.name + ' will see it in the workbook.', 'سيراه ' + p.name + ' في دفتره.'])); };
       }, unmount: function () { if (b) b.off(); }, onBack: function () { A.go('parent/' + pid + '/book'); return 'handled'; } };
   }
   function shelf(pid) {

@@ -1,0 +1,61 @@
+/* What every press gets back (js/core/feedback.js): the touch, the work, the answer. Loaded last, so it is the same on every page. */
+.fb-wash{position:fixed;z-index:88;pointer-events:none;opacity:0;background:var(--accent)}
+.fb-wash.go{animation:fbwash .34s ease-out}
+@keyframes fbwash{0%{opacity:.16}35%{opacity:.13}100%{opacity:0}}
+
+.fb-say{position:fixed;z-index:95;pointer-events:none;display:inline-flex;align-items:center;gap:6px;min-height:32px;padding:0 13px 0 10px;border-radius:99px;
+  background:#102c36;color:#fff9eb;font:650 14px/1.2 var(--interface);white-space:nowrap;box-shadow:0 1px 0 #ffffff1f inset,0 8px 22px #020c1a40;opacity:0;transform:translateY(5px) scale(.96);transition:opacity .16s,transform .2s var(--out)}
+.fb-say:empty{display:none}
+.fb-say.on{opacity:1;transform:none}
+.fb-say svg{color:#8fd6b4;flex:none}
+.fb-say path,.notice[data-kind=ok] .notice-mark path{stroke-dasharray:1;stroke-dashoffset:0}
+.fb-say.on path,.notice[data-kind=ok].in .notice-mark path{animation:fbdraw .32s .08s ease-out backwards}
+@keyframes fbdraw{from{stroke-dashoffset:1}}
+body[data-age="0"] .fb-say,body[data-age="1"] .fb-say{min-height:40px;padding:0 17px 0 13px;font-size:17px}
+body[data-age="0"] .fb-say svg,body[data-age="1"] .fb-say svg{width:20px;height:20px}
+[data-theme=dark] :is(.fb-say,.notice:not([hidden])){background:#f6ecd8;color:#14313a;border-color:#fff}
+[data-theme=dark] .fb-say svg{color:#1c7a57}
+
+/* busy: the button keeps its size and place, and a ring turns where its words were */
+.is-busy{position:relative;cursor:progress!important}
+.is-busy:not(.li){color:transparent!important}.is-busy:not(.li)>*{opacity:0}
+.is-busy::after{content:'';position:absolute;inset:0;margin:auto;width:20px;height:20px;border-radius:50%;border:2.4px solid var(--fb-ink,var(--accent));border-inline-end-color:transparent;animation:fbturn .8s linear infinite;opacity:1}
+@keyframes fbturn{to{transform:rotate(1turn)}}
+
+/* the message: one line where it can be, in the middle of the page, with its answer in front */
+.notice:not([hidden]){align-items:center;width:max-content;max-width:min(480px,calc(100% - 24px - var(--sal,0px) - var(--sar,0px)));border-color:#ffffff24;padding:4px 4px 4px 14px;gap:2px}
+[dir=rtl] .notice:not([hidden]){padding:4px 14px 4px 4px}
+.notice .notice-text{flex:1 1 auto;width:auto}
+.notice:not(.expanded) .toast{-webkit-line-clamp:3}
+.notice.in{animation:fbin .24s var(--out)}
+@keyframes fbin{from{opacity:0;transform:translateY(10px)}}
+.notice-mark{flex:none;display:grid;place-items:center;width:26px;height:26px;border-radius:50%;background:#ffffff1c}
+.notice[data-kind=ok] .notice-mark{background:#8fd6b4;color:#0c2b22}
+.notice[data-kind=bad] .notice-mark{background:#f0a48e;color:#3c140a}
+.notice[data-kind=bad]:not([hidden]){border-color:#f0a48e}
+.notice[data-kind=busy] .notice-mark{background:none}
+.notice[data-kind=busy] .notice-mark svg{animation:fbturn .9s linear infinite}
+.notice .notice-act{width:auto;padding:0 14px;font-weight:750;color:#ffe3a4;text-decoration:underline;text-underline-offset:4px;text-decoration-thickness:1.5px}
+.notice .notice-act[hidden]{display:none}
+.notice:not(.expanded,.pinned,:hover,:focus-within) .notice-pin{display:none}
+@media (hover:none){.notice:not(.expanded,.pinned) .notice-pin{display:none}}
+[data-theme=dark] .notice .notice-act{color:#7a4a08}
+[data-theme=dark] .notice[data-kind=ok] .notice-mark{background:#1c7a57;color:#fff}
+[data-theme=dark] .notice[data-kind=bad] .notice-mark{background:#a8371c;color:#fff}
+[data-theme=dark] .notice-mark{background:#14313a1c}
+[data-theme=dark] .notice :is(button:hover,button:focus-visible){background:#14313a14}
+[data-theme=dark] .notice :focus-visible{outline-color:#14313a}
+@media (min-width:840px){
+  .notice:not([hidden]){inset-inline:0;margin-inline:auto;bottom:28px}
+  body:has(#app .nav):not(.has-rail) .notice:not([hidden]){bottom:96px}
+  html.is-desk body.has-rail .notice:not([hidden]){inset-inline-start:var(--rail)}
+}
+
+/* the update card says how the check went, not only that it ended */
+.upd-row .upd-st{display:inline-flex;align-items:flex-start;gap:6px}
+.upd-st .ic{flex:none;margin-top:1px}.upd-st.ok .ic{color:var(--ok)}.upd-st.bad{color:var(--t1)}.upd-st.bad .ic{color:var(--bad,#b4472c)}
+
+@media (prefers-reduced-motion:reduce){.fb-wash.go,.notice.in,.fb-say.on path,.notice.in .notice-mark path{animation:none!important}.fb-say{transition:none;transform:none}}
+body[data-motion=off] :is(.fb-wash.go,.notice.in,.fb-say.on path,.notice.in .notice-mark path){animation:none!important}
+body[data-motion=off] .fb-say{transition:none;transform:none}
+@media print{.fb-say,.fb-wash{display:none!important}}

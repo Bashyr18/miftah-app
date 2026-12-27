@@ -19,10 +19,10 @@ pub const ABOUT: &str = "Islamic homeschool for the whole family";
 pub const PIPE: &str = r"\\.\pipe\Miftah.Desktop.v2";
 const RUN_KEY: &str = r"Software\Microsoft\Windows\CurrentVersion\Run";
 
-/* per-user named pipe so Fast User Switching accounts never collide */
+/* per-user named pipe so Fast User Switching accounts never collide; a copy with a record of its own (MIFTAH_DATA) is apart from the family's too */
 pub fn pipe_name() -> String {
     let mut h: u64 = 0xcbf29ce484222325;
-    for k in ["USERNAME", "USERDOMAIN", "LOCALAPPDATA"] {
+    for k in ["USERNAME", "USERDOMAIN", "LOCALAPPDATA", "MIFTAH_DATA"] {
         if let Some(v) = crate::env(k) {
             for b in v.to_lowercase().as_bytes() {
                 h ^= *b as u64;

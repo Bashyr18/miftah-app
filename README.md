@@ -220,7 +220,7 @@ Back up the key offline. An app on the Play Store can only ever be updated with 
 
 ### In-app update manifests
 
-Use a separate P-256 key for update metadata. Keep the private PEM file outside the repository and back it up offline. Set `MIFTAH_UPDATE_PUBLIC_KEY` to the base64 of the key's DER SubjectPublicKeyInfo before building Android and Windows. The Windows installer embeds the same app binary. Local builds without a public key can be updated by installing a new build manually.
+Use a separate P-256 key for update metadata. Keep the private PEM file outside the repository and back it up offline. The public half, the base64 of the key's DER SubjectPublicKeyInfo, is in `tools/update-public-key.txt`, and every Android and Windows build carries it. The Windows installer embeds the same app binary. A fork should put its own public key there, or set `MIFTAH_UPDATE_PUBLIC_KEY` (set it empty for a build that never checks for updates).
 
 For example, OpenSSL can export the public value from an existing P-256 signing key:
 

@@ -200,14 +200,15 @@
     var acts = $('.pp-acts'), go = $('#pp-go'); if (!acts || !go || $('#pp-pdf')) return;
     var b = document.createElement('button'); b.className = 'btn ghost'; b.id = 'pp-pdf';
     b.innerHTML = ic('pdf', 18) + '<span>' + esc(L(['Save as PDF', 'احفظ PDF'])) + '</span>';
-    b.onclick = function () { Desk._pdf = true; go.click(); };
+    b.onclick = function () { Desk._pdf = true; go.click(); A.toast(L(['Making the PDF…', 'جارٍ إنشاء ملف PDF…']), 'busy'); };
     go.insertAdjacentElement('afterend', b);
     /* with its own PDF button beside it, the first button only prints */
     var gs = go.querySelector('span'); if (gs) gs.textContent = L(['Print', 'اطبع']);
   }
   Desk.onPdf = function (path) {
     if (window.Print && Print.leave) Print.leave();
-    if (!path) { A.toast(L(['The PDF could not be saved', 'تعذر حفظ ملف PDF'])); return; }
+    A.doneWaiting();
+    if (!path) { A.toast(L(['The PDF could not be saved', 'تعذر حفظ ملف PDF']), 'bad'); return; }
     A.sheet(L(['Saved as PDF', 'حُفظ PDF']), '<div class="dk-saved">' + ic('pdf', 34) + '<p>' + esc(path.split(/[\\/]/).pop()) + '</p><small>' + esc(L(['Documents › Miftah › Printables', 'المستندات › Miftah › Printables'])) + '</small><small class="dk-saved-t">' + A.icon('pen', 14) + esc(L(['Your PDF reader can write on it too', 'يمكنك الكتابة عليه في قارئ PDF أيضًا'])) + '</small><div class="dk-row2"><button class="btn pri" id="pdf-open">' + esc(L(['Open it', 'افتحه'])) + '</button><button class="btn ghost" id="pdf-show">' + ic('folder', 18) + '<span>' + esc(L(['Show in folder', 'أظهره في المجلد'])) + '</span></button></div></div>', function (sh) {
       $('#pdf-open', sh).onclick = function () { B.openPdf(path); A.closeSheet(); };
       $('#pdf-show', sh).onclick = function () { B.reveal(path); A.closeSheet(); };
@@ -419,7 +420,7 @@
     A.askGrown(function () {
       done = true;
       var m = Media.add({ kind: kind, ref: ref, title: (name || '').replace(/\.[^.]+$/, ''), when: 'shelf', ages: [0, 1, 2, 3, 4], attach: { type: 'room', id: 'math' } });
-      A.go('parent/media'); A.toast(L(['Added to Media. Choose where it belongs.', 'أُضيف إلى الوسائط. اختر مكانه.']));
+      A.go('parent/media'); A.toast(L(['Added to Media. Choose where it belongs.', 'أُضيف إلى الوسائط. اختر مكانه.']), 'hint');
     });
     /* a child who drops a file and walks away leaves nothing behind */
     setTimeout(function () { if (!done && !$('.sheet.on')) { Files.unpicked(ref); B.mediaDelete(ref); } }, 120000);
@@ -436,7 +437,7 @@
       A.rerender();
       var got = r.report.reduce(function (s, x) { return s + Math.max(0, x.lessons) + Math.max(0, x.ayat); }, 0);
       A.saveNow(function (ok) {
-        A.toast(L(['Joined with', 'تمّ الدمج مع']) + ' ' + (phone || L(['the phone', 'الهاتف'])) + (ok ? got ? ' · +' + A.num(got) : '' : '. ' + L(['Not saved on this computer yet.', 'لكنه لم يُحفظ على هذا الحاسوب بعد.'])));
+        A.toast(L(['Joined with', 'تمّ الدمج مع']) + ' ' + (phone || L(['the phone', 'الهاتف'])) + (ok ? got ? ' · +' + A.num(got) : '' : '. ' + L(['Not saved on this computer yet.', 'لكنه لم يُحفظ على هذا الحاسوب بعد.'])), ok ? 'ok' : 'bad');
       });
       linkState.last = Date.now();
       return A.Sync.stateOut();
@@ -446,9 +447,9 @@
   Desk.onLink = function (ev) {
     /* photos and recordings arrive from the phone one after another: the page looks once they have settled */
     if (ev.link === 'file') { clearTimeout(fileT); fileT = setTimeout(function () { Files.changed(); Files.refresh(); }, 900); return; }
-    if (ev.link === 'paired') { A.toast(L(['Paired with', 'اقترن مع']) + ' ' + ev.name); }
-    if (ev.link === 'badcode') A.toast(L(['A phone typed the wrong code', 'كتب هاتف رمزًا خاطئًا']));
-    if (ev.link === 'locked') A.toast(L(['Too many wrong codes. Make a new one.', 'رموز خاطئة كثيرة. أنشئ رمزًا جديدًا.']));
+    if (ev.link === 'paired') { A.toast(L(['Paired with', 'اقترن مع']) + ' ' + ev.name, 'ok'); }
+    if (ev.link === 'badcode') A.toast(L(['A phone typed the wrong code', 'كتب هاتف رمزًا خاطئًا']), 'bad');
+    if (ev.link === 'locked') A.toast(L(['Too many wrong codes. Make a new one.', 'رموز خاطئة كثيرة. أنشئ رمزًا جديدًا.']), 'bad');
     Desk.refresh();
   };
   Desk.refresh = function () {
@@ -458,7 +459,7 @@
     document.documentElement.classList.toggle('dk-full', !!i.full);
     if (/^#\/desk\//.test(location.hash) && !A.$('.sheet.on') && !(document.activeElement && /INPUT/.test(document.activeElement.tagName))) A.rerender(); else placeRail();
   };
-  Desk.onInstalled = function (ok) { A.toast(ok ? L(['Miftāḥ is in your Start menu and on the desktop', 'مفتاح الآن في قائمة ابدأ وعلى سطح المكتب']) : L(['It could not be installed', 'تعذّر التثبيت'])); Desk.refresh(); };
+  Desk.onInstalled = function (ok) { A.toast(ok ? L(['Miftāḥ is in your Start menu and on the desktop', 'مفتاح الآن في قائمة ابدأ وعلى سطح المكتب']) : L(['It could not be installed', 'تعذّر التثبيت']), ok ? 'ok' : 'bad'); Desk.refresh(); };
 
   /* ================= the grown-up pages ================= */
   function page(title, sub, body, icon) {
@@ -561,7 +562,7 @@
         $('#pc-keys', v).onclick = Desk.keys;
         $('#pc-data', v).onclick = function () { B.openFolder('data'); };
         $('#pc-prints', v).onclick = function () { B.openFolder('printables'); };
-        var acl = $('#pc-au-clr', v); if (acl) acl.onclick = function () { if (acl.dataset.arm !== '1') { acl.dataset.arm = '1'; acl.textContent = L(['Tap again', 'انقر مجددًا']); return; } if (window.Voice && Voice.clearAudio) Voice.clearAudio(); else B.audioClear(); A.toast(L(['Cleared', 'تم المسح'])); A.rerender(); };
+        var acl = $('#pc-au-clr', v); if (acl) acl.onclick = function () { if (acl.dataset.arm !== '1') { acl.dataset.arm = '1'; acl.textContent = L(['Tap again', 'انقر مجددًا']); return; } if (window.Voice && Voice.clearAudio) Voice.clearAudio(); else B.audioClear(); A.toast(L(['Cleared', 'تم المسح']), 'ok'); A.rerender(); };
         $('#pc-bkdir', v).onclick = function () { B.openFolder('backups'); };
         $$('[data-bk]', v).forEach(function (b) { b.onclick = function () { restore(b.dataset.bk); }; });
       }
@@ -579,7 +580,7 @@
     return { title: ds + tm, sub: L(['Before restore', 'قبل الاسترجاع']) };
   }
   function restore(name) {
-    var txt = B.backup(name); var o, info = {}; try { o = A.Sync.readFamily(txt, info); } catch (e) { A.toast(L(info.why === 'newer' ? A.Sync.NEWER : ['That backup could not be read', 'تعذّرت قراءة النسخة'])); return; }
+    var txt = B.backup(name); var o, info = {}; try { o = A.Sync.readFamily(txt, info); } catch (e) { A.toast(L(info.why === 'newer' ? A.Sync.NEWER : ['That backup could not be read', 'تعذّرت قراءة النسخة']), 'bad'); return; }
     var meta = bkLabel(name, true), d = meta.sub ? meta.title + ' (' + meta.sub + ')' : meta.title;
     A.sheet(L(['Go back to', 'ارجع إلى']) + ' ' + d, '<p class="dk-note">' + esc(L(['The record goes back to how it was that day. What came after is not lost: today is saved as a backup first.', 'يعود السجل كما كان ذلك اليوم. ما بعده يُحفظ جانبًا ولا يضيع: يُحفظ اليوم نسخةً أولًا.'])) + '</p>' + (info.faults.length ? '<p class="dk-note"><b>' + esc(L(A.Sync.PARTLY)) + '</b></p>' : '') + '<div class="dk-row2"><button class="btn pri" id="bk-go">' + esc(L(['Go back', 'ارجع'])) + '</button><button class="btn ghost" id="bk-no">' + esc(L(['Keep today', 'أبقِ اليوم'])) + '</button></div>', function (sh) {
       $('#bk-no', sh).onclick = A.closeSheet;
@@ -588,12 +589,12 @@
         var keep = { lang: A.S.lang, theme: A.S.theme, pin: A.S.pin, gate: A.S.gate, motion: A.S.motion };
         delete o.upd;
         if (!B.backupNow || !B.backupNow(name, JSON.stringify(A.Sync.recordOut()))) {
-          A.toast(L(['Could not save today’s backup first', 'تعذّر حفظ نسخة اليوم أولًا']));
+          A.toast(L(['Could not save today’s backup first', 'تعذّر حفظ نسخة اليوم أولًا']), 'bad');
           return;
         }
         A.adopt(A.Track.restored(A.S, A.shape(Object.assign(o, keep))));
         A.closeSheet(); A.go('parent');
-        A.saveNow(function (ok) { A.toast(ok ? L(['The record is as it was on', 'السجل كما كان في']) + ' ' + d : A.T('Not saved')); });
+        A.saveNow(function (ok) { A.toast(ok ? L(['The record is as it was on', 'السجل كما كان في']) + ' ' + d : A.T('Not saved'), ok ? 'ok' : 'bad'); });
       };
     });
   }
@@ -637,7 +638,7 @@
         var make = function (pdf) {
           var ch = list.filter(function (k) { return picked[pid][k.id]; }), html = '', made = 0, seed = A.seed();
           ch.forEach(function (k, i) { var r = Print.make(k.id, pid, seed + i * 7919); if (!r) return; Print.keep(r, pid); html += r.html; made++; });
-          if (!made) { A.toast(L(['Nothing to print yet', 'لا شيء للطباعة بعد'])); return; }
+          if (!made) { A.toast(L(['Nothing to print yet', 'لا شيء للطباعة بعد']), 'hint'); return; }
           Desk._pdf = !!pdf;
           Print.send(html, 'Miftah ' + p.name + ' ' + A.day());
         };

@@ -114,6 +114,7 @@
   Print.paperTwilight = paperTwilight;
   Print.send = function (html, name) {
     restore();
+    A.toast(L(['Getting the pages ready…', 'جارٍ تجهيز الصفحات…']), 'busy');
     var d = document.createElement('div'); d.id = 'printroot';
     var paper = '@page{size:A4;margin:0}#printroot{background:#fff}#printroot .pp,#printroot .pp.bkp{width:210mm;height:297mm;padding:10mm 11mm;margin:0 auto;align-items:stretch;gap:0;border:0;border-radius:0;background:#fff;color:#1b1610;box-shadow:none}#printroot .pp.bkc{align-items:center;justify-content:center;text-align:center}#printroot .pp>.pp-h,#printroot .pp>.pp-f,#printroot .pp>.pp-b,#printroot .pp>.bkp-p,#printroot .pp>.bkp-b{width:100%}@media print{#printroot .pp,#printroot .pp.bkp{width:100vw;height:99.6vh;padding:10mm 11mm;margin:0}}';
     var only = function (pre) { return (pre.trim() || 'html') + ',' + pre + 'body{margin:0!important;padding:0!important;background:#fff!important;height:auto!important;min-height:0!important;overflow:visible!important}' + pre + 'body>*:not(#printroot):not(svg){display:none!important}' + pre + '#printroot{display:block}'; };
@@ -131,8 +132,9 @@
     var imgs = Array.prototype.slice.call(d.querySelectorAll('img')).map(function (im) { return im.decode ? im.decode().catch(function () { }) : Promise.resolve(); });
     Promise.all(imgs).then(function () {
       setTimeout(function () {
+        A.doneWaiting();
         if (A.N.has()) {
-          if (A.N.call('printPage', name || 'Miftah') === false) { restore(); A.toast(T('Printing is not available on this device')); }
+          if (A.N.call('printPage', name || 'Miftah') === false) { restore(); A.toast(T('Printing is not available on this device'), 'bad'); }
           else if (!desk) { var was = window.__native.onResume; window.__native.onResume = function () { window.__native.onResume = was; setTimeout(restore, 600); if (was) was(); }; }
         } else { window.addEventListener('afterprint', restore, { once: true }); window.print(); }
       }, 260);

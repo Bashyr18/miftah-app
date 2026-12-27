@@ -198,7 +198,7 @@
       a.onended = function () { end(true); };
       a.onerror = function () {
         console.info('audio failed ' + url);
-        if (/^audio\/.*\.mp3$/.test(url)) A.toast(A.L(['This recording needs the internet once. After that it stays on this device.', 'يحتاج هذا التسجيل إلى الإنترنت مرة واحدة، ثم يبقى على الجهاز.']));
+        if (/^audio\/.*\.mp3$/.test(url)) A.toast(A.L(['This recording needs the internet once. After that it stays on this device.', 'يحتاج هذا التسجيل إلى الإنترنت مرة واحدة، ثم يبقى على الجهاز.']), 'hint');
         end(false);
       };
       a.onplaying = function () { console.info('audio playing ' + url); };

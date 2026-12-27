@@ -25,6 +25,7 @@ F5 charts ─┘   P5 the Lab ──────┤
 | F4 | Paper and pen: kinds of page, handwriting, marking, printing | `lesson/book*.js`, `core/pen.js`, `core/print.js` | `book-1..3` pass; printed pages looked at | **Closed** (A4 EN & Letter AR PDFs visually checked with zero cut pages; RTL SVG `text-anchor` fixed in `book-pages.js`) |
 | F5 | One chart kit for all progress | `views/charts.js`, `css/23-charts.css`, `tools/chart-check.js` | `tools/chart-check.js` passes; no overflow from 320 to 1600 | **Closed** (`chart-check.js`: 621/0; wired across child, teen, parent, Qurʾān, books, and desktop rail) |
 | F7 | What pictures are made of: light, shadow, grain, glass. A scene says only a colour, the kit does the rest | `lesson/scene.js` (`Scene.K`, `Scene.dress`), `lesson/scene-grain.js` (made by `tools/grain_build.py`) | Every scene draws, 60 frames a second, seen on screen and on paper | **Closed** (seen on screen and on paper) |
+| F8 | What every press gets back: a tick once saved, one message with a mark for done, failed, needed or working, Undo | `core/feedback.js`, `css/27-feedback.css`, `A.toast` in `core.js` | `tools/feedback-check.js` finds no silent button; `review` passes | **Closed** 27 December ([FIXES.md](FIXES.md), R11) |
 | F6 | One command for every check | `node tools/checks.js` | Runs all suites, fails if one fails | **Closed** (28 suites on 27 December, all passing) |
 
 ## Pages

@@ -331,19 +331,22 @@ fn verified_manifest(raw: &str, public_key: &str) -> Option<String> {
     if !latest.is_object() { return None; }
     Some(latest.to_string())
 }
-fn fetch_version_json() -> Option<String> {
-    let key = option_env!("MIFTAH_UPDATE_PUBLIC_KEY")?.trim();
-    let raw = net::text(&format!("{}latest/download/version.json", UPD_FROM), 65536).ok()?;
-    verified_manifest(&raw, key)
+/* the public key this copy trusts (windows/app/build.rs) */
+const UPD_KEY: &str = env!("MIFTAH_UPDATE_PUBLIC_KEY");
+/* or why not: "key" this copy was built without one, "net" GitHub did not answer, "sig" what came back is not signed by it */
+fn fetch_version_json() -> Result<String, &'static str> {
+    if UPD_KEY.is_empty() { return Err("key"); }
+    let raw = net::text(&format!("{}latest/download/version.json", UPD_FROM), 65536).map_err(|_| "net")?;
+    verified_manifest(&raw, UPD_KEY).ok_or("sig")
 }
 fn update_check() {
     std::thread::spawn(|| {
         let latest = fetch_version_json();
-        *UPD_CANDIDATE.lock().unwrap() = latest.as_deref().and_then(parse_update_candidate);
-        let res = latest.map(|b| {
-            format!("{{\"latest\":{},\"current\":{{\"name\":{},\"code\":{}}}}}", b, js(VERSION), CODE)
+        *UPD_CANDIDATE.lock().unwrap() = latest.as_deref().ok().and_then(parse_update_candidate);
+        post(match latest {
+            Ok(b) => format!("window.Upd&&Upd.onCheck({})", js(&format!("{{\"latest\":{},\"current\":{{\"name\":{},\"code\":{}}}}}", b, js(VERSION), CODE))),
+            Err(why) => format!("window.Upd&&Upd.onCheck(null,{})", js(why)),
         });
-        post(format!("window.Upd&&Upd.onCheck({})", res.map(|r| js(&r)).unwrap_or_else(|| "null".into())));
     });
 }
 fn update_install(_url: String, _sha: String) -> bool {
@@ -355,7 +358,7 @@ fn update_install(_url: String, _sha: String) -> bool {
         let _guard = Guard;
 
         let cand = cached.or_else(|| {
-            let b = fetch_version_json()?;
+            let b = fetch_version_json().ok()?;
             let c = parse_update_candidate(&b);
             *UPD_CANDIDATE.lock().unwrap() = c.clone();
             c

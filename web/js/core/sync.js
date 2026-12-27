@@ -372,13 +372,13 @@
       if (render) A.rerender();
       var gotL = r.report.reduce(function (n, x) { return n + Math.max(0, x.lessons) + Math.max(0, x.ayat); }, 0);
       A.saveNow(function (ok) {
-      if (!ok) { A.toast(L(['Joined with', 'دُمج مع']) + ' ' + payload.name + '. ' + L(['Not saved on this device yet.', 'لكنه لم يُحفظ على هذا الجهاز بعد.'])); return; }
+      if (!ok) { A.toast(L(['Joined with', 'دُمج مع']) + ' ' + payload.name + '. ' + L(['Not saved on this device yet.', 'لكنه لم يُحفظ على هذا الجهاز بعد.']), 'bad'); return; }
       if (!payload.quiet || gotL) A.toast(L(['Synced with', 'تم الدمج مع']) + ' ' + payload.name +
         (gotL ? ' · +' + A.num(gotL) : ''));
       /* the record is safe: now the photos and recordings it uses, each one confirmed */
       Files.copy(!!payload.quiet);
       });
-    } catch (e) { if (!payload.quiet) A.toast(L(WHY.fail)); }
+    } catch (e) { if (!payload.quiet) A.toast(L(WHY.fail), 'bad'); }
   }
   Sync.applyPending = function (navigating) {
     if (!Sync.canJoin(navigating)) return;
@@ -391,15 +391,15 @@
   window.__native.onLanSynced = function (ok, merged, name, got, sent, quiet) {
     Sync.busy = false;
     if (ignoreLan) { ignoreLan = false; return; }
-    if (!ok) { if (!quiet || name === 'forgotten') A.toast(L(WHY[name] || WHY.fail)); return; }
+    if (!ok) { if (!quiet || name === 'forgotten') A.toast(L(WHY[name] || WHY.fail), 'bad'); return; }
     var payload = { merged: merged, name: name, got: got, quiet: quiet };
     if (Sync.canJoin()) applyLan(payload, true);
     else pendingLan = payload;
   };
   window.__native.onLanPaired = function (ok, name, err) {
     var st = $('#sy-st'); if (st) st.textContent = '';
-    if (!ok) { A.toast(L(WHY[err] || WHY.fail)); var go = $('#sy-pair'); if (go) go.disabled = false; return; }
-    A.closeSheet(); A.toast(L(['Paired with', 'اقترن مع']) + ' ' + name); setTimeout(function () { Sync.lanNow(false); }, 300);
+    if (!ok) { A.toast(L(WHY[err] || WHY.fail), 'bad'); var go = $('#sy-pair'); if (go) go.disabled = false; return; }
+    A.closeSheet(); A.toast(L(['Paired with', 'اقترن مع']) + ' ' + name, 'ok'); setTimeout(function () { Sync.lanNow(false); }, 300);
   };
   window.__native.onLanFound = function (list) {
     var box = $('#sy-found'); if (!box) return;
@@ -411,7 +411,7 @@
     var box = $('#sy-lan'); if (!box) return;
     box.innerHTML = '<p class="sy-p">' + esc(L(['Enter the pairing code shown on', 'أدخل رمز الاقتران الظاهر على'])) + ' <b>' + esc(pc.name) + '</b></p><input class="tin sy-code" id="sy-code" autocomplete="off" spellcheck="false" autocapitalize="off" maxlength="48" dir="ltr" aria-label="' + esc(L(['Pairing code', 'رمز الاقتران'])) + '"><button class="btn pri wide" id="sy-pair" style="margin-top:10px">' + esc(L(['Pair', 'اقرن'])) + '</button><small class="sy-st" id="sy-st"></small>';
     var i = $('#sy-code', box), go = $('#sy-pair', box); i.focus();
-    var send = function () { var c = i.value.toLowerCase().replace(/[٠-٩]/g, function (d) { return '٠١٢٣٤٥٦٧٨٩'.indexOf(d); }).replace(/[\s-]/g, ''); if (!/^[a-f0-9]{32}$/.test(c)) { Fx.shake(i); return; } go.disabled = true; $('#sy-st', box).textContent = L(['Pairing…', 'جارٍ الاقتران…']); B().lanPair(pc.ip, pc.port || 47731, pc.id, c); };
+    var send = function () { var c = i.value.toLowerCase().replace(/[٠-٩]/g, function (d) { return '٠١٢٣٤٥٦٧٨٩'.indexOf(d); }).replace(/[\s-]/g, ''); if (!/^[a-f0-9]{32}$/.test(c)) { A.need(i, L(['That code is not complete yet', 'الرمز غير مكتمل بعد'])); return; } go.disabled = true; $('#sy-st', box).textContent = L(['Pairing…', 'جارٍ الاقتران…']); B().lanPair(pc.ip, pc.port || 47731, pc.id, c); };
     go.onclick = send; i.onkeydown = function (e) { if (e.key === 'Enter') send(); };
   }
   function lanBlock() {
@@ -424,10 +424,10 @@
     var m = $('#sy-man', sh); if (m) m.onclick = function () {
       var box = $('#sy-lan', sh);
       box.innerHTML = '<p class="sy-p">' + esc(L(['You can find the IP address and code on your PC under Phone and computer.', 'العنوان والرمز على الحاسوب في «الهاتف والحاسوب».'])) + '</p><input class="tin" id="sy-ip" inputmode="decimal" placeholder="192.168.1.20" dir="ltr"><button class="btn ghost wide" id="sy-ipgo" style="margin-top:8px">' + esc(L(['Continue', 'متابعة'])) + '</button><small class="sy-st" id="sy-st"></small><div id="sy-found"></div>';
-      $('#sy-ipgo', box).onclick = function () { var ip = $('#sy-ip', box).value.trim(); if (!/^\d{1,3}(\.\d{1,3}){3}$/.test(ip)) { Fx.shake($('#sy-ip', box)); return; } $('#sy-st', box).textContent = L(['Connecting to that computer…', 'يسأل ذلك الحاسوب…']); B().lanProbe(ip); };
+      $('#sy-ipgo', box).onclick = function () { var ip = $('#sy-ip', box).value.trim(); if (!/^\d{1,3}(\.\d{1,3}){3}$/.test(ip)) { A.need($('#sy-ip', box), L(['Type the address as your computer shows it, like 192.168.1.20', 'اكتب العنوان كما يظهر على حاسوبك، مثل 192.168.1.20'])); return; } $('#sy-st', box).textContent = L(['Connecting to that computer…', 'يسأل ذلك الحاسوب…']); B().lanProbe(ip); };
     };
-    var n = $('#sy-now', sh); if (n) n.onclick = function () { A.closeSheet(); if (Sync.lanNow(false)) A.toast(L(['Syncing…', 'جارٍ الدمج…'])); };
-    var g = $('#sy-forget', sh); if (g) g.onclick = function () { B().lanForget(); A.closeSheet(); A.toast(L(['Forgotten', 'نُسي'])); };
+    var n = $('#sy-now', sh); if (n) n.onclick = function () { A.closeSheet(); if (Sync.lanNow(false)) A.toast(L(['Syncing…', 'جارٍ الدمج…']), 'busy'); };
+    var g = $('#sy-forget', sh); if (g) g.onclick = function () { B().lanForget(); A.closeSheet(); A.toast(L(['Forgotten', 'نُسي']), 'ok'); };
   }
   /* at home, a paired phone joins quietly when Miftāḥ opens or comes back, at most every ten minutes */
   var lastQuietAttempt = 0;
@@ -464,7 +464,7 @@
     var discard = function () { if (token) A.N.call('finishImport', token, false); };
     function preview() {
       var o, info = {};
-      try { o = Sync.readFamily(txt, info); } catch (e) { discard(); A.toast(L(info.why === 'newer' ? Sync.NEWER : ['That file could not be read', 'تعذرت قراءة الملف'])); return; }
+      try { o = Sync.readFamily(txt, info); } catch (e) { discard(); A.toast(L(info.why === 'newer' ? Sync.NEWER : ['That file could not be read', 'تعذرت قراءة الملف']), 'bad'); return; }
       var names = o.profiles.map(function (p) { return p.name; }).join(' · ');
       var attachments = withFiles ?
         L([A.num(files || 0) + ' new attachment(s) ready to copy', A.num(files || 0) + ' من المرفقات الجديدة جاهزة للنسخ']) :
@@ -483,11 +483,11 @@
             if (withFiles) Files.changed();
             A.closeSheet();
             A.saveNow(function (ok) {
-              if (!ok) { A.toast(A.T('Not saved')); return; }
-              A.toast(L(['Family records merged.', 'دُمجت سجلات الأسرة.']));
+              if (!ok) { A.toast(A.T('Not saved'), 'bad'); return; }
+              A.toast(L(['Family records merged.', 'دُمجت سجلات الأسرة.']), 'ok');
             });
             A.go('parent', {replace:true});
-          } catch (e) { A.closeSheet(); A.toast(L(['Could not merge that file.', 'تعذّر دمج الملف'])); }
+          } catch (e) { A.closeSheet(); A.toast(L(['Could not merge that file.', 'تعذّر دمج الملف']), 'bad'); }
         };
       }, { onClose: discard });
     }

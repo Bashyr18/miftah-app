@@ -116,7 +116,7 @@
   };
   Ink.print = function (sh, pid) {
     var html = Ink.renderHtml(sh, pid);
-    if (!html) { A.toast(L(['This sheet can no longer be made.', 'لم يعد بالإمكان صنع هذه الورقة.'])); return false; }
+    if (!html) { A.toast(L(['This sheet can no longer be made.', 'لم يعد بالإمكان صنع هذه الورقة.']), 'bad'); return false; }
     Print.send(html, 'Miftah-' + (sh.id || 'sheet'));
     return true;
   };
@@ -283,7 +283,7 @@
           var any = Object.keys(sh.ink || {}).some(function (k) { return (sh.ink[k] || []).length; });
           A.sheet(L(['Send it to your grown-up?', 'أترسلها إلى الكبير؟']), '<p class="ink-q">' + esc(any ? L(['After this you cannot change it. They will mark it, and you will see their marks here.', 'بعدها لا يمكنك تغييرها. سيصححها وسترى تصحيحه هنا.']) : L(['There is no writing on it yet.', 'لا كتابة عليها بعد.'])) + '</p><div class="ink-q2"><button class="btn pri" id="ink-yes"' + (any ? '' : ' disabled') + '>' + esc(L(['Send it', 'أرسلها'])) + '</button><button class="btn sec" id="ink-no">' + esc(L(['Keep writing', 'أكمل الكتابة'])) + '</button></div>', function (s2) {
             $('#ink-no', s2).onclick = A.closeSheet;
-            var y = $('#ink-yes', s2); if (y) y.onclick = function () { sh.sub = A.now().getTime(); A.saveNow(); A.closeSheet(); if (window.Fx) Fx.bloomAt(f, '#f1d59e', true); A.toast(L(['Sent. Well done.', 'أُرسلت. أحسنت.'])); A.go(args[1] === 'list' ? 'sheets' : 'home'); };
+            var y = $('#ink-yes', s2); if (y) y.onclick = function () { sh.sub = A.now().getTime(); A.saveNow(); A.closeSheet(); if (window.Fx) Fx.bloomAt(f, '#f1d59e', true); A.toast(L(['Sent. Well done.', 'أُرسلت. أحسنت.']), 'ok'); A.go(args[1] === 'list' ? 'sheets' : 'home'); };
           });
         };
       },

@@ -326,14 +326,14 @@
       $('#bk-file-b', sh).onclick = function () { fi.click(); };
       fi.onchange = function () {
         if (!fi.files || !fi.files[0]) return;
-        if (fi.files[0].size > MAX_COURSE_BYTES) { A.toast(L(['That file is too large (max 2 MB)', 'هذا الملف كبير جدًا (الحد ٢ ميغابايت)'])); fi.value = ''; return; }
+        if (fi.files[0].size > MAX_COURSE_BYTES) { A.toast(L(['That file is too large (max 2 MB)', 'هذا الملف كبير جدًا (الحد ٢ ميغابايت)']), 'bad'); fi.value = ''; return; }
         var r = new FileReader(); r.onload = function () { ta.value = String(r.result || ''); }; r.readAsText(fi.files[0]);
       };
       $('#bk-imp-go', sh).onclick = function () {
-        if (ta.value.length > MAX_COURSE_BYTES) { A.toast(L(['That text is too large (max 2 MB)', 'هذا النص كبير جدًا (الحد ٢ ميغابايت)'])); return; }
+        if (ta.value.length > MAX_COURSE_BYTES) { A.toast(L(['That text is too large (max 2 MB)', 'هذا النص كبير جدًا (الحد ٢ ميغابايت)']), 'bad'); return; }
         var bk = B.importCourse(ta.value, { name: $('#bk-imp-n', sh).value, room: $('#bk-imp-r', sh).value });
-        if (!bk) { A.toast(L(['Add at least one lesson to import', 'أضف درسًا واحدًا على الأقل للاستيراد'])); return; }
-        A.closeSheet(); A.toast(L(['Imported: ', 'تم الاستيراد: ']) + bk.name); A.go('parent/books/' + bk.id);
+        if (!bk) { A.toast(L(['Add at least one lesson to import', 'أضف درسًا واحدًا على الأقل للاستيراد']), 'hint'); return; }
+        A.closeSheet(); A.toast(L(['Imported: ', 'تم الاستيراد: ']) + bk.name, 'ok'); A.go('parent/books/' + bk.id);
       };
     });
   }
@@ -393,7 +393,7 @@
         $$('[data-follow]', v).forEach(function (b) { b.onclick = function () { var p = A.profile(b.dataset.follow), f = follows(p); f[room] = f[room] === bk.id ? null : bk.id; if (!f[room]) delete f[room]; A.D(p.id).path = null; A.saveNow();
           var on = f[room] === bk.id, sw = $('.switch', b), sm = $('small', b); b.setAttribute('aria-checked', on ? 'true' : 'false'); if (sw) sw.classList.toggle('on', on); if (sm) sm.textContent = on ? L(['Follows this course for ', 'يتّبع هذا المقرر في ']) + L(R.name) : L(['Not assigned', 'لا يتّبعه']); }; });
         var nm = $('#bk-name', v); nm.onchange = function () { var t = nm.value.trim(); if (t) { bk.name = t; bk.at = Date.now(); B.register(); A.saveNow(); } };
-        var ys = $('#bk-y', v); if (ys) ys.onchange = function () { bk.y = +ys.value; bk.at = Date.now(); B.register(); A.saveNow(); A.toast(L(['Saved', 'حُفظ'])); };
+        var ys = $('#bk-y', v); if (ys) ys.onchange = function () { bk.y = +ys.value; bk.at = Date.now(); B.register(); A.saveSay(L(['Saved', 'حُفظ'])); };
         $('#bk-add', v).onclick = function () {
           var lesson = blank(nextLessonNum(bk)), i = bk.lessons.length;
           bk.lessons.push(lesson); A.saveNow();
@@ -404,17 +404,17 @@
         };
         $('#bk-paste', v).onclick = function () { paste(bk); };
         $('#bk-copy', v).onclick = function () {
-          var t = B.exportText(bk); if (!t) { A.toast(L(['Fill in at least one lesson first', 'املأ درسًا واحدًا على الأقل أولًا'])); return; }
-          var fail = function () { A.toast(L(['Could not copy. Use Export file instead.', 'تعذّر النسخ. استعمل تصدير ملف بدلًا من ذلك.'])); };
-          if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(t).then(function () { A.toast(L(['Copied. Paste it for a friend, or on another device.', 'نُسخ. الصقه لصديق أو في جهاز آخر.'])); }).catch(fail);
+          var t = B.exportText(bk); if (!t) { A.toast(L(['Fill in at least one lesson first', 'املأ درسًا واحدًا على الأقل أولًا']), 'hint'); return; }
+          var fail = function () { A.toast(L(['Could not copy. Use Export file instead.', 'تعذّر النسخ. استعمل تصدير ملف بدلًا من ذلك.']), 'bad'); };
+          if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(t).then(function () { A.toast(L(['Copied. Paste it for a friend, or on another device.', 'نُسخ. الصقه لصديق أو في جهاز آخر.']), 'ok'); }).catch(fail);
           else fail();
         };
         $('#bk-exp', v).onclick = function () {
-          var t = B.exportText(bk); if (!t) { A.toast(L(['Fill in at least one lesson first', 'املأ درسًا واحدًا على الأقل أولًا'])); return; }
+          var t = B.exportText(bk); if (!t) { A.toast(L(['Fill in at least one lesson first', 'املأ درسًا واحدًا على الأقل أولًا']), 'hint'); return; }
           var slug = String(bk.name || 'course').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'course';
           var fname = 'Miftah-course-' + slug + '.json';
           if (A.N.has()) A.N.call('exportFile', fname, t);
-          else { var u = URL.createObjectURL(new Blob([t], { type: 'application/json;charset=utf-8' })), a = document.createElement('a'); a.href = u; a.download = fname; a.click(); setTimeout(function () { URL.revokeObjectURL(u); }, 60000); A.toast(L(['Course file ready', 'ملف المقرر جاهز'])); }
+          else { var u = URL.createObjectURL(new Blob([t], { type: 'application/json;charset=utf-8' })), a = document.createElement('a'); a.href = u; a.download = fname; a.click(); setTimeout(function () { URL.revokeObjectURL(u); }, 60000); A.toast(L(['Course file ready', 'ملف المقرر جاهز']), 'ok'); }
         };
         var del = $('#bk-del', v), delT = null, delLabel = del.textContent;
         del.onclick = function () {
@@ -506,7 +506,7 @@
       input.value = lesson.title;
       update();
       saved();
-      A.toast(L(['Saved', 'حُفظ']));
+      A.toast(L(['Saved', 'حُفظ']), 'ok');
     };
     update();
   }
@@ -522,11 +522,11 @@
     A.sheet(L(['Paste a whole course', 'الصق مقررًا كاملًا']), '<p class="bk-help">' + esc(L(['Start each lesson with # and its number. Only the lessons you paste will change.', 'كل درس يبدأ بـ # ورقمه. لا يتغيّر إلا ما في النص من دروس.'])) + '</p>' + help(ar) + '<textarea class="tin bk-ta big" dir="auto" spellcheck="false" aria-label="' + esc(L(['Course text', 'نص المقرر'])) + '" placeholder="' + esc('# 1 …\n' + (ar ? EX_AR : EX) + '\n\n# 2 …') + '"></textarea><button class="btn pri wide" id="bk-in">' + esc(L(['Import lessons', 'أدخل الدروس'])) + '</button>', function (sh) {
       $('#bk-in', sh).onclick = function () {
         var raw = $('.bk-ta', sh).value;
-        if (raw.length > MAX_COURSE_BYTES) { A.toast(L(['That text is too large (max 2 MB)', 'هذا النص كبير جدًا (الحد ٢ ميغابايت)'])); return; }
+        if (raw.length > MAX_COURSE_BYTES) { A.toast(L(['That text is too large (max 2 MB)', 'هذا النص كبير جدًا (الحد ٢ ميغابايت)']), 'bad'); return; }
         var got = B.parseCourse(raw).lessons, n = 0;
         got.forEach(function (g) { if (!hasContent(g)) return; var at = bk.lessons.filter(function (x) { return x.n === g.n; })[0]; if (!at) { at = { n: g.n }; bk.lessons.push(at); } at.title = g.title; at.words = g.words; at.grammar = g.grammar; at.sents = g.sents; at.qs = g.qs; at.modifiedAt = A.now().getTime(); n++; });
         bk.lessons.sort(function (a, b) { return a.n - b.n; }); bk.at = Date.now();
-        B.register(); A.saveNow(); A.closeSheet(); A.toast(L(['Imported lessons: ', 'دروس أُدخلت: ']) + A.num(n)); A.rerender();
+        B.register(); A.saveNow(); A.closeSheet(); A.toast(L(['Imported lessons: ', 'دروس أُدخلت: ']) + A.num(n), 'ok'); A.rerender();
       };
     });
   }

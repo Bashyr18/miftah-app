@@ -120,11 +120,11 @@
   function showRecovery(code) {
     A.sheet(L(['Save your recovery code', 'احفظ رمز الاسترداد']), '<p>' + esc(L(['Keep this code somewhere private. You can use it to clear a forgotten PIN.', 'احتفظ بهذا الرمز في مكان خاص. يمكنك استخدامه لإلغاء رمز والدين منسي.'])) + '</p><p id="gp-recovery-code" dir="ltr" style="overflow-wrap:anywhere;user-select:text"><code>' + esc(code.match(/.{8}/g).join(' ')) + '</code></p>');
   }
-  function pinError() { A.toast(L(['A PIN cannot be used here', 'حماية رمز الوالدين غير متاحة هنا'])); }
+  function pinError() { A.toast(L(['A PIN cannot be used here', 'حماية رمز الوالدين غير متاحة هنا']), 'bad'); }
   A.pinSet = async function (input) {
     var pin = input.value.trim(), state = A.S;
     if (pinBusy || !open()) return;
-    if (!/^\d{4,6}$/.test(pin)) { A.toast(L(['Use 4 to 6 digits', 'استعمل ٤ إلى ٦ أرقام'])); return; }
+    if (!/^\d{4,6}$/.test(pin)) { A.toast(L(['Use 4 to 6 digits', 'استعمل ٤ إلى ٦ أرقام']), 'hint'); return; }
     pinBusy = true;
     try {
       var next = await makePin(pin);
@@ -135,12 +135,12 @@
   };
   A.pinClear = function () {
     if (pinBusy || !open() || !A.S.pin) return;
-    A.S.pin = ''; A.S.gate = { a: 0 }; A.saveNow(); A.rerender(); A.toast(T('Saved'));
+    A.S.pin = ''; A.S.gate = { a: 0 }; A.saveNow(); A.rerender(); A.toast(T('Saved'), 'ok');
   };
   function pinLockLeft() { var g = A.S.gate || {}; return g.until && g.until > Date.now() ? Math.ceil((g.until - Date.now()) / 1000) : 0; }
   async function checkPin(val, recovery, input) {
     var left = pinLockLeft();
-    if (left > 0) { A.toast(L(['Wait ' + left + 's before trying again', 'انتظر ' + A.num(left) + ' ثانية قبل المحاولة'])); return null; }
+    if (left > 0) { A.toast(L(['Wait ' + left + 's before trying again', 'انتظر ' + A.num(left) + ' ثانية قبل المحاولة']), 'hint'); return null; }
     var state = A.S, stored = state.pin, record = pinRecord.exec(stored), route = A.route(), match = false, next = null;
     if (recovery) {
       val = val.toLowerCase().replace(/[\s-]/g, '');
@@ -397,7 +397,7 @@
             $('#scr-later', box).onclick = function () { A.closeSheet(); A.go('parent/' + pid + '/today'); };
           });
         };
-        $('#pp-go', v).onclick = function () { if (!res) return; Print.keep(res, pid); Print.send(res.html, 'Miftah ' + res.title); if (res.q || res.use === 'do') A.toast(L(['It is on Today, for when it is finished. If you did not print it, choose Not used there.', 'تجدها في «اليوم» لحين إنجازها. وإن لم تطبعها فاختر هناك «لم تُستعمل».'])); };
+        $('#pp-go', v).onclick = function () { if (!res) return; Print.keep(res, pid); Print.send(res.html, 'Miftah ' + res.title); if (res.q || res.use === 'do') A.toast(L(['It is on Today, for when it is finished. If you did not print it, choose Not used there.', 'تجدها في «اليوم» لحين إنجازها. وإن لم تطبعها فاختر هناك «لم تُستعمل».']), 'hint'); };
       }
     };
   }
@@ -416,7 +416,7 @@
         mount: function (v) {
           stop = Ink.mount($('#mk-ink', v), sh, pid, readOnly ? 'view' : 'parent');
           var dn = $('#mk-done', v); if (dn) dn.onclick = function () { Print.done(code, true, pid); A.saveSay(T('Saved')); A.rerender(); };
-          var ag = $('#mk-again', v); if (ag) ag.onclick = function () { Print.again(code, pid); A.toast(L(['Returned to their home screen with their writing saved', 'أُعيدت إلى صفحته الرئيسية مع حفظ كتابته'])); A.go('parent/' + pid + '/today'); };
+          var ag = $('#mk-again', v); if (ag) ag.onclick = function () { Print.again(code, pid); A.toast(L(['Returned to their home screen with their writing saved', 'أُعيدت إلى صفحته الرئيسية مع حفظ كتابته']), 'ok'); A.go('parent/' + pid + '/today'); };
           var pr = $('#mk-print', v); if (pr) pr.onclick = function () { Ink.print(sh, pid); };
         },
         unmount: function () { if (stop) stop(); }
@@ -440,7 +440,7 @@
         $$('.mk', v).forEach(function (b) { b.onclick = function () { var i = +b.dataset.i; right[i] = !right[i]; b.setAttribute('aria-checked', right[i] ? 'true' : 'false'); var c = $('.mk-c', b); c.classList.toggle('on', right[i]); c.innerHTML = A.icon(right[i] ? 'check' : 'close', 18); Fx.tap(); }; });
         $('#mk-go', v).onclick = function () { Print.mark(code, right, pid); A.saveSay(T('Saved')); if (onScreen) A.rerender(); else A.go('parent/' + pid + '/today'); };
         var pr = $('#mk-print', v); if (pr) pr.onclick = function () { Ink.print(sh, pid); };
-        var ag = $('#mk-again', v); if (ag) ag.onclick = function () { Print.again(code, pid); A.toast(L(['Returned to their home screen with their writing saved', 'أُعيدت إلى صفحته الرئيسية مع حفظ كتابته'])); A.go('parent/' + pid + '/today'); };
+        var ag = $('#mk-again', v); if (ag) ag.onclick = function () { Print.again(code, pid); A.toast(L(['Returned to their home screen with their writing saved', 'أُعيدت إلى صفحته الرئيسية مع حفظ كتابته']), 'ok'); A.go('parent/' + pid + '/today'); };
       },
       unmount: function () { if (stop) stop(); }
     };
@@ -481,7 +481,7 @@
         ayatCard +
         (list.length ? list.map(function (k) { var q = k.split(':'), sn = +q[0], an = +q[1], su = Q.q[sn]; return '<div class="card hear"><div class="hear-h"><b>' + esc(A.surahName(sn)) + ' · ' + A.num(an) + '</b><button class="btn sec sm" data-play-a="' + k + '" aria-label="' + esc(L(['Reference', 'القارئ'])) + '">' + A.icon('speak', 16) + '<span>' + esc(L(['Reference', 'القارئ'])) + '</span></button></div>' + (recsMap[k] ? '<div class="hear-acts">' + recCtl(sn, an) + '</div>' : '') + '<div class="quran hear-v" lang="ar" dir="rtl">' + su.v[an - 1][1] + '</div><div class="grades"><button class="grade" data-hg="2" data-k="' + k + '">' + esc(T('Smooth')) + '</button><button class="grade" data-hg="1" data-k="' + k + '">' + esc(T('Small slips')) + '</button><button class="grade" data-hg="0" data-k="' + k + '">' + esc(T('Not yet')) + '</button></div></div>'; }).join('') : '<div class="card"><p style="color:var(--t2)">' + esc(L(['Nothing to hear right now. Each āyah appears here once it is memorised, then again every two weeks.', 'لا توجد آيات تنتظر التسميع الآن. تظهر الآيات هنا مع حفظها وتعود كل أسبوعين للمراجعة.'])) + '</p></div>') + '<div class="card"><h3>' + esc(T('Already memorised')) + '</h3><p style="color:var(--t2);line-height:1.45;font-size:calc(14.5px*var(--tz,1));margin-bottom:8px">' + esc(L(['Do they already know a sūrah by heart? Mark it here and it will come up for revision.', 'هل حفظ سورة قبل استخدام مفتاح؟ علّمها هنا لإدخالها في جدول المراجعة المنتظمة.'])) + '</p><div style="display:flex;gap:8px"><select class="input" id="hk-s" style="font-size:calc(15px*var(--tz,1));flex:1"><option value="">…</option>' + Q.order.filter(function (s) { return (h.finished || []).indexOf(s) < 0; }).map(function (s) { return '<option value="' + s + '">' + esc(A.surahName(s)) + '</option>'; }).join('') + '</select><button class="btn sec" id="hk-go">' + esc(T('Mark')) + '</button></div></div>',
       mount: function (v) {
-        var kb = $('#hk-go', v); if (kb) kb.onclick = function () { var sv = +$('#hk-s', v).value; if (!sv) return; Hifz.markKnown(sv, p.id); A.toast(T('Saved')); A.rerender(); };
+        var kb = $('#hk-go', v); if (kb) kb.onclick = function () { var sv = +$('#hk-s', v).value; if (!sv) { A.need($('#hk-s', v).nextElementSibling || $('#hk-s', v), L(['Choose a sūrah first', 'اختر سورة أولًا'])); return; } Hifz.markKnown(sv, p.id); A.toast(T('Saved'), 'ok'); A.rerender(); };
         $$('[data-play-a]', v).forEach(function (b) { b.onclick = function () { var q = b.dataset.playA.split(':'); Voice.ayah(+q[0], +q[1]); }; });
         $$('[data-hg]', v).forEach(function (b) { b.onclick = function () { var q = b.dataset.k.split(':'); Voice.stop(); Hifz.mark(+q[0], +q[1], +b.dataset.hg, 'parent', p.id); A.saveNow(); A.rerender(); }; });
       }
@@ -522,7 +522,7 @@
       if (!k.delayed) why.push(T('Needs to remember it a day or more later'));
       if (k.delayed < 2 && n.production + n.observed < 1) why.push(L(['Use it in real life, or remember it twice after a break','طبّقها عمليًا أو استرجعها مرتين بعد فاصل زمني'])); }
     A.sheet(L(sk.title), '<p style="color:var(--t2);margin-bottom:10px">' + esc(A.stateText(sid, true, pid)) + '</p><button class="btn sec wide" data-a="ws-guide" data-s="' + esc(sid) + '" data-p="' + esc(pid) + '">' + A.icon('book',20) + esc(L(['Teaching guide','دليل التدريس'])) + '</button><button class="btn sec wide" data-a="bk-board" data-s="' + esc(sid) + '">' + A.icon('pen', 20) + esc(L(['Teach on the board', 'اشرح على السبورة'])) + '</button><div class="lst"><div class="li"><span class="grow"><b>' + esc(T('Recognised')) + '</b></span>' + A.num(n.recognition) + '</div><div class="li"><span class="grow"><b>' + esc(T('Recalled')) + '</b></span>' + A.num(n.recall) + '</div><div class="li"><span class="grow"><b>' + esc(T('Produced')) + '</b></span>' + A.num(n.production) + '</div><div class="li"><span class="grow"><b>' + esc(T('Seen in real life')) + '</b></span>' + A.num(n.observed) + '</div><div class="li"><span class="grow"><b>' + esc(T('Remembered after a break')) + '</b></span>' + A.num(k ? k.delayed : 0) + '</div><div class="li"><span class="grow"><b>' + esc(T('Last success')) + '</b></span>' + esc(last) + '</div></div>' + (why.length ? '<p class="ref" style="margin:10px 0;text-align:start">' + esc(why.join(' · ')) + '</p>' : '') + timelineHtml(sid, pid) + '<div style="display:grid;gap:8px;margin-top:12px"><button class="btn pri" id="sk-next">' + esc((d.pin || []).indexOf(sid) >= 0 ? T('Coming up next') : T('Teach this next')) + '</button><button class="btn sec" id="sk-teach">' + esc(T('Open this lesson')) + '</button><button class="btn ghost" id="sk-place">' + esc(placed ? T('Remove “already knows this”') : T('Mark: already knows this')) + '</button></div>', function (el) {
-      $('#sk-next', el).onclick = function () { d.pin = d.pin || []; if (d.pin.indexOf(sid) < 0) d.pin.push(sid); d.path = null; A.saveNow(); A.closeSheet(); A.toast(T('It will come up next')); };
+      $('#sk-next', el).onclick = function () { d.pin = d.pin || []; if (d.pin.indexOf(sid) < 0) d.pin.push(sid); d.path = null; A.saveNow(); A.closeSheet(); A.toast(T('It will come up next'), 'ok'); };
       $('#sk-teach', el).onclick = function () { A.closeSheet(); A.S.cur = pid; A.go('lesson/' + sid); };
       $('#sk-place', el).onclick = function () { if (placed) delete d.placed[sid]; else d.placed[sid] = 1; A.saveNow(); A.closeSheet(); A.rerender(); };
     });
@@ -611,7 +611,7 @@
     return {
       html: '<div class="card"><div id="set-form" style="display:grid;gap:12px"></div></div><div class="card"><h3>' + esc(T('Stage')) + '</h3><div class="segs st-pick"><button class="seg ' + (own ? '' : 'on') + '" aria-pressed="' + !own + '" data-st="">' + esc(L(['By age', 'حسب العمر'])) + '</button>' + A.STAGES.map(function (s) { var on = own && s.id === st; return '<button class="seg ' + (on ? 'on' : '') + '" aria-pressed="' + on + '" data-st="' + s.id + '">' + esc(L(s.name)) + '</button>'; }).join('') + '</div><p class="ref" style="margin-top:8px;text-align:start">' + (own ? '' : esc(L(['Now in ' + A.STAGES[st].name[0] + '. This changes as they grow.', 'المرحلة الآن: «' + A.STAGES[st].name[1] + '»، وتتغير مع العمر.'])) + ' ') + esc(L(['The stage changes how the screen looks and how long a session is. Each subject still has its own level.', 'تضبط المرحلة شكل الشاشة ومدة الجلسة، بينما تتقدّم كل مادة بحسب مستواها الخاص.'])) + '</p></div><div class="card"><h3>' + esc(T('Screen time each day')) + '</h3><div class="segs">' + [10, 15, 20, 30, 40, 60].map(function (m) { var on = Plan.limit(p) === m; return '<button class="seg ' + (on ? 'on' : '') + '" data-lim="' + m + '">' + A.num(m) + '</button>'; }).join('') + '</div><p class="ref" style="margin-top:8px;text-align:start">' + esc(L(['Minutes of screen time each day. The plan is made to fit, and a lesson is never cut off in the middle.', 'وقت الشاشة اليومي بالدقائق. تُضبط الجلسات لتناسبه، ولا يُقطع درس في منتصفه أبدًا.'])) + '</p></div>' + (st > 0 ? setupPlan(p) : '') + '<div class="card" data-fold="1"><h3>' + esc(L(['Subjects', 'المواد'])) + '</h3><div class="lst">' + C.order.map(function (r) { return '<button class="li" data-room="' + r + '"><span class="grow"><b>' + esc(L(C.rooms[r].name)) + '</b></span><span class="switch ' + (off[r] ? '' : 'on') + '"></span></button>'; }).join('') + '</div></div><button class="btn ghost wide" id="del-c" style="color:var(--bad);margin-top:8px">' + esc(T('Remove this child')) + '</button>',
       mount: function (v) {
-        A.V.__form($('#set-form', v), p, function () { A.saveNow(); A.toast(T('Saved')); A.rerender(); });
+        A.V.__form($('#set-form', v), p, function () { A.saveSay(T('Saved')); A.rerender(); });
         $$('[data-st]', v).forEach(function (b) { b.onclick = function () { if (b.dataset.st === '') delete p.stage; else p.stage = +b.dataset.st; A.D(p.id).path = null; A.placeDefault(p); A.saveNow(); A.rerender(); }; });
         bindPlan(p, v);
         $$('[data-lim]', v).forEach(function (b) { b.onclick = function () { p.limit = +b.dataset.lim; A.D(p.id).path = null; A.saveNow(); A.rerender(); }; });
@@ -642,7 +642,7 @@
     $$('[data-pace]', v).forEach(function (b) { b.onclick = function () { p.pace = b.dataset.pace; re(); }; });
     $$('[data-focus]', v).forEach(function (b) { b.onclick = function () { p.focus = p.focus || {}; p.focus[b.dataset.focus] = +b.dataset.v; re(); }; });
     $$('[data-pdel]', v).forEach(function (b) { b.onclick = function () { p.promises = p.promises.filter(function (x) { return x.id !== b.dataset.pdel; }); A.saveNow(); A.rerender(); }; });
-    var add = $('#pr-add', v); if (add) add.onclick = function () { var w = $('#pr-w', v).value.trim(), n = Math.max(1, +$('#pr-n', v).value || 1); if (!w) { $('#pr-w', v).focus(); return; } p.promises = p.promises || []; p.promises.push({ id: 'p' + Date.now().toString(36), what: w, n: n, kind: $('#pr-k', v).value }); Flow.checkPromises(p.id); A.saveNow(); A.rerender(); };
+    var add = $('#pr-add', v); if (add) add.onclick = function () { var w = $('#pr-w', v).value.trim(), n = Math.max(1, +$('#pr-n', v).value || 1); if (!w) { A.need($('#pr-w', v), L(['Write the promise first', 'اكتب الوعد أولًا'])); return; } p.promises = p.promises || []; p.promises.push({ id: 'p' + Date.now().toString(36), what: w, n: n, kind: $('#pr-k', v).value }); Flow.checkPromises(p.id); A.saveNow(); A.rerender(); };
   }
 
   /* ===== the grown-up: a parent, a teacher or a tutor, with a name the app can use ===== */
@@ -667,9 +667,9 @@
         var cur = role;
         $$('[data-role]', v).forEach(function (b) { b.onclick = function () { cur = b.dataset.role; $$('[data-role]', v).forEach(function (x) { x.classList.toggle('on', x === b); }); $('#me-org-f', v).hidden = cur === 'parent'; }; });
         $('#me-save', v).onclick = function () {
-          var n = $('#me-n', v).value.trim(); if (!n) { $('#me-n', v).focus(); return; }
+          var n = $('#me-n', v).value.trim(); if (!n) { A.need($('#me-n', v), L(['Write your name first', 'اكتب اسمك أولًا'])); return; }
           A.S.grown = { name: n, role: cur, org: cur === 'parent' ? '' : $('#me-o', v).value.trim(), at: A.now().getTime() };
-          A.saveNow(); A.toast(T('Saved')); A.go('parent');
+          A.saveSay(T('Saved')); A.go('parent');
         };
       }
     };
@@ -715,9 +715,9 @@
         if (window.Upd) Upd.bind();
         
         var rem = $('#s-rem', v); if (rem) rem.onclick = function () { S.remind.on = !S.remind.on; if (S.remind.on) A.N.call('requestNotifications'); A.saveNow(); A.rerender(); };
-        var tm = $('#s-time', v); if (tm) tm.onchange = function () { var q = this.value.split(':'); S.remind.h = +q[0]; S.remind.m = +q[1]; A.saveNow(); A.toast(T('Saved')); };
-        var wd = $('#s-wid', v); if (wd) wd.onclick = function () { if (!A.N.call('pinWidget')) A.toast(T('Add it from your home screen’s widget list')); };
-        var ac = $('#s-au-clr', v); if (ac) ac.onclick = function () { if (ac.dataset.arm !== '1') { ac.dataset.arm = '1'; ac.textContent = L(['Tap again to clear', 'انقر مجددًا للمسح']); return; } Voice.clearAudio(); A.toast(L(['Cleared', 'تم المسح'])); A.rerender(); };
+        var tm = $('#s-time', v); if (tm) tm.onchange = function () { var q = this.value.split(':'); S.remind.h = +q[0]; S.remind.m = +q[1]; A.saveSay(T('Saved')); };
+        var wd = $('#s-wid', v); if (wd) wd.onclick = function () { if (!A.N.call('pinWidget')) A.toast(T('Add it from your home screen’s widget list'), 'hint'); };
+        var ac = $('#s-au-clr', v); if (ac) ac.onclick = function () { if (ac.dataset.arm !== '1') { ac.dataset.arm = '1'; ac.textContent = L(['Tap again to clear', 'انقر مجددًا للمسح']); return; } Voice.clearAudio(); A.toast(L(['Cleared', 'تم المسح']), 'ok'); A.rerender(); };
         $('#s-exp', v).onclick = function () {
           var json = JSON.stringify(A.Sync.recordOut()), name = 'miftah-backup-' + A.day() + '.json';
           if (A.N.has()) { pendingBackup = true; A.N.call('exportFile', name, json); }
@@ -728,7 +728,7 @@
         $('#s-recovery', v).onclick = function () {
           var backup = A.Sync.loadRestorePoint();
           if (backup) window.__native.onImport(backup);
-          else A.toast(L(['No restore point has been saved.', 'لم تُحفظ نقطة استعادة.']));
+          else A.toast(L(['No restore point has been saved.', 'لم تُحفظ نقطة استعادة.']), 'hint');
         };
         $('#s-imp', v).onclick = function () {
           A.__syncIn = false;
@@ -742,7 +742,7 @@
     if (!A.grownOpen()) return;
     var o;
     var info = {};
-    try { o = A.Sync.readFamily(txt, info); } catch (e) { A.toast(info.why === 'newer' ? L(A.Sync.NEWER) : T('That file could not be read')); return; }
+    try { o = A.Sync.readFamily(txt, info); } catch (e) { A.toast(info.why === 'newer' ? L(A.Sync.NEWER) : T('That file could not be read'), 'bad'); return; }
     var date = typeof o.savedAt === 'number' && o.savedAt > 0 && Number.isFinite(new Date(o.savedAt).getTime()) ?
       new Date(o.savedAt).toLocaleDateString(A.ar() ? 'ar' : 'en') : '';
     var names = o.profiles.map(function (p) { return p.name; }).join(' · ');
@@ -753,7 +753,7 @@
       $('#restore-confirm', sheet).onclick = function () {
         if (!A.grownOpen()) { A.closeSheet(); return; }
         if (!A.recordHold && !A.Sync.saveRestorePoint()) {
-          A.toast(L(['Could not save today’s record first.', 'تعذّر حفظ سجل اليوم أولًا.']));
+          A.toast(L(['Could not save today’s record first.', 'تعذّر حفظ سجل اليوم أولًا.']), 'bad');
           return;
         }
         var old = A.S;
@@ -762,12 +762,12 @@
         A.adopt(A.Track.restored(old, A.shape(o)));
         A.recordHold = null;
         A.closeSheet();
-        A.saveNow(function (ok) { A.toast(T(ok ? 'Restored' : 'Not saved')); });
+        A.saveNow(function (ok) { A.toast(T(ok ? 'Restored' : 'Not saved'), ok ? 'ok' : 'bad'); });
         A.go('parent', {replace:true});
       };
     });
   };
-  window.__native.onExported = function (ok, info) { if (info && info.family) { Files.exported(ok, info); return; } if (ok && pendingBackup) { A.S.lastBackup = A.now().getTime(); A.saveNow(); } pendingBackup = false; A.toast(T(ok ? 'Saved' : 'Not saved')); };
+  window.__native.onExported = function (ok, info) { if (info && info.family) { Files.exported(ok, info); return; } if (ok && pendingBackup) { A.S.lastBackup = A.now().getTime(); A.saveNow(); } pendingBackup = false; A.toast(T(ok ? 'Saved' : 'Not saved'), ok ? 'ok' : 'bad'); };
 
   /* ===== your voice ===== */
   A.acts['voice-settings'] = function () { A.N.call('openVoiceSettings'); };
@@ -798,13 +798,13 @@
         $$('[data-play]', v).forEach(function (b) { b.onclick = function () { Voice.say(b.dataset.say, { lang: b.dataset.l, key: b.dataset.play }); }; });
         $$('[data-rec]', v).forEach(function (b) {
           b.onclick = function () {
-            if (!A.N.has()) { A.toast(T('Recording works in the phone app.')); return; }
+            if (!A.N.has()) { A.toast(T('Recording works in the phone app.'), 'hint'); return; }
             if (cur && cur !== b) return;
             if (!cur) { if (A.N.call('recStart', b.dataset.rec)) { cur = b; b.classList.add('rec'); } else A.micHelp(); }
             else {
               b.classList.remove('rec'); b.disabled = true;
               Voice.finishRecording(b.dataset.rec, function (ok) {
-                cur = null; b.disabled = false; A.toast(T(ok ? 'Saved' : 'Not saved'));
+                cur = null; b.disabled = false; A.toast(T(ok ? 'Saved' : 'Not saved'), ok ? 'ok' : 'bad');
                 if (b.isConnected) A.rerender();
               });
             }

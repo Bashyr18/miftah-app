@@ -86,8 +86,8 @@
     check: ['The saved file did not read back correctly, so it was not kept. Try again, or choose another place.', 'لم يُقرأ الملف المحفوظ سليمًا فلم يُحتفظ به. حاول مجددًا أو اختر مكانًا آخر.'],
     noapp: ['There is no app on this device to do that.', 'لا يوجد تطبيق على هذا الجهاز يقوم بذلك.']
   };
-  window.__native.onImportFailed = function (why) { A.toast(L(FAILED[why] || FAILED.read)); };
-  window.__native.onExporting = function () { A.toast(L(['Saving…', 'جارٍ الحفظ…'])); };
+  window.__native.onImportFailed = function (why) { A.toast(L(FAILED[why] || FAILED.read), 'bad'); };
+  window.__native.onExporting = function () { A.toast(L(['Saving…', 'جارٍ الحفظ…']), 'busy'); };
 
   /* ---------- the family file ---------- */
   /* Everything in use, shared out so that each file opens on any device of the family. Every part carries the whole record, so they can be opened in any
@@ -128,14 +128,14 @@
   }
   Files.exported = function (ok, info) {
     var g = going || { parts: [1], done: {}, now: 0 };
-    if (!ok) { if (info.why !== 'no') A.toast(L(FAILED[info.why] || FAILED.write)); return; }
+    if (!ok) { if (info.why !== 'no') A.toast(L(FAILED[info.why] || FAILED.write), 'bad'); return; }
     g.done[g.now] = 1;
     var row = $('.fl-p[data-part="' + g.now + '"]'), all = Object.keys(g.done).length === g.parts.length;
     if (row) { row.classList.add('on'); var s = $('small', row); if (s) s.textContent = info.shared ? L(['Handed to the app you chose', 'سُلّم إلى التطبيق الذي اخترته']) : L(['Saved and checked', 'حُفظ وفُحص']); }
     if (info.shared) return;   /* whether it arrives is up to the app the parent chose */
     if (all && !g.only) { A.S.lastBackup = A.now().getTime(); A.saveNow(); }
-    if (g.parts.length === 1) A.toast(L(['Family file saved', 'حُفظ ملف العائلة']) + (info.files ? ' · ' + files(info.files) : ''));
-    else if (all) A.toast(L(['All ' + g.parts.length + ' files are saved', 'حُفظت الملفات كلها، وعددها ' + A.num(g.parts.length)]));
+    if (g.parts.length === 1) A.toast(L(['Family file saved', 'حُفظ ملف العائلة']) + (info.files ? ' · ' + files(info.files) : ''), 'ok');
+    else if (all) A.toast(L(['All ' + g.parts.length + ' files are saved', 'حُفظت الملفات كلها، وعددها ' + A.num(g.parts.length)]), 'ok');
   };
 
   /* ---------- the phone and the computer: the files of the joined record, one by one ---------- */
@@ -163,12 +163,12 @@
   };
   window.__native.onLanFiles = function (o, quiet) {
     copying = 0; Files.changed();
-    if (o.why) { if (!quiet) A.toast(A.Sync.why(o.why)); }
+    if (o.why) { if (!quiet) A.toast(A.Sync.why(o.why), 'bad'); }
     else {
       try { if (o.left.length) localStorage.setItem(KEY, JSON.stringify({ t: Date.now(), list: o.left })); else localStorage.removeItem(KEY); } catch (e) { }
       var n = o.got + o.sent, left = Files.left().length;
-      if (left && !quiet) A.toast((n ? files(n) + ' ' + L(['copied. ', 'نُسخت. ']) : '') + L([files(left) + (left === 1 ? ' is' : ' are') + ' still to come.', 'بقي ' + files(left) + '.']));
-      else if (n) A.toast(L(['Copied ', 'نُسخ ']) + files(n));
+      if (left && !quiet) A.toast((n ? files(n) + ' ' + L(['copied. ', 'نُسخت. ']) : '') + L([files(left) + (left === 1 ? ' is' : ' are') + ' still to come.', 'بقي ' + files(left) + '.']), 'hint');
+      else if (n) A.toast(L(['Copied ', 'نُسخ ']) + files(n), 'ok');
     }
     refresh();
   };
@@ -198,7 +198,7 @@
   };
   function eraser(b, then) {
     if (b.dataset.arm !== '1') { b.dataset.arm = '1'; b.textContent = L(['Tap again to erase for good', 'انقر مجددًا للمحو نهائيًا']); return; }
-    Files.tell(); var ok = Files.eraseAside(); A.toast(ok ? L(['Erased from this device', 'مُحيت من هذا الجهاز']) : L(['Some could not be erased. Please try again.', 'تعذّر محو بعضها. حاول مجددًا.'])); then();
+    Files.tell(); var ok = Files.eraseAside(); A.toast(ok ? L(['Erased from this device', 'مُحيت من هذا الجهاز']) : L(['Some could not be erased. Please try again.', 'تعذّر محو بعضها. حاول مجددًا.']), ok ? 'ok' : 'bad'); then();
   }
   /* a child was removed: what happens to their voice is said there and then */
   Files.afterRemoval = function (name) {

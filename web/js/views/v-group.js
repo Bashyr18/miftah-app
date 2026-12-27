@@ -137,7 +137,7 @@
         G.keep(ch); A.closeSheet();
         var json = JSON.stringify(ch), cap = L(['A Miftāḥ challenge: ', 'تحدٍّ في مفتاح: ']) + L(C.rooms[room].name) + ' · ' + L(C.yearName(y)) + L(['. Open the file with Miftāḥ.', '. افتح الملف بتطبيق مفتاح.']);
         if (A.N.has()) A.N.call('shareChallenge', json, cap);
-        else { var u = URL.createObjectURL(new Blob([json], { type: 'application/json' })), a = document.createElement('a'); a.href = u; a.download = 'Miftah-challenge.json'; a.click(); setTimeout(function () { URL.revokeObjectURL(u); }, 60000); A.toast(L(['Challenge file ready', 'ملف التحدي جاهز'])); }
+        else { var u = URL.createObjectURL(new Blob([json], { type: 'application/json' })), a = document.createElement('a'); a.href = u; a.download = 'Miftah-challenge.json'; a.click(); setTimeout(function () { URL.revokeObjectURL(u); }, 60000); A.toast(L(['Challenge file ready', 'ملف التحدي جاهز']), 'ok'); }
       };
     });
   };
@@ -201,7 +201,7 @@
   var imp0 = window.__native.onImport;
   window.__native.onImport = function (txt, withFiles, shared, token, files) {
     var o = null; try { o = JSON.parse(txt); } catch (e) { }
-    if (o && o.miftahChallenge) { if (token) A.N.call('finishImport', token, false); A.__syncIn = false; if (G.valid(o)) G.arrived(o); else A.toast(L(['This challenge needs a newer Miftāḥ', 'هذا التحدي يحتاج نسخة أحدث من مفتاح'])); return; }
+    if (o && o.miftahChallenge) { if (token) A.N.call('finishImport', token, false); A.__syncIn = false; if (G.valid(o)) G.arrived(o); else A.toast(L(['This challenge needs a newer Miftāḥ', 'هذا التحدي يحتاج نسخة أحدث من مفتاح']), 'bad'); return; }
     return imp0 ? imp0(txt, withFiles, shared, token, files) : undefined;
   };
 })();

@@ -59,9 +59,9 @@ node tools/checks.js
 echo "[2/8] stage web assets"
 "$PY" tools/bundle.py web "$OUT/assets/www"
 node tools/pack-check.js "$OUT/assets/www"   # the very files that ship
-if [ -n "${MIFTAH_UPDATE_PUBLIC_KEY:-}" ]; then
-  printf '%s' "$MIFTAH_UPDATE_PUBLIC_KEY" > "$OUT/assets/update-public-key.txt"
-fi
+# the public half of the key that signs version.json: no secret, and without it a copy can never check for updates
+UPDATE_KEY="${MIFTAH_UPDATE_PUBLIC_KEY-$(tr -d '\r\n' < tools/update-public-key.txt)}"
+if [ -n "$UPDATE_KEY" ]; then printf '%s' "$UPDATE_KEY" > "$OUT/assets/update-public-key.txt"; fi
 if [ "${FINAL:-0}" = "1" ]; then "$PY" tools/standalone.py "$OUT/assets/www" "$DIST/$APP.html" "$DIST/$APP-share.html"; fi
 
 echo "[3/8] aapt2 compile"

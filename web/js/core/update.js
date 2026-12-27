@@ -15,11 +15,18 @@
   U.platform = function () { return window.DeskBridge ? 'windows' : 'android'; };
   function name() { return (U.cur && U.cur.name) || A.N.call('version') || ''; }
   function ic(d, s) { return '<svg class="ic" viewBox="0 0 24 24" width="' + (s || 18) + '" height="' + (s || 18) + '" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + d + '</svg>'; }
-  var I = { up: '<path d="M12 16V5M7 9.5l5-5 5 5M5 20h14"/>', ok: '<path d="M5 12.5l4.5 4.5L19 7.5"/>', spin: '<path d="M20 12a8 8 0 1 1-2.34-5.66M20 4v4.5h-4.5"/>' };
+  var I = { no: '<circle cx="12" cy="12" r="9"/><path d="M12 7.5v5.5M12 16.4v.2"/>', up: '<path d="M12 16V5M7 9.5l5-5 5 5M5 20h14"/>', ok: '<path d="M5 12.5l4.5 4.5L19 7.5"/>', spin: '<path d="M20 12a8 8 0 1 1-2.34-5.66M20 4v4.5h-4.5"/>' };
+
+  /* why a check did not work, said as it is: only one of these is the internet */
+  var WHY = {
+    net: ['Could not reach GitHub. Check the internet and try again.', 'تعذّر الوصول إلى GitHub. تحقّق من الاتصال ثم أعد المحاولة.'],
+    sig: ['The update could not be verified, so nothing was changed.', 'تعذّر التحقق من سلامة التحديث، فلم يتغير شيء.'],
+    key: ['This copy cannot check for updates. Install the latest version from the Miftāḥ page.', 'لا يمكن لهذه النسخة البحث عن تحديثات. ثبّت أحدث إصدار من صفحة مفتاح.']
+  };
 
   /* ---------- the card, on the phone's Settings and the computer's This computer page ---------- */
   U.card = function (where) {
-    var st = U.state, v = U.info, lbl, act = '';
+    var st = U.state, v = U.info, lbl, act = '', bad = 0;
     var btn = function (a, cls, icon, t) { return '<button class="btn ' + cls + '" data-upd-act="' + a + '">' + (icon ? ic(I[icon], 18) : '') + '<span>' + esc(t) + '</span></button>'; };
     if (st === 'checking') { lbl = L(['Checking…', 'جارٍ التحقق…']); act = '<span class="upd-spin">' + ic(I.spin, 20) + '</span>'; }
     else if (st === 'latest') { lbl = L(['Up to date', 'أحدث إصدار']); act = btn('chk', 'ghost sm', '', L(['Check again', 'تحقق مجددًا'])); }
@@ -27,12 +34,12 @@
     else if (st === 'downloading') { lbl = L(['Downloading version ' + v.name, 'تنزيل الإصدار ' + A.num(v.name)]); act = '<span class="upd-pct">' + A.num(Math.round(U.p * 100)) + '%</span>'; }
     else if (st === 'allow') { lbl = L(['Allow Miftāḥ to install updates, then Update', 'اسمح لمفتاح بتثبيت التحديثات ثم حدّث']); act = btn('go', 'pri', 'up', L(['Update', 'حدّث'])); }
     else if (st === 'installing') { lbl = U.platform() === 'windows' ? L(['Closing to update…', 'يُغلق ليُحدَّث…']) : L(['Continue in the installer', 'تابع في المثبّت']); act = '<span class="upd-ok">' + ic(I.ok, 20) + '</span>'; }
-    else if (st === 'checksum' || st === 'failed') { lbl = st === 'checksum' ? L(['The download did not match. Nothing was changed.', 'لم يطابق التنزيل. لم يتغير شيء.']) : L(['The download did not finish. Nothing was changed.', 'لم يكتمل التنزيل. لم يتغير شيء.']); act = btn('go', 'ghost sm', '', L(['Try again', 'أعد المحاولة'])); }
-    else if (st === 'error') { lbl = L(['Could not reach GitHub', 'تعذّر الوصول إلى GitHub']); act = btn('chk', 'ghost sm', '', L(['Try again', 'أعد المحاولة'])); }
+    else if (st === 'checksum' || st === 'failed') { bad = 1; lbl = st === 'checksum' ? L(['The download did not match. Nothing was changed.', 'لم يطابق التنزيل. لم يتغير شيء.']) : L(['The download did not finish. Nothing was changed.', 'لم يكتمل التنزيل. لم يتغير شيء.']); act = btn('go', 'ghost sm', '', L(['Try again', 'أعد المحاولة'])); }
+    else if (st === 'error') { lbl = L(WHY[U.why] || WHY.net); bad = 1; act = U.why === 'key' ? '' : btn('chk', 'ghost sm', '', L(['Try again', 'أعد المحاولة'])); }
     else { lbl = ''; act = btn('chk', 'ghost sm', '', L(['Check for updates', 'ابحث عن تحديث'])); }
     var ready = st === 'ready' || st === 'allow' || st === 'downloading';
     return '<section class="card upd' + (ready ? ' on' : '') + '" data-upd="' + esc(where) + '"><h3>' + ic(I.up, 18) + ' ' + esc(L(['Updates', 'التحديثات'])) + '</h3>' +
-      '<div class="upd-row"><span class="upd-v"><b>Miftāḥ ' + esc(A.num(name())) + '</b>' + (lbl ? '<small>' + esc(lbl) + '</small>' : '') + '</span>' + act + '</div>' +
+      '<div class="upd-row"><span class="upd-v"><b>Miftāḥ ' + esc(A.num(name())) + '</b>' + (lbl ? '<small class="upd-st' + (bad ? ' bad' : st === 'latest' ? ' ok' : '') + '">' + (bad ? ic(I.no, 16) : st === 'latest' ? ic(I.ok, 16) : '') + '<span>' + esc(lbl) + '</span></small>' : '') + '</span>' + act + '</div>' +
       (st === 'downloading' ? '<div class="upd-bar"><i style="width:' + Math.round(U.p * 100) + '%"></i></div>' : '') +
       (ready && v.notes && v.notes.length ? '<ul class="upd-notes">' + v.notes.slice(0, 4).map(function (n) { return '<li>' + esc(L(n)) + '</li>'; }).join('') + '</ul>' : '') +
       '<button class="li upd-auto" role="switch" aria-checked="' + (S().auto ? 'true' : 'false') + '" data-upd-act="auto"><span class="grow"><b>' + esc(L(['Check once a week', 'تحقق مرة في الأسبوع'])) + '</b></span><span class="switch' + (S().auto ? ' on' : '') + '"></span></button></section>';
@@ -40,7 +47,7 @@
   function bind() {
     document.querySelectorAll('[data-upd]').forEach(function (c) {
       var chk = c.querySelector('[data-upd-act="chk"]'), go = c.querySelector('[data-upd-act="go"]'), au = c.querySelector('[data-upd-act="auto"]');
-      if (chk) chk.onclick = U.check;
+      if (chk) chk.onclick = function () { U.check(true); };
       if (go) go.onclick = U.install;
       if (au) au.onclick = function () { S().auto = !S().auto; A.saveNow(); paint(); };
     });
@@ -76,21 +83,33 @@
   }
 
   /* ---------- the flow ---------- */
-  U.check = function () {
+  /* by hand, the answer also comes as a message, and never so fast that the press seems to have done nothing */
+  var hand = false, since = 0;
+  U.check = function (byHand) {
     if (!U.can()) return;
+    hand = byHand === true; since = Date.now();
     U.state = 'checking'; paint();
-    if (A.N.call('updateCheck') === false) { U.state = 'error'; paint(); }
+    if (A.N.call('updateCheck') === false) U.onCheck(null, 'key');
   };
-  U.onCheck = function (json) {
+  U.onCheck = function (json, why) {
+    var left = hand ? 700 - (Date.now() - since) : 0;
+    if (left > 0) { setTimeout(function () { U.onCheck(json, why); }, left); return; }
+    checked(json, why);
+    if (!hand) return; hand = false;
+    if (U.state === 'error') A.toast(L(WHY[U.why] || WHY.net), 'bad');
+    else if (U.state === 'latest') A.toast(L(['You have the latest version', 'لديك أحدث إصدار']), 'ok');
+    else A.toast(L(['Version ' + U.info.name + ' is ready', 'الإصدار ' + A.num(U.info.name) + ' جاهز']), 'ok');
+  };
+  function checked(json, why) {
     var r = null; try { r = typeof json === 'string' ? JSON.parse(json) : json; } catch (e) { }
-    if (!r || !r.latest || !r.current) { U.state = 'error'; paint(); return; }
+    if (!r || !r.latest || !r.current) { U.state = 'error'; U.why = WHY[why] ? why : 'net'; paint(); return; }
     S().last = Date.now();
     U.info = r.latest; U.cur = r.current;
     U.state = (+U.info.code || 0) > (+U.cur.code || 0) && U.info[U.platform()] ? 'ready' : 'latest';
     /* kept, so the notice is still there tomorrow, until this copy is the new version */
     if (U.state === 'ready') S().found = { info: U.info, cur: U.cur }; else delete S().found;
     A.saveNow(); paint();
-  };
+  }
   U.install = function () {
     var f = U.info && U.info[U.platform()]; if (!f) return;
     U.state = 'downloading'; U.p = 0; paint();

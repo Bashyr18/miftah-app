@@ -85,7 +85,7 @@
             exactBands:true,ages:[1,2,3,4].filter(function(n){return n>=v.band;}),when:'shelf',
             attach:{type:v.id?'skill':'room',id:v.id||v.room}});
           btn.disabled=true;btn.textContent=L(['In media','في الوسائط']); A.__mediaDirty=true;
-          A.toast(L(['Saved to family media','حُفظ في وسائط العائلة']));
+          A.toast(L(['Saved to family media','حُفظ في وسائط العائلة']), 'ok');
         }
       };
     },{stack:true});
