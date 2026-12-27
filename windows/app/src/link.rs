@@ -90,7 +90,7 @@ fn send_sealed(out: &mut impl Write, key: &[u8], plain: &mut impl Read, len: u64
         left -= n as u64;
         let last = n < PIECE;
         let end = if last { let pad = 16 - n % 16; buf[n..n + pad].fill(pad as u8); n + pad } else { n };
-        for b in buf[..end].chunks_exact_mut(16) { enc.encrypt_block_mut(GenericArray::from_mut_slice(b)); }
+        for b in buf[..end].as_chunks_mut::<16>().0 { enc.encrypt_block_mut(GenericArray::from_mut_slice(b)); }
         mac.update(&buf[..end]);
         out.write_all(&buf[..end])?;
         if last { break; }
@@ -100,7 +100,7 @@ fn send_sealed(out: &mut impl Write, key: &[u8], plain: &mut impl Read, len: u64
 /* Reads a whole sealed body whatever happens, so the other side can be answered. Ok(false): the seal is broken, and nothing `keep` was given may be used */
 fn open_sealed(from: &mut impl Read, key: &[u8], len: u64, mut keep: impl FnMut(&[u8])) -> std::io::Result<bool> {
     use aes::cipher::{generic_array::GenericArray, BlockDecryptMut, KeyIvInit};
-    if len < 64 || len % 16 != 0 { return Ok(false); }
+    if len < 64 || !len.is_multiple_of(16) { return Ok(false); }
     let mut iv = [0u8; 16];
     from.read_exact(&mut iv)?;
     let mut dec = cbc::Decryptor::<aes::Aes256>::new_from_slices(&sub(key, "miftah-enc"), &iv).unwrap();
@@ -113,7 +113,7 @@ fn open_sealed(from: &mut impl Read, key: &[u8], len: u64, mut keep: impl FnMut(
         from.read_exact(&mut buf[..n])?;
         left -= n as u64;
         mac.update(&buf[..n]);
-        for b in buf[..n].chunks_exact_mut(16) { dec.decrypt_block_mut(GenericArray::from_mut_slice(b)); }
+        for b in buf[..n].as_chunks_mut::<16>().0 { dec.decrypt_block_mut(GenericArray::from_mut_slice(b)); }
         /* the last sixteen bytes hold the padding, so they wait until the seal is proved */
         if !first { keep(&held); }
         first = false;

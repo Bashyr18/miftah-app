@@ -53,7 +53,7 @@ impl Place {
             if kind != "m" && kind != "v" { return None; }
             Some(Aside { path: self.aside.join(&n), at, media: kind == "m", name, bytes })
         }).collect();
-        out.sort_by(|a, b| b.at.cmp(&a.at));
+        out.sort_by_key(|a| std::cmp::Reverse(a.at));
         out
     }
     fn aside_note(&self) -> Value {
@@ -93,7 +93,7 @@ impl Place {
         o["moved"] = json!(moved); o["back"] = json!(back); o["erased"] = json!(erased);
         o
     }
-    pub fn erase_aside(&self) -> bool { self.asides().into_iter().fold(true, |ok, a| fs::remove_file(a.path).is_ok() && ok) }
+    pub fn erase_aside(&self) -> bool { self.asides().iter().filter(|a| fs::remove_file(&a.path).is_err()).count() == 0 }
 }
 
 pub fn list() -> String { place().list().to_string() }
