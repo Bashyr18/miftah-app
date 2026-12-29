@@ -11,6 +11,11 @@ const text = {...QURAN.q,...QURAN_REST.q};
 assert.equal(Object.keys(text).length,114);
 assert.equal(layout.j.length,30);
 assert.equal(layout.p.length,604);
+// Pin the line data and verbatim page renderer independently of the surrounding reader.
+const source=fs.readFileSync('web/js/core/mushaf-page.js','utf8').replace(/\r\n/g,'\n');
+const pageRenderer=source.slice(source.indexOf('  var LINE1'),source.indexOf('  window.A.mushafPage = M;'));
+assert.equal(createHash('sha256').update(pageRenderer).digest('hex'),'d11f84db0820bd84eea89a9ab98c36b27662a2fa62d34d6868d24f5b15ee1755');
+assert.equal(createHash('sha256').update(layout.l.join('|')).digest('hex'),'e6669c80fd2ec5e71d449bf9d3676eace9b3f40951d63f54f9aea6f01f68c7d9');
 let count=0;
 for (let p=1;p<=604;p++) {
   const font = fs.readFileSync('web/quran/p'+p+'.woff2');

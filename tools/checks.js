@@ -2,6 +2,7 @@
    MIFTAH_JOBS sets how many run at once. The process fails if any check fails, so a build cannot go on past one. */
 const { spawn } = require('child_process'), path = require('path'), os = require('os');
 const ALL = {
+  prayer: ['tools/audit-religion.js'],
   reflections: ['tools/reflections-check.js'],
   mushaf: ['tools/mushaf-check.js'], test: ['tools/test.js'], smoke: ['tools/smoke.js'], sync: ['--test', 'tools/sync-regression.js'], teach: ['tools/teach-check.js'], code: ['tools/code-check.js'], pack: ['tools/pack-check.js'], people: ['tools/people-check.js'], reach: ['tools/reach-check.js'], keys: ['tools/keys-check.js'], plain: ['tools/plain-check.js'], strings: ['tools/strings.js'],
   bridge: ['tools/bridge-check.js'], charts: ['tools/chart-check.js'], lab: ['tools/lab-check.js'], tutor: ['tools/tutor-check.js'], 'tutor-view': ['tools/tutor-view-check.js'], look: ['tools/look-check.js'], full: ['tools/full-check.js'],

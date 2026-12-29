@@ -64,9 +64,9 @@
     var dispose, dismiss, sound = r.sound || {}, portion = Hifz.today(pid).sabaq;
     var practice = portion ? button('portion',t('Practise today’s portion','تدرّب على ورد اليوم')) : '';
     return {
-      bare: true, cls: 'm-reader',
+      bare: true, cls: 'm-reader qr',
       html: '<div class="m-desk"><header class="m-head"><a href="#/' + esc(back) + '" aria-label="' + t('Back', 'رجوع') + '">' +
-        A.icon('back', 20) + '</a><button id="m-index" aria-expanded="false" aria-controls="m-tools"></button>' +
+        A.icon('back', 20) + '</a><div class="m-location"><button id="m-index" aria-expanded="false" aria-controls="m-tools"></button><button id="m-section" aria-controls="m-tools"></button></div>' +
         button('size', t('Larger print','تكبير الخط')) + button('mark', t('Bookmark', 'علامة'), 'star') + button('focus', t('Focus', 'تركيز')) + '</header>' +
         '<div class="m-stage" dir="rtl"><div id="m-paper" lang="ar"></div></div>' +
         '<div class="m-edges">'+button('forward',t('Next spread','الصفحتان التاليتان'))+button('reverse',t('Previous spread','الصفحتان السابقتان'))+'</div>'+
@@ -89,7 +89,7 @@
         button('hide',t('Cover the words','إخفاء الكلمات')) + '<a id="m-text"></a><a id="m-coach"></a></div>' +
         '<p>' + t('Tap an āyah to start there or uncover it. Reading and listening do not change your memorisation record.', 'اضغط على آية للبدء منها أو إظهارها. القراءة والاستماع لا يغيّران سجل الحفظ.') + '</p>' +
         button('close',t('Back to reading','العودة للقراءة')) + '</aside>' +
-        '<footer class="m-foot"><div class="m-audio">' + button('before',t('Previous āyah','الآية السابقة'),'back') +
+        '<footer class="m-foot"><button id="m-return" hidden></button><div class="m-audio">' + button('before',t('Previous āyah','الآية السابقة'),'back') +
         button('play',t('Listen','استمع'),'play') + button('after',t('Next āyah','الآية التالية'),'next') +
         '<span id="m-status" role="status"></span>' + button('options',t('Playback settings','إعدادات التلاوة'),'gear') + '</div>' +
         '<div class="m-turn">' + button('prev',t('Previous page','الصفحة السابقة'),'back') + button('read',t('Mark page read','قرأت الصفحة')) +
@@ -109,19 +109,26 @@
         }
         function stamp(old) { return Math.max(Date.now(), (+((old || {}).t) || 0) + 1); }
         function locate() {
+          v.dataset.p=p;
           var last=r.place;
           if (!last || last.p!==p || last.s!==s || last.a!==a) {
             r.place = { p:p, s:s, a:a, t:stamp(last) }; A.save();
           }
           el('surah').value = s; el('juz').value = K.juzOf(p); el('page').value = p;
-          el('index').innerHTML = '<span>'+esc(K.name(s))+'</span><b>'+N(p)+' ▾</b>';
+          el('index').innerHTML = '<span>'+esc(K.name(s))+'</span><b>▾</b>';
+          var quarter=0;
+          while(quarter+1<Q.r.length && (Q.r[quarter+1][0]<s || (Q.r[quarter+1][0]===s && Q.r[quarter+1][1]<=a)))quarter++;
+          var j=Math.floor(quarter/8)+1;
+          el('section').dataset.juz=j;
+          el('section').textContent=N(p)+' · '+t('Juzʾ ','جزء ')+N(j)+' · '+t('Ḥizb ','حزب ')+N(Math.floor(quarter/4)+1);
           el('index').setAttribute('aria-label', K.name(s)+' · '+t('Page ','صفحة ')+N(p));
           el('coach').href = '#/coach/'+s+'/'+a; el('coach').textContent = t('Guided practice','تلاوة موجّهة');
           el('text').href = '#/surah/' + s + '/' + a; el('text').textContent = t('Verse view','عرض الآيات');
           el('prev').disabled = p === 1; el('next').disabled = p === 604;
           el('before').disabled = s === 1 && a === 1; el('after').disabled = s === 114 && a === 6;
           paper.querySelectorAll('.on[data-verse]').forEach(function (x) { x.classList.remove('on'); });
-          paper.querySelectorAll('[data-s="'+s+'"][data-verse="'+a+'"]').forEach(function (x) {
+          paper.querySelectorAll(':not([data-mark])[data-s="'+s+'"][data-verse="'+a+'"]').forEach(function (x) {
+            x.style.setProperty('--gap', x.style.marginInlineEnd || '0px');
             x.classList.add('on');
             if (covered) x.classList.add('see');
           });
@@ -185,7 +192,8 @@
           paper.textContent = t('Opening…','جارٍ الفتح…'); el('read').disabled = true;
           return Promise.all([headers()].concat(pages.map(M.font))).then(function () {
             if (closed || token !== gen) return;
-            paper.innerHTML = pages.map(M.html).join(''); ready = true; stage.scrollTop=0;stage.scrollLeft=0;
+            // data-a belongs to the global action router in Miftāḥ.
+            paper.innerHTML = pages.map(M.html).join('').replace(/ data-a="/g,' data-verse="'); ready = true; stage.scrollTop=0;stage.scrollLeft=0;
             fit(); locate();
           }).catch(function () {
             if (closed || token !== gen) return;
@@ -194,7 +202,17 @@
             el('retry').onclick = draw;
           });
         }
-        function move(n, sura, verse, keep) {
+        var returnTimer;
+        function move(n, sura, verse, keep, returning) {
+          clearTimeout(returnTimer);
+          el('return').hidden=true;
+          if(!keep&&!returning&&Math.abs(n-p)>=3){
+            var was=[p,s,a];
+            el('return').textContent=t('Back to page ','العودة إلى صفحة ')+N(p);
+            el('return').onclick=function(){move(was[0],was[1],was[2],false,true);};
+            el('return').hidden=false;
+            returnTimer=setTimeout(function(){el('return').hidden=true;},7000);
+          }
           if (!keep) { stop(); loop = null; }
           var old = p; p = page(n); var f = M.first(p);
           s = sura || f[0]; a = verse || f[1];
@@ -301,9 +319,12 @@
               var b = e.target.closest('[data-jump]'); if (b) { move(+b.dataset.jump); tools(false); }
             };
           }
-          el('tools').hidden = !on; el('index').setAttribute('aria-expanded',on);
+          el('tools').hidden = !on; el('index').setAttribute('aria-expanded',on); el('section').setAttribute('aria-expanded',on);
           if (on) { el('tools').scrollTop = 0; el('surah').focus(); } else (settingsTrigger||el('index')).focus();
         }
+        el('section').onclick=function(){
+          tools(true);el('juz').value=this.dataset.juz;el('juz').focus();
+        };
         el('index').onclick = function () { tools(el('tools').hidden); };
         el('options').onclick = function () {
           tools(el('tools').hidden);
@@ -355,9 +376,26 @@
         el('focus').onclick = function () {
           if(!el('tools').hidden)tools(false);
           var on = v.classList.toggle('quiet');
+          v.classList.toggle('imm',on);
           set('focus',on ? t('Controls','الأدوات') : t('Focus','تركيز'));
         };
+        paper.onkeydown=function(e){
+          if(e.target.matches('[data-mark]')&&(e.key==='Enter'||e.key===' ')){e.preventDefault();e.target.click();}
+        };
         paper.onclick = function (e) {
+          var mark=e.target.closest('[data-mark]');
+          if(mark){
+            if(v.classList.contains('quiet'))return;
+            if(mark.dataset.mark==='rub'){
+              tools(true);el('juz').value=Math.floor(+mark.dataset.rub/8)+1;el('juz').focus();
+            }else{
+              var sn=+mark.dataset.s,an=+mark.dataset.verse;
+              stop();
+              A.sheet(t('Sajdah','سجدة')+' · '+esc(K.name(sn))+' '+N(an),
+                '<a class="btn pri wide" href="#/surah/'+sn+'/'+an+'">'+t('Read the verse','اقرأ الآية')+'</a>');
+            }
+            return;
+          }
           var x = e.target.closest('[data-verse]');
           if (x) {
             var n = +x.closest('.q-pg').dataset.p;
@@ -391,7 +429,7 @@
         document.addEventListener('keydown',keys,true);
         var observer = new ResizeObserver(fit);
         observer.observe(stage);
-        dispose = function () { closed = true; document.removeEventListener("keydown",keys,true); gen++; observer.disconnect(); stop(); };
+        dispose = function () { closed = true; clearTimeout(returnTimer); document.removeEventListener("keydown",keys,true); gen++; observer.disconnect(); stop(); };
         if (!valid(s,a,p)) { s=start[0]; a=start[1]; }
         spread = twoPages();
         locate(); draw();

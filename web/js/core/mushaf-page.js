@@ -1,4 +1,4 @@
-/* Adapted from Adhkār 2bb4683, GPL-3.0. See docs/MUSHAF-SOURCES.md. */
+/* Adapted from Adhkār working tree based on 602f759, GPL-3.0. See docs/MUSHAF-SOURCES.md. */
 /* The page of the muṣḥaf. The words are the King Fahd Complex's own, each a glyph of its page's font, standing where the
    Complex put it (js/quran-data.js, made by tools/build_quran.py). Round them the page is drawn as the reader knows it:
    ivory paper, the verse's medallion in gold and green, the sūrah's banner, the marks of the ḥizb and the sajdah in the
@@ -35,6 +35,8 @@
     }
     return j;
   };
+  // The page renderer below is verbatim. Keep Miftāḥ's bindings local.
+  A = Object.assign(Object.create(window.A), {quran: K, fmtN: window.A.num});
   var LINE1 = 185,
     PITCH = 96.79;
   /* the ornaments, once in the document, used by every page */
@@ -166,7 +168,8 @@
   };
   var OPENS = null,
     RUBS = null,
-    BOWS = null;
+    BOWS = null,
+    BUNDLED = null;
   function buildMaps() {
     OPENS = {};
     RUBS = {};
@@ -178,7 +181,7 @@
       if (i) (RUBS[r[2]] || (RUBS[r[2]] = [])).push([r[3], i]);
     });
     Q.b.forEach(function (b) {
-      (BOWS[b[2]] || (BOWS[b[2]] = [])).push(b[3]);
+      (BOWS[b[2]] || (BOWS[b[2]] = [])).push([b[3], b[0], b[1]]);
     });
   }
   /* every line of a page: { l, y, g, mid, items: [{ t: 'w'|'e'|'star'|'bow', c, s, a }] } or { l, ban } or { l, bis } */
@@ -272,7 +275,7 @@
     /* the spaces are thousandths of the page's own letter size, whatever the size of this line's */
     x.items.forEach(function (w) {
       var gap = w.g ? ' style="margin-inline-end:' + px((w.g * 0.065).toFixed(2)) + '"' : '',
-        at = ' data-s="' + w.s + '" data-verse="' + w.a + '"';
+        at = ' data-s="' + w.s + '" data-a="' + w.a + '"';
       if (w.t === 'e') h += seal(at + gap, w.a);
       else if (w.t === 'star')
         h += '<span aria-hidden="true" class="q-star"' + at + gap + '>' + w.c + '<i class="q-rub"></i></span>';
@@ -304,7 +307,7 @@
     if (p < 591 || all.length < 2) all = [most || Q.p[p - 1][0]];
     return (
       '<div class="q-head"><b>' +
-      art(0xe200 + (p === 62 ? 4 : K.juzOf(p))) +
+      art(0xe200 + (p === 62 ? 4 : A.quran.juzOf(p))) +
       '</b><span>' +
       all
         .map(function (s) {
@@ -328,7 +331,11 @@
         q = ['', 'رُبْعُ', 'نِصْفُ', 'ثَلَاثَةُ أَرْبَاعِ'][i % 4],
         j = i % 8 === 0;
       h +=
-        '<div class="q-mark" style="top:' +
+        '<div class="q-mark" role="button" tabindex="0" data-mark="rub" data-rub="' +
+        i +
+        '" aria-label="' +
+        (j ? 'Juzʾ ' + (i / 8 + 1) : 'Ḥizb ' + hz) +
+        '" style="top:' +
         px((LINE1 + (line - 1) * PITCH - 150).toFixed(1)) +
         '">' +
         use('mq-mark', 'q-knots') +
@@ -336,15 +343,19 @@
         (j
           ? '<small>الجُزْء</small><b>' + num(i / 8 + 1) + '</b>'
           : (q ? '<small>' + q + '</small>' : '') + '<em>الحِزْب</em><b>' + num(hz) + '</b>') +
-        '</span></div>';
+        '</span><i class="q-mk-cue" aria-hidden="true"></i></div>';
     });
-    (BOWS[p] || []).forEach(function (line) {
+    (BOWS[p] || []).forEach(function (b) {
       h +=
-        '<div class="q-mark bow" style="top:' +
-        px((LINE1 + (line - 1) * PITCH - 130).toFixed(1)) +
+        '<div class="q-mark bow" role="button" tabindex="0" data-mark="bow" data-s="' +
+        b[1] +
+        '" data-a="' +
+        b[2] +
+        '" aria-label="Sajdah" style="top:' +
+        px((LINE1 + (b[0] - 1) * PITCH - 130).toFixed(1)) +
         '">' +
         use('mq-mark', 'q-knots') +
-        '<span><em>سَجْدَة</em></span></div>';
+        '<span><em>سَجْدَة</em></span><i class="q-mk-cue" aria-hidden="true"></i></div>';
     });
     return h;
   }
@@ -364,7 +375,7 @@
           var at =
             ' data-s="' +
             p +
-            '" data-verse="' +
+            '" data-a="' +
             x[0] +
             '" style="left:' +
             px(x.length > 3 ? x[1] : x[1] - 30) +
@@ -380,7 +391,7 @@
   }
   function seal(at, a) {
     const sura = +(/data-s="(\d+)"/.exec(at) || [])[1];
-    const label = K.name(sura) + (A.ar() ? '، الآية ' : ' verse ') + A.num(a);
+    const label = A.quran.name(sura) + (A.ar() ? '، الآية ' : ' verse ') + A.fmtN(a);
     return (
       '<button type="button" class="q-e" aria-label="' +
       A.esc(label) +
@@ -408,6 +419,7 @@
       '</div></div>'
     );
   };
+  window.A.mushafPage = M;
   /* ---------- the fonts ---------- */
   var fonts = {};
   const loaded = new Map();

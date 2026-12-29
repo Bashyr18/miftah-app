@@ -237,7 +237,7 @@
   position: absolute;
   height: calc(var(--u) * 80);
 }
-.m-reader .q-open .q-box.on {
+.qr .q-open .q-box.on {
   background: var(--lit);
   border-radius: calc(var(--u) * 8);
   mix-blend-mode: multiply;
@@ -254,12 +254,12 @@
   cursor: pointer;
   border-radius: 0.1em;
 }
-.m-reader .on:is(.q-w, .q-star, .q-bow):not(.q-box) {
+.qr .on:is(.q-w, .q-star, .q-bow):not(.q-box) {
   position: relative;
 }
 /* the light lies beneath the letters and cuts none of them; each word lights its own width and the space after it, so that
    no two lie over one another */
-.m-reader .on:is(.q-w, .q-star, .q-bow):not(.q-box)::before {
+.qr .on:is(.q-w, .q-star, .q-bow):not(.q-box)::before {
   content: '';
   position: absolute;
   z-index: -1;
@@ -273,7 +273,8 @@
   position: absolute;
   inset: calc(var(--u) * -66) calc(var(--u) * -6) calc(var(--u) * -26);
 }
- .two .q-pg:not(.q-open) { margin-inline: calc(var(--u) * 97);
+.two .q-pg:not(.q-open) {
+  margin-inline: calc(var(--u) * 97);
 }
 .two .q-pg:nth-child(1):not(.q-open) {
   margin-inline: calc(var(--u) * 165) calc(var(--u) * 30);
@@ -319,7 +320,43 @@
 .q-mark em {
   font-style: normal;
 }
-
+.q-mk-cue {
+  display: block;
+  width: calc(var(--u) * 14);
+  height: calc(var(--u) * 14);
+  margin: calc(var(--u) * 6) auto 0;
+  border-inline-end: calc(var(--u) * 2.4) solid var(--gold);
+  border-bottom: calc(var(--u) * 2.4) solid var(--gold);
+  transform: rotate(45deg);
+  opacity: 0;
+  transition:
+    opacity 0.22s ease,
+    transform 0.22s ease;
+  pointer-events: none;
+}
+.qr:not(.imm) .q-mark[data-mark] {
+  cursor: pointer;
+  transition: transform 0.16s ease;
+}
+.qr:not(.imm) .q-mark[data-mark] .q-mk-cue {
+  opacity: 0.48;
+}
+.qr:not(.imm) .q-mark[data-mark]:hover .q-mk-cue,
+.qr:not(.imm) .q-mark[data-mark]:focus-visible .q-mk-cue {
+  opacity: 0.92;
+  transform: rotate(45deg) translate(calc(var(--u) * 1.5), calc(var(--u) * 1.5));
+}
+.qr:not(.imm) .q-mark[data-mark]:active {
+  transform: scale(0.96);
+}
+.qr:not(.imm) .q-mark[data-mark]:focus-visible {
+  outline: 2px solid var(--gold);
+  outline-offset: 4px;
+  border-radius: 6px;
+}
+.qr.imm .q-mark[data-mark] {
+  pointer-events: none;
+}
 #app .m-door, #app .m-open {
   display:flex; align-items:center; gap:16px; color:var(--accent);
   padding:16px; margin:12px auto; border-radius:16px; background:var(--tint);
@@ -345,7 +382,7 @@
 #m-paper .q-e { min-height:0; min-width:0; margin:0; overflow:visible; }
 #m-paper.two .q-pg.current { box-shadow:0 0 0 2px #ae914d; }
 #m-paper.two .q-pg:not(.q-open) { margin-block:0; }
-#m-paper.two .q-mark small { font-size:calc(var(--u) * 18); }
+
 #m-paper.cover .q-w:not(.see) { color:transparent; background:linear-gradient(#a99869,#a99869) center/84% 2px no-repeat; }
 #m-paper.cover .q-box:not(.see) { background:#f3f0dd; }
 [data-theme=dark] .m-stage { background:#211c14; }
@@ -459,3 +496,20 @@
 @media(prefers-reduced-motion:no-preference) {
   .m-reader :is(.m-head,.m-foot,.m-edges,#m-tools) :is(button,a):not(:disabled):active {transform:scale(.97)}
 }
+
+.m-reader { --gold:#ac8834 }
+.m-head .m-location {flex:1;min-width:0;display:grid;grid-template-columns:minmax(0,1fr);gap:0;padding:0;border:0;background:none}
+.m-location button {background:none;color:inherit;border:0;min-width:0;cursor:pointer}
+.m-location #m-index {background:var(--tint);color:var(--accent);border-radius:24px;padding:3px 12px;max-width:100%;justify-self:center;min-height:30px}
+#m-section {font-size:13px;min-height:28px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#m-return {position:absolute;z-index:3;bottom:calc(100% + 10px);inset-inline:0;margin:auto;width:fit-content;background:var(--accent);color:var(--on-accent);padding-inline:18px;border-radius:30px}
+#m-return[hidden],.quiet .m-head .m-location {display:none}
+.m-foot {position:relative}
+.m-foot svg {width:17px;height:17px}
+.m-foot button {border-radius:24px}
+#m-tools {overscroll-behavior:contain;top:calc(72px + var(--sat,0px));max-height:calc(100% - 84px - var(--sat,0px) - var(--sab,0px))}
+.pr-nav {display:flex;justify-content:space-between;gap:8px}
+.pr-ar {font:24px/2 var(--f-ar)}
+.pr-grade {color:var(--accent);font-weight:650}
+#pr-card [data-answer] {text-align:start;justify-content:flex-start;padding:12px}
+@media(max-width:440px){.m-location #m-index {padding-inline:4px} #m-section {font-size:12px}}
