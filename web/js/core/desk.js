@@ -46,7 +46,7 @@
   /* the parent area's own lock, shared with these grown-up pages */
 
   /* ================= the rail ================= */
-  var IMMERSIVE = { welcome: 1, who: 1, lesson: 1, stop: 1, nursery: 1, exam: 1, paper: 1, watch: 1, place: 1, flash: 1, write: 1, challenge: 1, marking: 1, sheet: 1, hifz: 1, rest: 1, cards: 1 };
+  var IMMERSIVE = { mushaf: 1, welcome: 1, who: 1, lesson: 1, stop: 1, nursery: 1, exam: 1, paper: 1, watch: 1, place: 1, flash: 1, write: 1, challenge: 1, marking: 1, sheet: 1, hifz: 1, rest: 1, cards: 1 };
   var rail = document.createElement('aside'); rail.id = 'rail'; rail.setAttribute('aria-label', 'Miftāḥ');
   var mini = false; try { mini = localStorage.getItem('miftah.rail') === 'mini'; } catch (e) { }
   function avatar(p, size) { return '<span class="rl-av h-' + esc(p.hue || 'gold') + '" style="width:' + size + 'px;height:' + size + 'px;font-size:' + Math.round(size * .42) + 'px">' + esc((p.name || '?').charAt(0).toUpperCase()) + '</span>'; }
@@ -87,7 +87,7 @@
       rlLink('#/parent/settings', location.hash === '#/parent/settings', A.icon('gear', 20), L(['Settings', 'الإعدادات'])) +
       rlLink('#/desk/pc', location.hash === '#/desk/pc', ic('pc', 20), L(['This computer', 'هذا الحاسوب'])) +
       '</nav><div class="grow"></div>' +
-      '<div class="rl-foot"><button class="rl-tool" data-desk="focus" title="' + esc(L(['Focus: the whole screen for a lesson', 'تركيز: الشاشة كلها للدرس'])) + '" aria-label="' + esc(L(['Focus', 'تركيز'])) + '">' + ic('focus', 19) + '<span>' + esc(L(['Focus', 'تركيز'])) + '</span></button><button class="rl-tool" data-desk="keys" title="' + esc(L(['Keyboard shortcuts', 'اختصارات لوحة المفاتيح'])) + '" aria-label="' + esc(L(['Keyboard shortcuts', 'اختصارات لوحة المفاتيح'])) + '">' + ic('kbd', 19) + '<span>' + esc(L(['Keys', 'المفاتيح'])) + '</span></button>' + A.dn() + '</div>';
+      '<div class="rl-foot"><button class="rl-tool" data-desk="focus" title="' + esc(L(['Focus: the whole screen for a lesson', 'تركيز: الشاشة كلها للدرس'])) + '" aria-label="' + esc(L(['Focus', 'تركيز'])) + '">' + ic('focus', 19) + '<span>' + esc(L(['Focus', 'تركيز'])) + '</span></button><button class="rl-tool" data-desk="keys" title="' + esc(L(['Keyboard shortcuts', 'اختصارات لوحة المفاتيح'])) + '" aria-label="' + esc(L(['Keyboard shortcuts', 'اختصارات لوحة المفاتيح'])) + '">' + ic('kbd', 19) + '<span>' + esc(L(['Shortcuts', 'الاختصارات'])) + '</span></button>' + A.dn() + '</div>';
     if (html !== drawn || !rail.firstChild) { rail.innerHTML = html; drawn = html; }
   }
   function placeRail() {
@@ -123,7 +123,7 @@
   });
 
   /* ================= after every screen ================= */
-  var TITLES = { home: ['Today', 'اليوم'], rooms: ['Rooms', 'الغرف'], room: ['Room', 'الغرفة'], keys: ['My keys', 'مفاتيحي'], lesson: ['Lesson', 'درس'], parent: ['Parent area', 'ركن الوالدين'], hifz: ['Qurʾān', 'القرآن'], quran: ['Qurʾān', 'القرآن'], lab: ['The Lab', 'المختبر'], study: ['Study', 'المذاكرة'] };
+  var TITLES = { mushaf: ['Muṣḥaf', 'المصحف'], home: ['Today', 'اليوم'], rooms: ['Rooms', 'الغرف'], room: ['Room', 'الغرفة'], keys: ['My keys', 'مفاتيحي'], lesson: ['Lesson', 'درس'], parent: ['Parent area', 'ركن الوالدين'], hifz: ['Qurʾān', 'القرآن'], quran: ['Qurʾān', 'القرآن'], lab: ['The Lab', 'المختبر'], study: ['Study', 'المذاكرة'] };
   function after() {
     placeRail();
     var view = document.body.dataset.view || 'home', p = A.P(), t = TITLES[view];
@@ -159,10 +159,10 @@
     var p = A.P(), box = $('.view .pathbox'), main = $('.view .home-b'); if (!p || !box || !main) return;
     var d = A.D(p.id), st = A.stage(p), days = A.lastDays ? A.lastDays(p.id, 7) : [];
     var topMs = Math.max.apply(null, [600000].concat(days.map(function (x) { return x.ms; })));
-    var streak = 0; for (var j = days.length - 1; j >= 0; j--) { if (days[j].ms > 0) streak++; else if (!days[j].today) break; }
+    var active = days.filter(function (day) { return day.ms > 0; }).length;
     var week = A.now().getTime() - 7 * 864e5, fresh = Object.keys(d.keys || {}).filter(function (k) { var x = d.keys[k]; return x.forged && x.forged >= week; }).length;
     var few = main.querySelectorAll('.pstop').length <= 3, path = $('.path', main); if (path && few) path.classList.add('few');
-    var card = days.length && window.Chart ? '<section class="dk-hx-c"><h3>' + esc(L(['This week', 'هذا الأسبوع'])) + '<small>' + (streak > 1 ? esc(L([A.num(streak) + ' days in a row', A.arCount(streak, ['يوم واحد', 'يومان متتاليان', 'أيام متتالية', 'يومًا متتاليًا'])])) : '') + '</small></h3>' + Chart.minutes(days, topMs) +
+    var card = st && days.length && window.Chart ? '<section class="dk-hx-c"><h3>' + esc(L(['This week', 'هذا الأسبوع'])) + '<small>' + (st && active ? esc(L([A.num(active) + ' of 7 days', A.num(active) + ' من ٧ أيام'])) : '') + '</small></h3>' + Chart.minutes(days, topMs) +
       (fresh ? '<p class="dk-hx-n"><b>' + A.num(fresh) + '</b> ' + esc(L([fresh === 1 ? 'lesson finished this week' : 'lessons finished this week', fresh === 1 ? 'درس جديد هذا الأسبوع' : 'دروس جديدة هذا الأسبوع'])) + '</p>' : '') + '</section>' : '';
     var side = document.createElement('aside'); side.className = 'dk-hx'; side.innerHTML = quranCard(p) + card;
     var book = $('.bk-door', main), ideas = $('.tu-ideas', main); if (book && !few) side.appendChild(book);

@@ -50,6 +50,7 @@ shutil.copytree(os.path.join(WEB, 'fonts'), os.path.join(OUT, 'fonts'), dirs_exi
 shutil.copy(os.path.join(WEB, 'icon.svg'), OUT)
 shutil.copy(os.path.join(WEB, 'theme0.js'), OUT)   # runs in <head> before the styles, so the first frame is already the right theme
 shutil.copy(os.path.join(WEB, 'quran-rest.js'), OUT)
+shutil.copytree(os.path.join(WEB, 'quran'), os.path.join(OUT, 'quran'), dirs_exist_ok=True)
 shutil.copytree(os.path.join(WEB, 'sims'), os.path.join(OUT, 'sims'), dirs_exist_ok=True, ignore=shutil.ignore_patterns('.*', '*.tmp'))
 # the first drawn doors and doorways stay in the project; the app now shows the photographs in img/door and img/rooms
 RETIRED = re.compile(r'^(portal-.*|door-(frame|left|right)|lock-hero)\.webp$')

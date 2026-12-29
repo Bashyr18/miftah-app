@@ -211,8 +211,9 @@
     var ayKey = window.Chart ? Chart.ayatKey() : '';
     return {
       hue: 'emerald',
-      html: '<div class="ph rp h-emerald">' + (A.portalImg('quran') ? '<span class="ph-portal">' + A.portalImg('quran') + '</span>' : '<svg class="girih" viewBox="0 0 100 100">' + A.girih(null, .55) + '</svg>') + '<a class="backp" href="#/rooms">' + A.icon('back', 18) + '<span>' + esc(teen ? L(['Subjects', 'المواد']) : T('Rooms')) + '</span></a><h1>' + esc(T('Qurʾān')) + '</h1><p>' + esc(T('Listen, repeat, and keep it in your heart')) + '</p></div><div class="wrap quran-room">' + Library.entry('quran') + '<div class="quran-summary card"><div><small>' + esc(L(['Current sūrah', 'السورة الحالية'])) + '</small><h2>' + esc(curS ? SN(curS) : L(['Review', 'المراجعة'])) + '</h2><p>' + esc(finLabel) + '</p>' + curAy + '</div><button class="btn pri big" data-a="hf-now">' + esc(T('Today’s portion')) + '</button></div>' + (A.N.has() ? '<div class="qa-row">' + (curS ? '<button class="btn ghost" data-a="hf-keep" data-s="' + curS + '">' + A.icon('download', 18) + '<span>' + esc(L(['Download ' + SN(curS), 'تنزيل تلاوة ' + SN(curS)])) + '</span></button>' : '') + '<button class="btn ghost" data-a="hf-offline">' + A.icon('speak', 18) + '<span>' + esc(L(['Offline audio', 'التلاوة دون إنترنت'])) + '</span></button></div>' : '') + ayKey + '<div class="unit"><div class="kl quran-library">' + list + '</div></div></div>' + navH,
+      html: '<div class="ph rp h-emerald">' + (A.portalImg('quran') ? '<span class="ph-portal">' + A.portalImg('quran') + '</span>' : '<svg class="girih" viewBox="0 0 100 100">' + A.girih(null, .55) + '</svg>') + '<a class="backp" href="#/rooms">' + A.icon('back', 18) + '<span>' + esc(teen ? L(['Subjects', 'المواد']) : T('Rooms')) + '</span></a><h1>' + esc(T('Qurʾān')) + '</h1><p>' + esc(T('Listen, repeat, and keep it in your heart')) + '</p></div><div class="wrap quran-room">' + (A.readingDoor ? A.readingDoor(pid) : '') + '<div class="quran-summary card"><div><small>' + esc(L(['Current sūrah', 'السورة الحالية'])) + '</small><h2>' + esc(curS ? SN(curS) : L(['Review', 'المراجعة'])) + '</h2><p>' + esc(finLabel) + '</p>' + curAy + '</div><button class="btn pri big" data-a="hf-now">' + esc(T('Today’s portion')) + '</button></div><div class="quran-bar">' + Library.entry('quran') + (A.N.has() ? '<div class="qa-row">' + (curS ? '<button class="btn ghost" data-a="hf-keep" data-s="' + curS + '">' + A.icon('download', 18) + '<span>' + esc(L(['Download ' + SN(curS), 'تنزيل تلاوة ' + SN(curS)])) + '</span></button>' : '') + '<button class="btn ghost" data-a="hf-offline">' + A.icon('speak', 18) + '<span>' + esc(L(['Offline audio', 'التلاوة دون إنترنت'])) + '</span></button></div>' : '') + '</div>' + ayKey + '<div class="unit"><div class="kl quran-library">' + list + '</div></div></div>' + navH,
       mount: function (v) {
+        if (!Q.all) A.quranAll(function (ready) { if (ready && v.isConnected) A.rerender(); });
         if (curS && window.Voice && Voice.keep) Voice.keep(curS);
         if (A.N.has() && Voice.onKeep) {
           unsubKeep = Voice.onKeep(function (done, total, bad) {
@@ -295,7 +296,7 @@
         retry.onclick = load; load();
       }
     };
-    var cur = 0, playing = false, playRun = 0, unsubKeep = null, wide, removeWide;
+    var cur = Math.max(0, su.v.findIndex(function (verse) { return verse[0] === +args[1]; })), playing = false, playRun = 0, unsubKeep = null, wide, removeWide;
     var rows = su.v.map(function (v) {
       return '<div class="tx-v" data-a2="' + v[0] + '" style="padding:10px 0;border-bottom:1px solid var(--line)"><div class="quran" lang="ar" dir="rtl" style="font-size:clamp(25px,7vw,34px)">' + ayahWords(s, v[0]) + '</div>' + trans(s, v[0]) + '</div>';
     }).join('');
@@ -325,7 +326,7 @@
       html: '<div class="surah-ws h-emerald"><button type="button" class="btn sec" id="surah-open-index" aria-expanded="false" aria-controls="surah-index">' +
         esc(searchLabel) + '</button><aside id="surah-index" class="surah-index card"><label for="surah-search">' + esc(searchLabel) +
         '</label><input class="tin" type="search" id="surah-search"><nav class="surah-index-list" aria-label="' + esc(L(['Sūrah index', 'فهرس السور'])) +
-        '">' + indexRows() + '</nav><small class="surah-empty" role="status" hidden>' + esc(L(['No sūrahs found.', 'لم يُعثر على سور.'])) + '</small></aside><div class="surah-reader"><div class="ph h-emerald"><a class="backp" href="#/room/quran">' + A.icon('back', 18) + '<span>' + esc(T('Qurʾān')) + '</span></a><h1>' + esc(SN(s)) + '</h1>' + (A.ar() ? '' : '<p lang="ar" style="font-family:var(--f-ar);font-size:calc(24px*min(var(--tz,1),1.4))">' + su.ar + '</p>') + (A.N.has() ? '<p class="qa-surah-st" id="qa-surah-st" role="status" aria-live="polite">' + esc(stText()) + '</p>' : '') + '</div>' + ayatBar + jump + '<div class="surah-reading">' + (s !== 1 && s !== 9 ? '<div class="bsm" style="margin:12px 0">' + Q.bsm + '</div>' : '') + rows + '</div><div class="surah-bar"><button class="btn sm sec" id="s-rec">' + esc(A.S.reciter === 'h' ? T('Teaching pace') : T('Flowing')) + '</button><button class="round" id="s-play" style="width:48px;height:48px" aria-label="' + esc(T('Listen')) + '">' + A.icon('play', 24) + '</button>' + (A.N.has() ? '<button class="btn sm ghost" data-a="hf-keep" data-s="' + s + '">' + A.icon('download', 16) + '<span>' + esc(L(['Download', 'تنزيل'])) + '</span></button>' : '<span style="width:48px"></span>') + '</div></div></div>',
+        '">' + indexRows() + '</nav><small class="surah-empty" role="status" hidden>' + esc(L(['No sūrahs found.', 'لم يُعثر على سور.'])) + '</small></aside><div class="surah-reader"><div class="ph h-emerald"><a class="backp" href="#/' + (A.previousRoute()==='qstudy'?'qstudy':'room/quran') + '">' + A.icon('back', 18) + '<span>' + esc(A.previousRoute()==='qstudy'?L(['My plan','خطتي']):T('Qurʾān')) + '</span></a><h1>' + esc(SN(s)) + '</h1>' + (A.ar() ? '' : '<p lang="ar" style="font-family:var(--f-ar);font-size:calc(24px*min(var(--tz,1),1.4))">' + su.ar + '</p>') + (A.N.has() ? '<p class="qa-surah-st" id="qa-surah-st" role="status" aria-live="polite">' + esc(stText()) + '</p>' : '') + '</div>' + (A.mushafIndex ? '<a class="m-open" href="#/mushaf/' + A.mushafIndex.pageOf(s, su.v[cur][0]) + '/' + s + '/' + su.v[cur][0] + '">' + A.icon('book', 20) + esc(L(['Read in the Muṣḥaf', 'اقرأ في المصحف'])) + '</a>' : '') + '<div class="surah-meta">' + ayatBar + jump + '</div><div class="surah-reading">' + (s !== 1 && s !== 9 ? '<div class="bsm" style="margin:12px 0">' + Q.bsm + '</div>' : '') + rows + '</div><div class="surah-bar"><button class="btn sm sec" id="s-rec">' + esc(A.S.reciter === 'h' ? T('Teaching pace') : T('Flowing')) + '</button><button class="round" id="s-play" style="width:48px;height:48px" aria-label="' + esc(T('Listen')) + '">' + A.icon('play', 24) + '</button>' + (A.N.has() ? '<button class="btn sm ghost" data-a="hf-keep" data-s="' + s + '">' + A.icon('download', 16) + '<span>' + esc(L(['Download', 'تنزيل'])) + '</span></button>' : '<span style="width:48px"></span>') + '</div></div></div>',
       mount: function (v) {
         $$('.tx-v', v).forEach(function (row) { bindWords(row, s, +row.dataset.a2); });
         var search = $('#surah-search', v), index = $('.surah-index-list', v);
@@ -381,6 +382,10 @@
           prepareIndex();
         }
         var jumpTo = $('#surah-jump', v);
+        if (args[1] && cur) {
+          var chosen = $('.tx-v[data-a2="' + su.v[cur][0] + '"]', v);
+          if (chosen) chosen.scrollIntoView({block: 'center'});
+        }
         if (jumpTo) jumpTo.onchange = function () {
           if (!jumpTo.value) return;
           var ayah = +jumpTo.value;
@@ -388,6 +393,8 @@
           var i = su.v.findIndex(function (verse) { return verse[0] === ayah; });
           if (i < 0) return;
           cur = i;
+          var link = $('.m-open', v);
+          if (link) link.href = '#/mushaf/' + A.mushafIndex.pageOf(s, ayah) + '/' + s + '/' + ayah;
           if (playing) { ++playRun; Voice.stop(); go(); return; }
           var row = $('.tx-v[data-a2="' + ayah + '"]', v);
           if (row && row.scrollIntoView) row.scrollIntoView({ block: 'start', behavior: A.reduced() ? 'auto' : 'smooth' });

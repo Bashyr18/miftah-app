@@ -278,7 +278,7 @@
      The first page never waits for it; a page that needs it does, with the page before it left in place. (tools/bundle.py makes the file) */
   var LIGHT = { home: 1, who: 1, welcome: 1, rooms: 1, recover: 1 }, textWait = false, textThen = null;
   /* what still opens when the lessons cannot be read: nothing here teaches or scores one */
-  var OPEN = { hifz: 1, quran: 1, surah: 1, look: 1, cabinet: 1, watch: 1, rest: 1, keys: 1, nursery: 1, cards: 1, room: 1, lab: 1, write: 1 };
+  var OPEN = { mushaf: 1, hifz: 1, quran: 1, surah: 1, look: 1, cabinet: 1, watch: 1, rest: 1, keys: 1, nursery: 1, cards: 1, room: 1, lab: 1, write: 1 };
   var packAsked = false, packRan = false, packThen = null, packTimer = 0, packTries = 0, packSeen = 0, waitTimer = 0;
   A.packed = !window.MIFTAH_PACK;
   A.packFailed = null;   /* load: not there; other: from another version; broken: stopped half way; short: something is missing; slow: not here yet */
@@ -449,6 +449,7 @@
     if (A.isTransitioning && A.isTransitioning()) return;
     A.morph(render);
   });
+  A.previousRoute = function () { return stack[stack.length-2] || ''; };
   A.backTo = function (fb) { if (stack.length > 1) history.back(); else A.go(fb || 'home', { replace: true }); };
   window.__native.onBack = function () {
     if (window.Print && Print.leave && Print.leave()) return 'handled';
@@ -607,7 +608,7 @@
   A.doneWaiting = function () { };
   A.motion = function () { return (A.S && A.S.motion) || 'calm'; };
   A.reduced = function () { return A.motion() === 'off' || (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches); };
-  /* the rest of the Muṣḥaf loads only for those who have reached it */
+  /* the complete text loads on opening the Qurʾān room or on demand */
   var quranWaiters = null;
   A.quranAll = function (done) {
     var Q = window.QURAN;

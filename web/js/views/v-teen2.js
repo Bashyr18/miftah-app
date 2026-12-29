@@ -40,8 +40,21 @@
     var p = A.P(), d = A.D(), wk = d.weekly || {}, exams = (p.exams || []).slice().sort(function (x, y) { return x.date < y.date ? -1 : 1; }), books = d.books || [], work = d.work || [];
     var nextExam = exams.filter(function (e) { return daysTo(e.date) >= 0; })[0], near = nextExam && daysTo(nextExam.date) <= 56 && A.stage() >= 3;
     var sec = function (id, t, add, body, empty) { return '<section class="t-sec" id="' + id + '"><div class="t-h"><h2>' + esc(L(t)) + '</h2>' + (add ? '<button class="btn sec sm" data-a="' + add[0] + '">' + PLUS + '<span>' + esc(L(add[1])) + '</span></button>' : '') + '</div>' + (body || '<p class="t-none">' + esc(L(empty)) + '</p>') + '</section>'; };
-    var ex = exams.map(function (e, i) { var left = daysTo(e.date), top = e === nextExam; return '<div class="t-ex' + (top ? ' top' : '') + (left < 0 ? ' past' : '') + '"><span class="grow"><b dir="auto">' + esc(e.title) + '</b><small>' + esc(fmtDay(e.date)) + '</small></span><span class="t-ex-n">' + esc(left >= 0 ? when(left) : L(['past', 'انتهى'])) + '</span><button class="ibtn" data-ex-del="' + i + '" aria-label="' + esc(L(['Remove', 'حذف']) + ' ' + e.title) + '">' + A.icon('close', 16) + '</button></div>'; }).join('');
-    if (near) ex += '<p class="t-fine">' + esc(L(['You have an exam coming, so your plan has more review and fewer new lessons.', 'مع اقتراب الاختبار، تعطي خطتك اليومية الأولوية للمراجعة على الدروس الجديدة.'])) + '</p>';
+    function examRow(e, i) {
+      var left = daysTo(e.date), top = e === nextExam;
+      return '<div class="t-ex' + (top ? ' top featured-exam' : '') + (left < 0 ? ' past' : '') + '"><span class="grow"><b dir="auto">' + esc(e.title) + '</b><small>' + esc(fmtDay(e.date)) + '</small></span>' + (top ? '' : '<span class="t-ex-n">' + esc(left >= 0 ? when(left) : L(['past', 'انتهى'])) + '</span>') + '<button class="ibtn" data-ex-del="' + i + '" aria-label="' + esc(L(['Remove', 'حذف']) + ' ' + e.title) + '">' + A.icon('close', 16) + '</button></div>';
+    }
+    var ex = exams.map(function (e, i) { return e === nextExam ? '' : examRow(e, i); }).join('');
+    var desk = '', note = '';
+    if (near) note = '<p class="t-fine">' + esc(L(['You have an exam coming, so your plan has more review and fewer new lessons.', 'مع اقتراب الاختبار، تعطي خطتك اليومية الأولوية للمراجعة على الدروس الجديدة.'])) + '</p>';
+    if (nextExam) {
+      var days = daysTo(nextExam.date), label = days > 1 ? count(days, TN.DAY).split(' ') : [when(days)];
+      desk = '<section class="study-desk"><div class="study-days"><b>' + esc(label[0]) + '</b>' +
+        (label[1] ? '<small>' + esc(label[1]) + '</small>' : '') + '</div><div class="study-slot"><h2 class="study-eyebrow">' +
+        esc(L(['Next exam', 'الاختبار القادم'])) + '</h2>' + examRow(nextExam, exams.indexOf(nextExam)) + note +
+        '</div><div class="study-act"><button class="btn sec sm" data-a="x-add">' + PLUS + '<span>' +
+        esc(L(['Add an exam', 'أضف اختبارًا'])) + '</span></button></div></section>';
+    }
     var bk = books.map(function (b, i) { return '<button class="t-bk" data-a="b-edit" data-i="' + i + '"><span class="grow"><b dir="auto">' + esc(b.title) + '</b>' + (b.of && Chart ? Chart.steps(b.at || 0, b.of, { cls: 't-bk-ch' }) : '') + '</span><span class="num">' + esc(b.of ? L(['page ' + (b.at || 0) + ' of ' + b.of, 'صفحة ' + N(b.at || 0) + ' من ' + N(b.of)]) : L(['page ', 'صفحة ']) + N(b.at || 0)) + '</span></button>'; }).join('');
     var due = flashDue().length, cards = (d.cards || []).length, lastW = work.map(function (w, i) { return { w: w, i: i }; }).filter(function (x) { return !x.w.self; }).sort(function (x, y) { return (y.w.t || 0) - (x.w.t || 0); })[0], pages = window.Book && Book.list ? Book.list(p.id).length : 0;
     var X = window.ExamMath, mx = A.MathExam && X && ['D', 'A', 'B'].filter(function (k) { return A.MathExam.open(k); })[0];
@@ -57,8 +70,8 @@
     }).join('');
     return {
       html: head(L(['Study', 'الدراسة']), '', A.stage() >= 3 ? null : ['home', ['Today', 'اليوم']]) +
-        '<div class="tw t-page t-study"><div class="t-two"><div>' +
-        sec('study-exams', ['Exams', 'الاختبارات'], ['x-add', ['Add an exam', 'أضف اختبارًا']], ex, ['Add the date, and your plan will give you more review as the exam gets closer.', 'أضف موعد اختبار فتبدأ خطتك اليومية بالتركيز على المراجعة كلما اقترب.']) +
+        '<div class="tw t-page t-study">' + desk + '<div class="t-two"><div>' +
+        (desk && !ex ? '' : sec('study-exams', ['Exams', 'الاختبارات'], desk ? null : ['x-add', ['Add an exam', 'أضف اختبارًا']], ex, ['Add the date, and your plan will give you more review as the exam gets closer.', 'أضف موعد اختبار فتبدأ خطتك اليومية بالتركيز على المراجعة كلما اقترب.'])) +
         sec('study-tools', ['Study tools', 'أدوات الدراسة'], null, tools) + '</div><div>' +
         sec('study-papers', ['Timed papers', 'اختبارات موقوتة'], null, papers ? '<p class="t-fine first">' + esc(L(['Up to 15 mixed questions in 20 minutes, with no hints.', 'حتى ١٥ سؤالًا متنوعًا في ٢٠ دقيقة، بلا تلميحات.'])) + '</p><div class="t-paps">' + papers + '</div>' : '', ['Finish four lessons in a subject to open its timed paper.', 'يُفتح الاختبار الموقوت لأي مادة بعد إكمال أربعة دروس فيها.']) +
         sec('study-books', ['Books', 'الكتب'], ['b-add', ['Add a book', 'أضف كتابًا']], bk, ['Keep your place in the real books you are reading.', 'سجّل موضعك في الكتب الورقية التي تقرؤها.']) +

@@ -85,6 +85,7 @@
     return V.surahCoverage(surah, stats, r).state;
   };
   V.clearAudio = function () {
+    V.studyBatch = null;
     V.skipAutoKeep = true;
     V._autoKept = Object.create(null);
     V._manualBatch = null;
@@ -102,7 +103,9 @@
         ? (bad ? A.L(['Downloaded with ' + bad + ' missing. Try again when online.', 'تم التنزيل مع تعذّر ' + A.num(bad) + '. أعد المحاولة عند توفر الإنترنت.']) : A.L(['Downloaded for offline use', 'تم التنزيل للاستماع دون إنترنت']))
         : A.L(['Downloading… ', 'جارٍ التنزيل… ']) + A.num(done) + ' / ' + A.num(total);
     }
-    V._keepListeners.slice().forEach(function (fn) { try { fn(done, total, bad, match ? match.tag : null); } catch (e) { } });
+    var study = total === V.studyBatch;
+    if (done >= total && study) V.studyBatch = null;
+    V._keepListeners.slice().forEach(function (fn) { try { fn(done, total, bad, study ? 'study' : match ? match.tag : null); } catch (e) { } });
     if (match && done >= total) V._manualBatch = null;
   };
   V.available = function () { return window.MIFTAH_NO_AUDIO !== true; };
@@ -194,6 +197,7 @@
       var a = new Audio(url), over = false;
       function end(ok) { if (over) return; over = true; a.onended = a.onerror = a.onplaying = null; if (audio === a) audio = endCb = null; res(ok); }
       audio = a; endCb = end;
+      if (opts.media) opts.media(a);
       if (opts.rate) a.playbackRate = opts.rate;
       a.onended = function () { end(true); };
       a.onerror = function () {
@@ -202,7 +206,13 @@
         end(false);
       };
       a.onplaying = function () { console.info('audio playing ' + url); };
-      var p = a.play(); if (p && p.catch) p.catch(function () { end(false); });
+      var p = a.play();
+      if (p && p.catch) p.catch(function (err) {
+        /* A deliberate pause before the first sample rejects the pending play.
+           Keep the original completion callback for the same recording on resume. */
+        if (opts.media && err && err.name === 'AbortError' && a.paused && audio === a && !a.error) return;
+        end(false);
+      });
     });
   };
   V.ayah = function (s, a, opts) { opts = opts || {}; return V.play(V.url(opts.r || A.S.reciter || 'h', ('00' + s).slice(-3) + ('00' + a).slice(-3) + '.mp3'), opts); };

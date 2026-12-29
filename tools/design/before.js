@@ -21,7 +21,7 @@
   D.edition = D.wants(); html.setAttribute('data-design-edition', D.edition);
 
   /* ---------- the files inside this file: pictures and the Lab's modules become short local addresses the first time they are asked for ---------- */
-  var url = Object.create(null), back = Object.create(null), TYPE = { webp: 'image/webp', png: 'image/png', svg: 'image/svg+xml', js: 'text/javascript', html: 'text/html' };
+  var url = Object.create(null), back = Object.create(null), TYPE = { woff2: 'font/woff2', webp: 'image/webp', png: 'image/png', svg: 'image/svg+xml', js: 'text/javascript', html: 'text/html' };
   function local(p) {
     if (url[p]) return url[p];
     var n = document.getElementById('f:' + p); if (!n) return null;

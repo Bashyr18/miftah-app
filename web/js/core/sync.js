@@ -85,6 +85,32 @@
     return o;
   }
   function unionBy(a, b, keyOf, pick) { var m = Object.create(null), order = []; (a || []).concat(b || []).forEach(function (x) { var k = String(keyOf(x)); if (m[k] === undefined) { m[k] = x; order.push(k); } else if (pick) m[k] = pick(m[k], x); }); return order.map(function (k) { return m[k]; }); }
+  /* A page can be read or unchecked on either device. Preserve the latest
+     decision per page, independently of the bookmark, pace and playhead. */
+  function mergeReading(a, b) {
+    if (!a || !b) return a || b;
+    var out = {};
+    ['pages', 'marks'].forEach(function (key) {
+      var left = a[key] || {}, right = b[key] || {};
+      out[key] = Object.assign({}, left);
+      Object.keys(right).forEach(function (p) {
+        if (/^[1-9]\d{0,2}$/.test(p) && +p <= 604 && right[p])
+          out[key][p] = left[p] ? revision(left[p], right[p], 't') : right[p];
+      });
+    });
+    ['drills', 'hearing', 'routine'].forEach(function (key) {
+      var left = a[key] || {}, right = b[key] || {};
+      out[key] = Object.assign({}, left);
+      Object.keys(right).forEach(function (id) {
+        if (/^(?:[0-9]{1,3}:[0-9]{1,3}|[0-9]+-[a-z0-9]+|wake|sleep|out|eat)$/.test(id) && right[id])
+          out[key][id] = left[id] ? revision(left[id], right[id], 't') : right[id];
+      });
+    });
+    ['place', 'pace', 'sound', 'plan'].forEach(function (k) {
+      out[k] = a[k] && b[k] ? revision(a[k], b[k], 't') : a[k] || b[k];
+    });
+    return out;
+  }
   function maxMap(a, b) { var o = Object.assign({}, a || {}); Object.keys(b || {}).forEach(function (k) { o[k] = Math.max(+o[k] || 0, +b[k] || 0); }); return o; }
   function fill(a, b) { return Object.assign({}, b || {}, a || {}); }
   function activityDay(data, field, day) {
@@ -181,6 +207,7 @@
     var deletedWork = maxMap(a.deletedWork, b.deletedWork), LS = T.LISTS.child, set = T.sets(a.set, b.set) || {};
     var o = Object.assign({}, b, a, {
       led: led, keys: mergeKeys(led, a.keys, b.keys, discarded), hifz: mergeHifz(a.hifz, b.hifz), path: a.path || null, resume: a.resume || null,
+      reading: mergeReading(a.reading, b.reading),
       time: maxMap(a.time, b.time), screen: maxMap(a.screen, b.screen), extra: maxMap(a.extra, b.extra), recs: maxMap(a.recs, b.recs),
       investigations: unionBy(Array.isArray(a.investigations)?a.investigations:[], Array.isArray(b.investigations)?b.investigations:[], function (r) { return r.id; })
         .sort(function (x,y) { return x.t-y.t || String(x.id).localeCompare(String(y.id)); }).slice(-120),

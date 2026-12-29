@@ -107,7 +107,10 @@
       }).join('');
       secs += '<div class="card h-' + R.hue + '"><h3>' + esc(L(R.name)) + ' · ' + N(met) + ' / ' + N(all) + (was ? ' <small class="gu-was">' + esc(L(['+ ' + was + ' known before', '+ ' + N(was) + ' معروفة مسبقًا'])) + '</small>' : '') + '</h3>' + (window.Chart ? Chart.room(rid, pid, { cls: 'log-ch' }) : '') + rows + '</div>';
     });
-    return { html: A.practiceWeek(pid, { parent: true }) + Library.history(pid) + '<div class="card"><h3>' + esc(L(['This week', 'هذا الأسبوع'])) + '</h3><p style="line-height:1.6">' + esc(L(['New topics mastered: ', 'موضوعات جديدة أُتقنت: '])) + N(met7) + '<br>' + esc(L(['Time learning: ', 'وقت التعلم: '])) + N(Math.round(mins)) + ' ' + esc(L(['min', 'دقيقة'])) + '<br>' + esc(L(['Certificates earned: ', 'الشهادات: '])) + N((d.certs || []).length) + '</p></div>' + (stuck ? '<div class="card pending"><h3>' + esc(L(['Needs help', 'تعثر وأسبابه'])) + '</h3><div class="lst">' + stuck + '</div></div>' : '') + (ex ? '<div class="card"><h3>' + esc(L(['Year exams', 'اختبارات السنة'])) + '</h3><div class="lst">' + ex + '</div></div>' : '') + secs };
+    return { html: A.practiceWeek(pid, { parent: true }) + Library.history(pid) + '<div class="card"><h3>' + esc(L(['This week', 'هذا الأسبوع'])) + '</h3><div class="log-stats">' +
+      [[['New topics mastered', 'موضوعات جديدة أُتقنت'], N(met7)], [['Time learning', 'وقت التعلم'], N(Math.round(mins)) + ' ' + L(['min', 'دقيقة'])], [['Certificates earned', 'الشهادات'], N((d.certs || []).length)]].map(function (item) {
+        return '<div class="log-stat"><b>' + esc(item[1]) + '</b><small>' + esc(L(item[0])) + '</small></div>';
+      }).join('') + '</div></div>' + (stuck ? '<div class="card pending"><h3>' + esc(L(['Needs help', 'تعثر وأسبابه'])) + '</h3><div class="lst">' + stuck + '</div></div>' : '') + (ex ? '<div class="card"><h3>' + esc(L(['Year exams', 'اختبارات السنة'])) + '</h3><div class="lst">' + ex + '</div></div>' : '') + secs };
   };
   A.acts['c-assign'] = function (t) { var d = A.D(t.dataset.p); d.pin = (d.pin || []).filter(function (x) { return x !== t.dataset.s; }).concat([t.dataset.s]); d.path = null; A.saveNow(); t.textContent = L(['Queued next', 'سيأتي تاليًا']); A.toast(L(['It is now first in their plan.', 'سيأتي تاليًا.']), 'ok'); };
 
@@ -150,6 +153,7 @@
     var rid = args[0], p = A.P(), y = args[1] ? +args[1].slice(1) : null, nx = C.next(rid);
     if (y == null) { var hu = nx && C.rooms[rid].units.filter(function (u) { return u.skills.indexOf(nx) >= 0; })[0]; y = hu ? hu.y : Flow.yearOf(p); }
     var extra = Library.entry(rid) + (examBtn(rid, y) || (y > 1 ? examBtn(rid, y - 1) : ''));
+    if (extra) extra = '<div class="room-utils">' + extra + '</div>';
     if (rid === 'arabic' && A.stage(p) >= 2 && !p.arabic) extra = '<div class="card"><h3>' + esc(L(['Can you already read Arabic?', 'هل تقرأ العربية؟'])) + '</h3><div class="segs"><button class="seg" data-a="c-ar" data-v="reads">' + esc(L(['Yes', 'نعم'])) + '</button><button class="seg" data-a="c-ar" data-v="some">' + esc(L(['A little', 'قليلًا'])) + '</button><button class="seg" data-a="c-ar" data-v="new">' + esc(L(['Not yet', 'ليس بعد'])) + '</button></div></div>' + extra;
     if (extra) v.html = addAfter(v.html, extra);
     return v;

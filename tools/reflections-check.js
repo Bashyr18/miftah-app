@@ -1,0 +1,21 @@
+const assert=require('node:assert/strict');
+global.window=global;
+require('../web/js/data/gen.js');
+require('../web/quran-rest.js');
+require('../web/js/data/reflections.js');
+const q={...QURAN.q,...QURAN_REST.q};
+assert.equal(QURAN_REFLECTIONS.length,114);
+const english=new Set(),arabic=new Set();
+QURAN_REFLECTIONS.forEach(([s,a,token,meaning,spelling,en,ar],i)=>{
+  assert.equal(s,i+1);
+  const verse=q[s].v.find(v=>v[0]===a);
+  assert.ok(verse&&verse[1].split(/\s+/).includes(token),s+':'+a+' '+token);
+  assert.match(meaning,/[a-z]/i);
+  assert.match(spelling,/\p{Script=Arabic}/u);
+  assert.match(en,/[a-z]/i);
+  assert.match(ar,/\p{Script=Arabic}/u);
+  english.add(en);arabic.add(ar);
+});
+assert.equal(english.size,114);
+assert.equal(arabic.size,114);
+console.log('114 exact verse tokens and distinct English and Arabic reflection prompts verified');

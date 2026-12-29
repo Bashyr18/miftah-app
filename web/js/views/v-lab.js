@@ -175,7 +175,7 @@
       var bench = BENCH_OF[sm.id], img = photoFor(sm.id), idea = g ? firstSentence(L(g.idea)) : '';
       var searchText = (L(sm.t) + ' ' + idea + ' ' + sm.id).toLowerCase();
       return '<a class="lab-card' + (isDone ? ' done' : '') + '" href="#/lab/' + sm.id + '" data-search="' + esc(searchText) + '">' +
-        '<span class="lab-thumb"><img src="' + esc(img) + '" alt="" loading="lazy"></span>' +
+        A.labArt(sm.id, false, img) +
         '<span class="lab-card-b"><b>' + esc(L(sm.t)) + '</b>' +
         (idea ? '<small>' + esc(idea) + '</small>' : '') +
         '<span class="lab-meta">' +
@@ -199,8 +199,8 @@
     var spotlight = '';
     if (cont || rec) {
       spotlight = '<div class="lab-spot">' +
-        (cont ? '<a class="lab-hero-card cont" href="#/lab/' + cont.sim.id + '"><span class="lab-hero-img"><img src="' + esc(photoFor(cont.sim.id)) + '" alt=""></span><span class="lab-hero-body"><small>' + esc(L(['Continue where you left off', 'تابع من حيث توقّفت'])) + '</small><b>' + esc(L(cont.sim.t)) + '</b><p>' + esc(cont.note.tr.length ? L(['Your notebook has ', 'في دفترك ']) + A.count(cont.note.tr.length, 'trial', 'trials', ['قياس واحد', 'قياسان', 'قياسات', 'قياسًا']) + L([' so far.', ' حتى الآن.']) : L(['Your notes are where you left them.', 'ملاحظاتك محفوظة وتنتظرك على المنضدة.'])) + '</p><span class="lab-go">' + esc(L(['Open bench', 'افتح المنضدة'])) + ' ' + A.icon('next', 16).replace('class="ic"', 'class="ic ic-flip"') + '</span></span></a>' : '') +
-        (rec ? '<a class="lab-hero-card rec" href="#/lab/' + rec.sim.id + '"><span class="lab-hero-img"><img src="' + esc(photoFor(rec.sim.id)) + '" alt=""></span><span class="lab-hero-body"><small>' + esc(L(['Try this next', 'التجربة المقترحة تاليًا'])) + '</small><b>' + esc(L(rec.sim.t)) + '</b><p>' + esc(rec.reason) + '</p><span class="lab-go">' + esc(L(['Start experiment', 'ابدأ التجربة'])) + ' ' + A.icon('next', 16).replace('class="ic"', 'class="ic ic-flip"') + '</span></span></a>' : '') +
+        (cont ? '<a class="lab-hero-card cont" href="#/lab/' + cont.sim.id + '">' + A.labArt(cont.sim.id, true, photoFor(cont.sim.id)) + '<span class="lab-hero-body"><small>' + esc(L(['Continue where you left off', 'تابع من حيث توقّفت'])) + '</small><b>' + esc(L(cont.sim.t)) + '</b><p>' + esc(cont.note.tr.length ? L(['Your notebook has ', 'في دفترك ']) + A.count(cont.note.tr.length, 'trial', 'trials', ['قياس واحد', 'قياسان', 'قياسات', 'قياسًا']) + L([' so far.', ' حتى الآن.']) : L(['Your notes are where you left them.', 'ملاحظاتك محفوظة وتنتظرك على المنضدة.'])) + '</p><span class="lab-go">' + esc(L(['Open bench', 'افتح المنضدة'])) + ' ' + A.icon('next', 16).replace('class="ic"', 'class="ic ic-flip"') + '</span></span></a>' : '') +
+        (rec ? '<a class="lab-hero-card rec" href="#/lab/' + rec.sim.id + '">' + A.labArt(rec.sim.id, true, photoFor(rec.sim.id)) + '<span class="lab-hero-body"><small>' + esc(L(['Try this next', 'التجربة المقترحة تاليًا'])) + '</small><b>' + esc(L(rec.sim.t)) + '</b><p>' + esc(rec.reason) + '</p><span class="lab-go">' + esc(L(['Start experiment', 'ابدأ التجربة'])) + ' ' + A.icon('next', 16).replace('class="ic"', 'class="ic ic-flip"') + '</span></span></a>' : '') +
         '</div>';
     }
 

@@ -30,11 +30,14 @@ css = ':root{--design-door:url(data:image/webp;base64,%s)}\n' % b64(raw('img/doo
 
 # ---------- pictures, the Lab's modules, and the Lab's own page with its scripts inside it ----------
 files = {}
-for top in ('img', 'sims/studio'):
+for top in ('img', 'sims/studio', 'quran'):
     for root, _, names in os.walk(os.path.join(SRC, top)):
         for f in names:
-            if f.rsplit('.', 1)[-1] in ('webp', 'png', 'svg', 'js'):
+            if f.rsplit('.', 1)[-1] in ('webp', 'png', 'svg', 'js', 'woff2'):
                 p = os.path.relpath(os.path.join(root, f), SRC).replace(os.sep, '/'); files[p] = raw(p)
+for face in ('art', 'head', 'num'):
+    file = 'fonts/mushaf-' + face + '.woff2'
+    files[file] = raw(file)
 files['img/icon.svg'] = raw('icon.svg'); js = one(js, 'src="icon.svg"', 'src="img/icon.svg"')
 lab = src('sims/index.html')
 lab = re.sub(r'(<meta http-equiv="Content-Security-Policy" content=")[^"]*', r"\1default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'", lab)
@@ -79,7 +82,7 @@ Everything here is the real app: its own scripts, styles, pictures and lessons. 
 state = read(STATE); json.loads(state)
 clock = int(datetime(2026, 12, 23, 10, 0).timestamp() * 1000)
 version = re.search(r'(?m)^name=(.+)$', read(os.path.join(ROOT, 'version.txt'))).group(1).strip()
-csp = ("default-src 'none'; script-src 'unsafe-inline' blob:; style-src 'unsafe-inline'; img-src data: blob:; font-src data:; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'; "
+csp = ("default-src 'none'; script-src 'unsafe-inline' blob:; style-src 'unsafe-inline'; img-src data: blob:; font-src data: blob:; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'; "
        "media-src https://www.hisnmuslim.com https://everyayah.com https://audio.qurancdn.com; frame-src 'self' blob: file:")
 html = re.sub(r'<meta http-equiv="Content-Security-Policy" content="[^"]*">', '<meta http-equiv="Content-Security-Policy" content="%s">' % csp, html)
 html = re.sub(r'<link rel="preload"[^>]*>\n?', '', html)

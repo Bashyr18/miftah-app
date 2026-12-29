@@ -254,16 +254,38 @@
     var todo = all.filter(Print.forChild);
     var sent = all.filter(function (x) { return !Print.forChild(x) && !x.marked && !x.done; });
     var done = all.filter(function (x) { return !Print.forChild(x) && (x.marked || x.done); });
+    var previews = [];
+    var summary = '<div class="sheets-head">' +
+      [[todo, ['To finish', 'للإكمال']], [sent, ['With your grown-up', 'عند وليّ أمرك']], [done, ['Reviewed', 'تمت المراجعة']]].map(function (group) {
+        return '<div class="sheets-kpi"><b>' + A.num(group[0].length) + '</b><small>' + esc(L(group[1])) + '</small></div>';
+      }).join('') + '</div>';
     var section = function (title, items, ic, cls) {
       if (!items.length) return '';
-      return '<section class="card ink-sec"><h3>' + esc(title) + '</h3><div class="lst">' + items.map(function (x) {
+      return '<section class="card ink-sec"><h3>' + esc(title) + '</h3><div class="lst">' + items.map(function (x, i) {
+        var preview = i ? '' : '<span class="sheet-preview" aria-hidden="true" data-preview="' + (previews.push(x) - 1) + '"></span>';
         var dt = x.t ? new Date(x.t).toLocaleDateString(A.ar() ? 'ar-u-nu-arab' : 'en', { day: 'numeric', month: 'short' }) : '';
-        return '<a class="li' + (cls ? ' ' + cls : '') + '" href="#/sheet/' + esc(x.id) + '/list">' + A.icon(ic, 20) + '<span class="grow"><b>' + esc(Print.titleOf(x)) + '</b><small>' + esc(sheetStatus(x)) + (dt ? ' · ' + esc(dt) : '') + '</small></span>' + A.icon('next', 16) + '</a>';
+        return '<a class="li' + (cls ? ' ' + cls : '') + '" href="#/sheet/' + esc(x.id) + '/list">' + preview + '<span class="sheet-mini ' + cls + '" aria-hidden="true">' + A.icon(ic, 20) + '</span>' + '<span class="grow"><b>' + esc(Print.titleOf(x)) + '</b><small>' + esc(sheetStatus(x)) + (dt ? ' · ' + esc(dt) : '') + '</small></span>' + A.icon('next', 16) + '</a>';
       }).join('') + '</div></section>';
     };
     return {
       html: '<header class="abar"><a class="abtn" href="#/home" aria-label="' + esc(L(['Back', 'رجوع'])) + '">' + A.icon('back', 20) + '</a><div class="abar-t"><h1>' + esc(L(['My sheets', 'أوراقي'])) + '</h1><small>' + esc(L(['Open any sheet to finish it or see your grown-up’s marks', 'افتح أي ورقة لإكمالها أو لرؤية تصحيح وليّ أمرك'])) + '</small></div></header><div class="wrap ink-sheets">' +
-        (all.length ? section(L(['To finish', 'للإكمال']), todo, 'pen', '') + section(L(['With your grown-up', 'عند وليّ أمرك']), sent, 'print', '') + section(L(['Reviewed', 'تمت المراجعة']), done, 'check', 'done') : '<div class="card"><p style="color:var(--t2)">' + esc(L(['No sheets on screen yet.', 'لا أوراق على الشاشة بعد.'])) + '</p></div>') + '</div>'
+        (all.length ? summary + section(L(['To finish', 'للإكمال']), todo, 'pen', '') + section(L(['With your grown-up', 'عند وليّ أمرك']), sent, 'print', '') + section(L(['Reviewed', 'تمت المراجعة']), done, 'check', 'done') : '<div class="card sheets-empty">' + A.icon('pen', 36) + '<p style="color:var(--t2)">' + esc(L(['When your grown-up sends you a sheet, you can open it here.', 'عندما يرسل إليك وليّ أمرك ورقة، يمكنك فتحها هنا.'])) + '</p></div>') + '</div>',
+      mount: function (v) {
+        /* The original worksheet and ink, isolated from the app stylesheet. Only
+           the first page of the newest sheet in each group needs to be drawn. */
+        if (innerWidth < 900) return;
+        $$('.sheet-preview', v).forEach(function (slot) {
+          try {
+            var html = Ink.renderHtml(previews[+slot.dataset.preview], p.id);
+            if (!html || !slot.attachShadow) return;
+            var tmp = document.createElement('div'); tmp.innerHTML = html;
+            var first = $('.pp', tmp); if (!first) return;
+            var root = slot.attachShadow({ mode: 'open' });
+            root.innerHTML = '<style>' + Print.CSS + '.pp{box-sizing:border-box;width:210mm!important;height:297mm!important;padding:11mm!important;position:relative;background:white;color:#161311;transform-origin:top left;transform:scale(.19);overflow:hidden}.pp .ink-over{position:absolute;inset:0;width:100%;height:100%}</style>';
+            root.appendChild(first); slot.classList.add('ready');
+          } catch (e) { /* An archived format can still be opened from the title. */ }
+        });
+      }
     };
   };
   A.V.sheet = function (args) {

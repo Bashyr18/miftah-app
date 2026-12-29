@@ -19,8 +19,8 @@
   function sceneKey() {
     var el = $('#wc'), had = window.HAD && window.HAD['muslim:2699'];
     var quote = had ? '<blockquote class="thr-q"><p class="wel-had-ar" lang="ar" dir="rtl">' + esc(had.ar) + '</p>' + (A.S.lang === 'en' ? '<p class="wel-had-en"><small>' + esc(T('Translation')) + '</small> “' + esc(had.en) + '”</p>' : '') + '<button type="button" class="thr-src" data-src>' + esc(L([had.ref, A.num(had.refa)])) + A.icon('help', 16) + '<span class="vh">' + esc(L(['About this narration', 'عن هذا الحديث'])) + '</span></button></blockquote>' : '';
-    el.innerHTML = '<div class="thr-n"><span lang="ar">مِفْتَاح</span><h1>Miftāḥ</h1></div><p class="thr-s">' + esc(L(['A guided Islamic homeschool for ages 2 to 18, a little each day. Lessons work without the internet.', 'تعليم إسلامي منزلي موجّه من عمر ٢ إلى ١٨، قليل كل يوم. وتعمل الدروس دون إنترنت.'])) + '</p>' + quote +
-      '<div class="thr-l" role="group" aria-label="' + esc(L(['Language', 'اللغة'])) + '"><button data-lang="en">English</button><button data-lang="ar">العربية</button></div><button class="btn hs-go" id="wel-go">' + esc(L(['Begin', 'ابدأ'])) + A.icon('next', 22) + '</button>';
+    el.innerHTML = '<div class="thr-n"><span lang="ar">مِفْتَاح</span><h1>Miftāḥ</h1></div><p class="thr-s">' + esc(L(['A guided Islamic homeschool for ages 2 to 18, a little each day. Lessons work without the internet.', 'تعليم إسلامي منزلي موجّه من عمر ٢ إلى ١٨، قليل كل يوم. وتعمل الدروس دون إنترنت.'])) + '</p>' +
+      '<div class="thr-l" role="group" aria-label="' + esc(L(['Language', 'اللغة'])) + '"><button data-lang="en">English</button><button data-lang="ar">العربية</button></div><button class="btn hs-go" id="wel-go">' + esc(L(['Begin', 'ابدأ'])) + A.icon('next', 22) + '</button>' + quote;
     $$('[data-lang]', el).forEach(function (b) { b.classList.toggle('on', b.dataset.lang === A.S.lang); b.setAttribute('aria-pressed', String(b.dataset.lang === A.S.lang)); b.onclick = function () { A.S.lang = b.dataset.lang; A.applyTheme(); A.saveNow(); sceneKey(); $('.thr-l .on', el).focus({ preventScroll: true }); }; });
     var src = $('[data-src]', el); if (src) src.onclick = function () {
       A.sheet(L(['About this narration', 'عن هذا الحديث']), '<div class="thr-about"><p lang="ar" dir="rtl" class="wel-had-ar">' + esc(had.ar) + '</p><dl><dt>' + esc(L(['Source', 'المصدر'])) + '</dt><dd>' + esc(L([had.ref, A.num(had.refa)])) + '</dd><dt>' + esc(L(['Grade', 'الدرجة'])) + '</dt><dd>' + esc(L([had.g, 'صحيح'])) + '</dd><dt>' + esc(L(['Shown here', 'المعروض هنا'])) + '</dt><dd>' + esc(L(['Part of a longer narration', 'جزء من حديث أطول'])) + '</dd></dl><button class="btn sec wide" id="thr-read">' + A.icon('globe', 18) + '<span>' + esc(L(['Read all of it on sunnah.com', 'اقرأه كاملًا على sunnah.com'])) + '</span></button></div>', function (sh) {
@@ -161,7 +161,7 @@
     var door = null;
     return {
       cls: 'court', darkBars: true,
-      html: '<div class="house"><section class="hs-door h-' + hue + '" data-door aria-label="' + esc(T('Today')) + '"><div class="hs-d"></div><div class="hs-top"><div class="hello"><small>' + esc(T('As-salāmu ʿalaykum')) + '</small><h1>' + esc(p.name) + '</h1><small class="dates">' + Voice.dateLine(true) + '</small></div><div class="topbtns">' + A.dn(1) + '<a class="tbtn avatar h-' + (p.hue || 'gold') + '" href="#/who" aria-label="' + esc(T('Change child')) + '" style="--a:var(--h2)">' + esc(p.name.charAt(0).toUpperCase()) + '</a><a class="tbtn" href="#/parent" aria-label="' + esc(T('Parents')) + '">' + A.icon('gear', 22) + (waiting ? '<i class="tdot"></i>' : '') + '</a></div></div>' + hero + '</section>' +
+      html: '<div class="house home-' + A.stage(p) + '"><section class="hs-door h-' + hue + '" data-door aria-label="' + esc(T('Today')) + '"><div class="hs-d"></div><div class="hs-top"><div class="hello"><small>' + esc(T('As-salāmu ʿalaykum')) + '</small><h1>' + esc(p.name) + '</h1><small class="dates">' + Voice.dateLine(true) + '</small></div><div class="topbtns">' + A.dn(1) + '<a class="tbtn avatar h-' + (p.hue || 'gold') + '" href="#/who" aria-label="' + esc(T('Change child')) + '" style="--a:var(--h2)">' + esc(p.name.charAt(0).toUpperCase()) + '</a><a class="tbtn" href="#/parent" aria-label="' + esc(T('Parents')) + '">' + A.icon('gear', 22) + (waiting ? '<i class="tdot"></i>' : '') + '</a></div></div>' + hero + '</section>' +
         '<div class="pathbox"><div class="home-a"><span class="upd-slot hello-up">' + (window.Upd ? Upd.chip() : '') + '</span>' + off + promH + '</div><div class="home-b"><div class="sec-h"><h2>' + esc(T('Today’s path')) + '</h2>' + (Plan.round() > 1 ? '<span class="round-t">' + esc(L(['Round ' + Plan.round(), 'الجولة ' + A.num(Plan.round())])) + '</span>' : '') + '</div>' + prog + '<div class="path">' + stops + '</div>' + (window.Book && Book.door ? Book.door() : '') + (A.ideas ? A.ideas() : '') + '</div></div></div>' + NAVBAR('home'),
       mount: function (v) {
         var box = $('.hs-door', v); if (!box) return; door = Door.still($('.hs-d', v), { hue: hue, open: ajar }); $('.hs-d', v).onclick = function () { var b = $('.hs-go', box); if (b) b.click(); };
@@ -217,14 +217,34 @@
     return { t: nx ? T('Next') + ': ' + L(nx.title) : T('Every door is open'), n: n, of: of };
   }
   A.roomStatus = roomStatus;
+  /* Resolve the two subject lists from the same plan, once per render. */
+  A.roomMarks = function (p) {
+    var today = {}, due = {}, first;
+    Plan.today(p.id).stops.forEach(function (stop) {
+      var skill = stop.s && C.skill(stop.s);
+      var id = stop.room || (stop.t === 'hifz' ? 'quran' : skill && skill.room);
+      if (!id) return;
+      today[id] = true;
+      if (!first && !stop.done) first = id;
+    });
+    M.due(p.id).forEach(function (item) {
+      var skill = C.skill(item.s);
+      if (skill) due[skill.room] = true;
+    });
+    return function (id) {
+      if (!today[id]) return due[id] ? ' room-dim' : '';
+      return ' room-today' + (id === first ? ' room-lead' : '') + '" data-plan-state="' + esc(L(['Today', 'اليوم']));
+    };
+  };
   A.V.rooms = function () {
     if (!A.P()) return { redirect: 'home' };
     var p = A.P(); if (A.stage(p) === 0) return { redirect: 'home' };
+    var markRoom = A.roomMarks(p);
     return {
       html: '<div class="ph pg"><h1>' + esc(T('The rooms')) + '</h1><p>' + esc(T('Each room is a subject, and each has its own level. Go in whenever you like.')) + '</p></div><div class="wrap"><div class="rooms rms">' + C.order.filter(function (r) { return C.rooms[r].units.some(function (u) { return r === 'quran' || u.band <= A.stage(p); }) || r === 'quran'; }).filter(function (r) { return !(p.off || {})[r]; }).map(function (id, i) {
         var r = C.rooms[id], s = roomStatus(id, p), pct = s.of ? Math.round(s.n / s.of * 100) : 0;
         var mark = window.Chart ? (id === 'quran' ? Chart.steps(s.n, s.of, { cls: 'portal-ch' }) : Chart.room(id, p.id, { cls: 'portal-ch' })) : '';
-        return '<a class="portal h-' + r.hue + '" href="#/room/' + id + '" data-a="door" data-hue="' + r.hue + '" data-to="room/' + id + '" style="--i:' + i + '"><span class="portal-a">' + (A.portalImg(id) || A.portal(r.hue) + '<span class="portal-o">' + A.art(id === 'quran' ? 'rehal' : r.art, 72) + '</span>') + '</span><span class="portal-t"><b>' + esc(L(r.name)) + '</b><small>' + esc(s.t) + '</small>' + (mark || '<span class="portal-p"><i style="width:' + pct + '%"></i></span>') + '</span>' + (s.n ? '<span class="portal-n">' + A.icon('keys', 15) + A.num(s.n) + '</span>' : '') + '</a>';
+        return '<a class="portal h-' + r.hue + markRoom(id) + '" href="#/room/' + id + '" data-a="door" data-hue="' + r.hue + '" data-to="room/' + id + '" style="--i:' + i + '"><span class="portal-a">' + (A.portalImg(id) || A.portal(r.hue) + '<span class="portal-o">' + A.art(id === 'quran' ? 'rehal' : r.art, 72) + '</span>') + '</span><span class="portal-t"><b>' + esc(L(r.name)) + '</b><small>' + esc(s.t) + '</small>' + (mark || '<span class="portal-p"><i style="width:' + pct + '%"></i></span>') + '</span>' + (s.n ? '<span class="portal-n">' + A.icon('keys', 15) + A.num(s.n) + '</span>' : '') + '</a>';
       }).join('') + '</div><div class="rm-more"><!--more--></div></div>' + NAVBAR('rooms')
     };
   };
@@ -236,7 +256,7 @@
   }
   A.keyIcon = keyIcon;
   var ROW = 188, UNIT = 74, TOP = 26;
-  A.V.room = function (args) {
+  A.V.room = function (args, route) {
     if (!A.P()) return { redirect: 'home' };
     var r = C.rooms[args[0]]; if (!r || A.stage() === 0) return { redirect: 'home' };
     if (args[0] === 'quran') return A.V.quran ? A.V.quran(args) : { redirect: 'home' };
@@ -279,8 +299,8 @@
     for (var i = 1; i < pts.length; i++) { var c = seg(pts[i - 1], pts[i]); dAll += c; if (i <= Math.max(0, lastDone + (next ? 1 : 0))) dDone += c; }
     return {
       hue: r.hue,
-      html: '<div class="ph rp h-' + r.hue + '">' + (A.portalImg(r.id) ? '<span class="ph-portal">' + A.portalImg(r.id) + '</span>' : '<svg class="girih" viewBox="0 0 100 100">' + A.girih(null, .55) + '</svg>') + '<a class="backp" href="#/rooms">' + A.icon('back', 18) + '<span>' + esc(A.stage() >= 3 ? L(['Subjects', 'المواد']) : T('Rooms')) + '</span></a><h1>' + esc(L(r.name)) + '</h1><p>' + esc(L(r.tag)) + '</p></div>' + (desk && next ? '<div class="t-nx"><div class="t-nx-in"><span class="grow"><small>' + esc(L(['Next lesson', 'الدرس التالي'])) + (hereU && hereU.y !== year ? ' · ' + esc(L(C.yearName(hereU.y))) : '') + '</small><b>' + esc(L(next.title)) + '</b></span><button class="btn pri" data-a="room-open" data-id="' + esc(next.id) + '">' + esc(L(['Start', 'ابدأ'])) + A.icon('next', 18) + '</button></div></div>' : '') + yearBar + '<div class="wrap">' + shelfHtml(r.id) + (list2 ? '<div class="rmap rlist h-' + r.hue + '">' + nodes + '</div></div>' + NAVBAR('rooms') : '<div class="rmap h-' + r.hue + '" style="height:' + y + 'px"><svg class="rmap-line" viewBox="0 0 100 ' + y + '" preserveAspectRatio="none" aria-hidden="true"><path d="' + dAll + '" class="ml-b"/><path d="' + dAll + '" class="ml-t"/>' + (lastDone >= 0 || next ? '<path d="' + dDone + '" class="ml-d"/>' : '') + '</svg>' + nodes + '</div></div>' + NAVBAR('rooms')),
-      mount: function (v) { if (desk) return; var n = $('.mapn.now', v), yb = $('.ryear.on', v); if (yb && yb.scrollIntoView) yb.scrollIntoView({ inline: 'center', block: 'nearest' }); /* the header stays in view unless the child's place really is further down */
+      html: '<div class="ph rp h-' + r.hue + '">' + (A.portalImg(r.id) ? '<span class="ph-portal">' + A.portalImg(r.id) + '</span>' : '<svg class="girih" viewBox="0 0 100 100">' + A.girih(null, .55) + '</svg>') + '<a class="backp" href="#/rooms">' + A.icon('back', 18) + '<span>' + esc(A.stage() >= 3 ? L(['Subjects', 'المواد']) : T('Rooms')) + '</span></a><h1>' + esc(L(r.name)) + '</h1><p>' + esc(L(r.tag)) + '</p></div>' + (next ? '<div class="t-nx"><div class="t-nx-in"><span class="grow"><small>' + esc(L(['Next lesson', 'الدرس التالي'])) + (hereU && hereU.y !== year ? ' · ' + esc(L(C.yearName(hereU.y))) : '') + '</small><b>' + esc(L(next.title)) + '</b></span><button class="btn pri" data-a="room-open" data-id="' + esc(next.id) + '">' + esc(L(['Start', 'ابدأ'])) + A.icon('next', 18) + '</button></div></div>' : '') + yearBar + '<div class="wrap">' + shelfHtml(r.id) + (list2 ? '<div class="rmap rlist h-' + r.hue + '">' + nodes + '</div></div>' + NAVBAR('rooms') : '<div class="rmap h-' + r.hue + '" style="height:' + y + 'px"><svg class="rmap-line" viewBox="0 0 100 ' + y + '" preserveAspectRatio="none" aria-hidden="true"><path d="' + dAll + '" class="ml-b"/><path d="' + dAll + '" class="ml-t"/>' + (lastDone >= 0 || next ? '<path d="' + dDone + '" class="ml-d"/>' : '') + '</svg>' + nodes + '</div></div>' + NAVBAR('rooms')),
+      mount: function (v) { if (desk || (route && route.again)) return; var n = $('.mapn.now', v), yb = $('.ryear.on', v); if (yb && yb.scrollIntoView) yb.scrollIntoView({ inline: 'center', block: 'nearest' }); /* the header stays in view unless the child's place really is further down */
         if (n && n.scrollIntoView) setTimeout(function () { if (n.isConnected && n.getBoundingClientRect().bottom > innerHeight - 100) n.scrollIntoView({ block: 'center' }); }, 30); }
     };
   };
@@ -352,7 +372,7 @@
     }).join('');
     return {
       html: '<div class="ph pg kp"><h1>' + esc(T('My keys')) + '</h1><p>' + esc(T('A key shines while you remember it. When it goes dim, it is time to practise.')) + '</p></div><div class="wrap">' +
-        (any ? ringHtml(ring) : '') + (A.stage() >= 1 ? A.practiceWeek(A.P().id) : '') + (any ? '<div class="kstats">' + [[c.forged, T('Forged'), ['Learned', 'تعلّمه وأظهره'], 1], [c.proven, T('Proven'), ['Remembered after a break', 'ما زال صحيحًا بعد مدة'], 2], [c.deep, T('Deep'), ['Still there two weeks later', 'ثابت بعد أسبوعين'], 3]].map(function (x) { return '<div class="kst"><i class="kst-lv l' + x[3] + '" aria-hidden="true"><em></em><em></em><em></em></i><b>' + A.num(x[0]) + '</b><span>' + esc(x[1]) + '</span><small>' + esc(L(x[2])) + '</small></div>'; }).join('') + '</div>' + '<div class="key-columns">' + lanternsHtml() + '<div>' + groups + '</div></div>' : '<div class="empty kr0">' + ringHtml([]) + '<p>' + esc(T('Finish today’s first lesson to earn your first key.')) + '</p><a class="btn pri" href="#/home">' + esc(T('Go to today')) + '</a></div>') + '</div>' + NAVBAR('keys'),
+        (any ? ringHtml(ring) : '') + (A.stage() >= 1 ? A.practiceWeek(A.P().id) : '') + (any ? '<div class="kstats">' + [[c.forged, T('Forged'), ['Learned', 'تعلّمه وأظهره'], 1], [c.proven, T('Proven'), ['Remembered after a break', 'ما زال صحيحًا بعد مدة'], 2], [c.deep, T('Deep'), ['Still there two weeks later', 'ثابت بعد أسبوعين'], 3]].map(function (x) { return '<div class="kst"><i class="kst-lv l' + x[3] + '" aria-hidden="true"><em></em><em></em><em></em></i><b>' + A.num(x[0]) + '</b><span>' + esc(x[1]) + '</span><small>' + esc(L(x[2])) + '</small></div>'; }).join('') + '</div><!--more-->' + '<div class="key-columns">' + lanternsHtml() + '<div>' + groups + '</div></div>' : '<div class="empty kr0">' + ringHtml([]) + '<p>' + esc(T('Finish today’s first lesson to earn your first key.')) + '</p><a class="btn pri" href="#/home">' + esc(T('Go to today')) + '</a></div>') + '</div>' + NAVBAR('keys'),
       mount: function (view) {
         var fill = function (box, key) {
           var get = rest[box.dataset.keys], grid = $('.keys-grid', box), n = 0; if (!get || box.dataset.full) return; box.dataset.full = 1;

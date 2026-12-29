@@ -171,3 +171,28 @@ test('lab notebooks merge trials, predictions, and strokes without loss in eithe
     assert.ok(n.s.includes('S2') && n.altS.includes('S1'));
   }
 });
+
+test('reading, bookmarks and pace merge independently, including undo', () => {
+  const a = family({ reading: { pages: { 1: { on: true, t: 10 } }, marks: { 8: { on: true, t: 9 } }, pace: { goal: 2, t: 12 } } });
+  const b = family({ reading: { pages: { 1: { on: false, t: 11 }, 604: { on: true, t: 8 } }, marks: { 8: { on: false, t: 13 } }, place: { p: 604, t: 10 } } });
+  for (const result of [join(a,b),join(b,a)]) {
+    const r = result.data.learner.reading;
+    assert.equal(r.pages[1].on, false);
+    assert.equal(r.pages[604].on, true);
+    assert.equal(r.marks[8].on, false);
+    assert.equal(r.pace.goal, 2);
+    assert.equal(r.place.p, 604);
+  }
+});
+
+test('reading plan, adult observations and guided practice reconcile per learner', () => {
+  const a=family({reading:{plan:{minutes:10,t:5},drills:{'2:255':{span:3,t:8}},hearing:{'12-abc':{issue:1,t:12}}}});
+  const b=family({reading:{plan:{minutes:20,t:7},drills:{'2:255':{span:1,t:9}},routine:{wake:{on:true,t:11}},hearing:{'13-def':{issue:2,t:13}}}});
+  for(const result of [join(a,b),join(b,a)]){
+    const r=result.data.learner.reading;
+    assert.equal(r.plan.minutes,20);
+    assert.equal(r.drills['2:255'].span,1);
+    assert.equal(r.routine.wake.on,true);
+    assert.equal(Object.keys(r.hearing).length,2);
+  }
+});

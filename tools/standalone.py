@@ -16,10 +16,13 @@ js = js.replace("window.MIFTAH_PACK='lessons.js';", "window.MIFTAH_PACK='inline'
 css = re.sub(r'url\((fonts/[^)]+\.woff2)\)', lambda m: 'url(data:font/woff2;base64,%s)' % b64(m.group(1)), css)
 # every shipped image, by the path the app asks for (A.asset)
 assets = {}
+for rel in (['quran/p%d.woff2' % p for p in range(1, 605)] +
+            ['fonts/mushaf-' + f + '.woff2' for f in ('art', 'head', 'num')]):
+    assets[rel] = 'data:font/woff2;base64,' + b64(rel)
 for root, _, files in os.walk(os.path.join(SRC, 'img')):
     for f in files:
         full = os.path.join(root, f); rel = os.path.relpath(full, SRC).replace(os.sep, '/')
-        assets[rel] = 'data:image/%s;base64,%s' % (f.rsplit('.', 1)[1], b64(rel))
+        assets[rel] = 'data:image/%s;base64,%s' % (('svg+xml' if f.endswith('.svg') else f.rsplit('.', 1)[1]), b64(rel))
 icon = 'data:image/svg+xml;base64,' + b64('icon.svg')
 
 csp = ("default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; font-src data:; "
