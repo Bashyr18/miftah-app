@@ -138,14 +138,14 @@
     var doneN = pl.stops.filter(function (s) { return s.done; }).length, left = Plan.left();
     var teeth = pl.stops.map(function (s, i) { return '<i class="' + (s.done ? 'full' : i === nx ? 'now' : '') + '"></i>'; }).join('');
     var prog = pl.stops.length ? '<div class="dayprog"><div class="dayteeth" role="progressbar" aria-label="' + esc(T('Today’s path')) + '" aria-valuemin="0" aria-valuemax="' + pl.stops.length + '" aria-valuenow="' + doneN + '">' + (window.Chart ? Chart.path(pl.stops.map(function (s) { return !!s.done; }), nx) : teeth) + '</div><small>' + A.num(doneN) + ' / ' + A.num(pl.stops.length) + (left > 0 ? ' · ' + esc(T('About')) + ' ' + minutes(left) + ' ' + esc(T('left')) : '') + '</small></div>' : '';
-    /* the one thing to do now, and the door it is behind: ajar while there is something to go to, closed when the day is done */
-    var hero = '', hue = 'gold', ajar = 0, NX = A.icon('next', 22).replace('class="ic"', 'class="ic ic-flip"');
+    /* Keep the lesson action separate from the courtyard artwork. */
+    var hero = '', hue = 'gold', NX = A.icon('next', 22).replace('class="ic"', 'class="ic ic-flip"');
     var now = function (small, title, sub, art, btn) { return '<div class="hs-now">' + (st <= 1 ? '<span class="hs-art">' + A.art(art, 72) + '</span>' : '') + '<small>' + small + '</small><h2>' + esc(L(title)) + '</h2>' + (sub ? '<p>' + esc(L(sub)) + '</p>' : '') + btn + '</div>'; };
     if (resSk) {
-      var rr = C.rooms[resSk.room]; hue = rr.hue; ajar = .16;
+      var rr = C.rooms[resSk.room]; hue = rr.hue;
       hero = now(esc(T('Carry on where you stopped')), resSk.title, rr.name, resSk.art || rr.art, '<button class="btn hs-go" data-a="go-resume">' + esc(T('Carry on')) + NX + '</button>');
     } else if (nx >= 0) {
-      var inf = stopInfo(pl.stops[nx]); hue = inf.hue; ajar = .13;
+      var inf = stopInfo(pl.stops[nx]); hue = inf.hue;
       hero = now(esc(T(doneN ? 'Next' : 'First today')) + ' · ' + esc(T('About')) + ' ' + minutes(Plan.est(pl.stops[nx], st)), inf.title, inf.sub, inf.art, '<button class="btn hs-go" data-a="go-stop" data-i="' + nx + '">' + esc(T('Open the door')) + NX + '</button>');
     } else {
       var more = pl.stops.length && st > 0 && !Plan.over() && Plan.moreDoor();
@@ -158,17 +158,17 @@
       var inf = stopInfo(s), pic = A.stopPic(s), cls = s.done ? 'done' : i === nx ? 'now' : 'later';
       return '<button class="pstop ' + cls + ' h-' + inf.hue + '" style="--i:' + i + '" data-a="go-stop" data-i="' + i + '"><span class="pmed' + (pic ? ' pic' : '') + '">' + (pic || A.art(inf.art, 38)) + (s.done ? '<span class="pdone">' + A.icon('check', 14) + '</span>' : '') + '</span><span class="ptxt"><b>' + esc(L(inf.title)) + '</b><small>' + esc(s.done && s.later ? T('Saved for another day') : L(inf.sub)) + '</small></span>' + (s.done ? '' : '<span class="pmin">' + minutes(Plan.est(s, st)) + '</span>') + '</button>';
     }).join('');
-    var door = null;
+    var stopSky = null;
     return {
       cls: 'court', darkBars: true,
-      html: '<div class="house home-' + A.stage(p) + '"><section class="hs-door h-' + hue + '" data-door aria-label="' + esc(T('Today')) + '"><div class="hs-d"></div><div class="hs-top"><div class="hello"><small>' + esc(T('As-salāmu ʿalaykum')) + '</small><h1>' + esc(p.name) + '</h1><small class="dates">' + Voice.dateLine(true) + '</small></div><div class="topbtns">' + A.dn(1) + '<a class="tbtn avatar h-' + (p.hue || 'gold') + '" href="#/who" aria-label="' + esc(T('Change child')) + '" style="--a:var(--h2)">' + esc(p.name.charAt(0).toUpperCase()) + '</a><a class="tbtn" href="#/parent" aria-label="' + esc(T('Parents')) + '">' + A.icon('gear', 22) + (waiting ? '<i class="tdot"></i>' : '') + '</a></div></div>' + hero + '</section>' +
-        '<div class="pathbox"><div class="home-a"><span class="upd-slot hello-up">' + (window.Upd ? Upd.chip() : '') + '</span>' + off + promH + '</div><div class="home-b"><div class="sec-h"><h2>' + esc(T('Today’s path')) + '</h2>' + (Plan.round() > 1 ? '<span class="round-t">' + esc(L(['Round ' + Plan.round(), 'الجولة ' + A.num(Plan.round())])) + '</span>' : '') + '</div>' + prog + '<div class="path">' + stops + '</div>' + (window.Book && Book.door ? Book.door() : '') + (A.ideas ? A.ideas() : '') + '</div></div></div>' + NAVBAR('home'),
+      html: '<div class="house courtyard home-' + A.stage(p) + '"><section class="hs-door h-' + hue + '" data-door aria-label="' + esc(T('Today')) + '"><div class="court-scene" aria-hidden="true"></div><div class="hs-top"><div class="hello"><small>' + esc(T('As-salāmu ʿalaykum')) + '</small><h1>' + esc(p.name) + '</h1><small class="dates">' + Voice.dateLine(true) + '</small></div><div class="topbtns">' + A.dn(1) + '<a class="tbtn avatar h-' + (p.hue || 'gold') + '" href="#/who" aria-label="' + esc(T('Change child')) + '" style="--a:var(--h2)">' + esc(p.name.charAt(0).toUpperCase()) + '</a><a class="tbtn" href="#/parent" aria-label="' + esc(T('Parents')) + '">' + A.icon('gear', 22) + (waiting ? '<i class="tdot"></i>' : '') + '</a></div></div></section>' +
+        '<div class="pathbox"><div class="court-next h-' + hue + '" data-door>' + hero + '</div><div class="home-a"><span class="upd-slot hello-up">' + (window.Upd ? Upd.chip() : '') + '</span>' + off + promH + '</div><div class="home-b"><div class="sec-h"><h2>' + esc(T('Today’s path')) + '</h2>' + (Plan.round() > 1 ? '<span class="round-t">' + esc(L(['Round ' + Plan.round(), 'الجولة ' + A.num(Plan.round())])) + '</span>' : '') + '</div>' + prog + '<div class="path">' + stops + '</div>' + (window.Book && Book.door ? Book.door() : '') + (A.ideas ? A.ideas() : '') + '</div></div></div>' + NAVBAR('home'),
       mount: function (v) {
-        var box = $('.hs-door', v); if (!box) return; door = Door.still($('.hs-d', v), { hue: hue, open: ajar }); $('.hs-d', v).onclick = function () { var b = $('.hs-go', box); if (b) b.click(); };
+        var box = $('.hs-door', v); if (!box) return; var scene = $('.court-scene', v); stopSky = A.Sky.mount(scene); scene.onclick = function () { var b = $('.hs-go', v); if (b) b.click(); };
         var past = false; onScr = function () { var now = box.getBoundingClientRect().bottom < 80; if (now !== past) { past = now; var vw = v; if (vw) vw.classList.toggle('past', now); A.N.call('setSystemBars', now && document.documentElement.dataset.theme === 'light'); } };
         window.addEventListener('scroll', onScr, { passive: true });
       },
-      unmount: function () { if (door) door.off(); if (onScr) window.removeEventListener('scroll', onScr); },
+      unmount: function () { if (stopSky) stopSky(); if (onScr) window.removeEventListener('scroll', onScr); },
       resume: function () { A.rerender(); }
     };
   };

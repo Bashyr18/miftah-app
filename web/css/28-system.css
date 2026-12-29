@@ -1471,3 +1471,41 @@ html.is-desk body:not(.rail-mini) #rail .rl-foot .rl-tool { padding: 0 5px; gap:
   }
   #app .sheet-preview.ready + .sheet-mini { display:none; }
 }
+
+/* Today uses the original courtyard. The room transition still opens the door. */
+.court-scene{position:absolute;inset:0;overflow:hidden;background:#153958}
+#app .house.courtyard{display:block}
+#app .view .house.courtyard .hs-door{position:relative;min-height:0;height:clamp(265px,80vw,390px);top:auto}
+.courtyard .court-scene{cursor:pointer}
+#app .view .house.courtyard .hs-top{padding:calc(14px + var(--sat)) var(--g) 50px;margin:0;background:linear-gradient(#061932b8,transparent);text-shadow:0 1px 4px #102337}
+#app .house.courtyard .hello :is(h1,small){text-shadow:0 1px 4px #102337;color:white!important}
+#app .house.courtyard .pathbox{position:relative;margin-top:-18px;padding-top:16px;border-radius:22px 22px 0 0;background:var(--bg)}
+.court-next{max-width:640px;margin:0 auto 20px;width:100%;min-width:0}
+#app .view .house.courtyard .court-next .hs-now{display:grid;grid-template-columns:minmax(0,1fr);padding:18px;gap:3px 14px;border-radius:20px;background:linear-gradient(120deg,#134a4c,#092f37);color:#fff;box-shadow:0 6px 16px #032c361a}
+#app .view .house.courtyard .court-next .hs-now:has(.hs-art){grid-template-columns:auto minmax(0,1fr)}
+#app .view .house.courtyard .court-next .hs-now>*{grid-column:-2;justify-self:start;min-width:0;overflow-wrap:anywhere}
+#app .view .house.courtyard .court-next .hs-now .hs-art{grid-column:1;grid-row:1/4;width:66px;height:76px;margin:0;border-radius:16px}
+#app .court-next .hs-art .art{width:60px;height:60px}
+#app .view .house.courtyard .court-next .hs-now h2{font-size:clamp(22px,5.6vw,30px);color:#fff}
+#app .view .house.courtyard .court-next .hs-now :is(.btn,.again-r){grid-column:1/-1;width:100%;min-width:0;margin-top:10px}
+#app .view .house.courtyard .court-next .hs-now .hs-go{background:linear-gradient(105deg,#ffedba,#efc36e);color:#302109}
+#app .view .house.courtyard .court-next .hs-now .hs-go:focus-visible{outline-offset:4px}
+#app .t-door:after{background:linear-gradient(#061932bd,transparent 40%,#031f2bef 83%)}
+@media(min-width:840px){
+  #app .view .house.courtyard .hs-door{height:clamp(215px,26vw,340px)}
+  #app .house.courtyard .pathbox{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:20px;align-items:start}
+  #app .courtyard .home-a{grid-column:1/-1;grid-row:1}
+  #app .courtyard .home-b{width:100%}
+}
+@media(min-width:1100px){
+  html.is-desk body.has-rail #app .house.courtyard .pathbox{grid-template-columns:minmax(0,1fr) minmax(0,1.1fr) minmax(220px,.85fr)}
+}
+
+html.is-desk body.has-rail #app .view .house.courtyard .hs-door{min-height:0;height:clamp(210px,27vh,320px)}
+html.is-desk body.has-rail #app .view .house.courtyard .hs-top{padding-inline:32px;background:linear-gradient(#061932b8,transparent)}
+html.is-desk body.has-rail #app .view .house.courtyard .pathbox{gap:20px;padding-top:20px}
+html.is-desk body.has-rail #app .view .house.courtyard .hs-now{background:linear-gradient(120deg,#134a4c,#092f37);padding:20px}
+html.is-desk body.has-rail #app .view .house.courtyard .hs-now h2{font-size:clamp(23px,2vw,32px)}
+html.is-desk body.has-rail #app .courtyard .dk-hx{min-width:0;grid-template-columns:minmax(0,1fr)}
+html.is-desk body.has-rail #app .courtyard .dk-q-f{flex-wrap:wrap;white-space:normal}
+#app .view .t-door:after{background:linear-gradient(#061932bd,rgba(3,25,40,.34) 27%,#031f2bd9 52%,#031f2bfa)}

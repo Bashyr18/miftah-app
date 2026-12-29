@@ -37,7 +37,7 @@
   var baseHome = A.V.home;
   A.V.home = function (a, r) {
     if (!isTeen()) return baseHome(a, r);
-    var p = A.P(), d = A.D(), pl = Plan.today(), nx = Plan.nextStop(), res = A.resumeOf(), sk = res && C.skill(res.skill), go = A.icon('next', 20), onScr = null;
+    var p = A.P(), d = A.D(), pl = Plan.today(), nx = Plan.nextStop(), res = A.resumeOf(), sk = res && C.skill(res.skill), go = A.icon('next', 20), onScr = null, stopSky = null;
     var exam = (p.exams || []).filter(function (e) { return daysTo(e.date) >= 0; }).sort(function (x, y) { return x.date < y.date ? -1 : 1; })[0];
     var due = fading().length, cards = flashDue().length, doneN = pl.stops.filter(function (s) { return s.done; }).length, left = Math.round(Plan.left());
     /* the one thing to do now: a lesson left half way, or the next stop of the day */
@@ -59,18 +59,18 @@
     var dayPath = Chart && pl.stops.length ? Chart.path(pl.stops.map(function (s) { return !!s.done; }), nx, { cls: 't-day-ch' }) : '';
     return {
       darkBars: true, cls: 't-day home-teen',
-      html: '<header class="th t-door"><i class="t-door-p" aria-hidden="true" style="background-image:url(\'' + (window.Door ? Door.url(innerWidth < 600 ? 's' : '') : '') + '\')"></i><div class="t-door-in"><div class="t-top"><div class="grow"><small>' + esc(L(['As-salāmu ʿalaykum', 'السلام عليكم'])) + '</small><h1><bdi>' + esc(p.name) + '</bdi></h1><p class="dates">' + Voice.dateLine(innerWidth < 600) + '</p></div><div class="t-top-b">' + A.dn(1) + whoBtn + '<a class="tbtn" href="#/parent" aria-label="' + esc(L(['Parents', 'الوالدان'])) + '">' + A.icon('gear', 22) + '</a></div></div>' + examBar + now + '</div></header>' +
+      html: '<header class="th t-door"><div class="court-scene" aria-hidden="true"></div><div class="t-door-in"><div class="t-top"><div class="grow"><small>' + esc(L(['As-salāmu ʿalaykum', 'السلام عليكم'])) + '</small><h1><bdi>' + esc(p.name) + '</bdi></h1><p class="dates">' + Voice.dateLine(innerWidth < 600) + '</p></div><div class="t-top-b">' + A.dn(1) + whoBtn + '<a class="tbtn" href="#/parent" aria-label="' + esc(L(['Parents', 'الوالدان'])) + '">' + A.icon('gear', 22) + '</a></div></div>' + examBar + now + '</div></header>' +
         '<div class="tw t-home"><span class="upd-slot">' + (window.Upd ? Upd.chip() : '') + '</span>' + (Flow.inSchoolBreak() ? '<p class="t-note">' + esc(L(['School break today', 'اليوم عطلة دراسية'])) + '</p>' : '') + '<div class="home-a"></div>' +
         '<div class="t-cols' + (glance ? '' : ' plain') + '">' + (glance ? '<div class="t-glance">' + glance + '</div>' : '') +
         '<section class="dk-main t-main"><div class="t-h"><h2>' + esc(L(['Today’s plan', 'خطة اليوم'])) + '</h2>' + (pl.stops.length ? '<small>' + esc(L([doneN + ' of ' + pl.stops.length + ' done', 'أُنجز ' + N(doneN) + ' من ' + N(pl.stops.length)])) + (left ? ' · ' + esc(L(['about ' + left + ' min left', 'بقي نحو ' + N(left) + ' د'])) : '') + '</small>' : '') + '</div>' + dayPath +
         '<div class="tl t-plan">' + (rows || '<p class="t-none">' + esc(L(['Nothing is planned for today.', 'لا شيء مخطّط لهذا اليوم.'])) + '</p>') + '</div></section>' +
         '<aside class="dk-side t-side"><a class="t-goal" href="#/study"><small>' + esc(L(['This week’s goal', 'هدف هذا الأسبوع'])) + '</small><b dir="auto">' + esc(goal || L(['Set a goal', 'حدد هدفًا'])) + '</b>' + A.icon('next', 18) + '</a>' + (window.Book && Book.door ? Book.door() : '') + (A.ideas ? A.ideas() : '') + '</aside></div></div>' + nav('home'),
       mount: function (v) {
-        var box = $('.t-door', v), past = false; if (!box) return;
+        var box = $('.t-door', v), past = false; if (!box) return; stopSky = A.Sky.mount($('.court-scene', box));
         onScr = function () { var over = box.getBoundingClientRect().bottom < 60; if (over !== past) { past = over; A.N.call('setSystemBars', over && document.documentElement.dataset.theme === 'light'); } };
         window.addEventListener('scroll', onScr, { passive: true });
       },
-      unmount: function () { if (onScr) window.removeEventListener('scroll', onScr); },
+      unmount: function () { if (stopSky) stopSky(); if (onScr) window.removeEventListener('scroll', onScr); },
       resume: function () { A.rerender(); }
     };
   };
