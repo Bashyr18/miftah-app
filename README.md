@@ -316,3 +316,12 @@ Miftāḥ is free and will stay free. If it has been of benefit to your family, 
 ## Licence
 
 The code is MIT licensed: see [LICENSE](LICENSE). Content comes from the sources listed in [CONTENT.md](CONTENT.md), each on its own terms.
+
+### Contributor checks before release
+
+Use human author and co-author identities. Claude may assist without receiving Git credit.
+Enable this checkout's commit and push checks with `git config --local core.hooksPath .githooks`
+(after integrating any existing custom hooks). CI scans the complete commit history.
+Before creating a GitHub release, run `python -I tools/check_attribution.py --release`
+on the release commit and confirm the GitHub checks passed. This also checks the live
+GitHub contributor list and runs automatically before signing the update manifest.

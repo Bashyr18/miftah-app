@@ -12,7 +12,10 @@ from pathlib import Path
 from cryptography.hazmat.primitives import hashes, serialization
 from cryptography.hazmat.primitives.asymmetric import ec
 
+import subprocess, sys
+
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+subprocess.run([sys.executable, '-I', 'tools/check_attribution.py', '--release'], cwd=ROOT, check=True)
 DIST = os.path.join(ROOT, 'dist')
 REL = 'https://github.com/Bashyr18/miftah-app/releases/latest/download/'
 

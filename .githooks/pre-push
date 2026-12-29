@@ -1,0 +1,2 @@
+#!/bin/sh
+exec python -I tools/check_attribution.py --push

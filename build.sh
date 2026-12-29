@@ -13,6 +13,9 @@ set -euo pipefail
 export PYTHONUTF8=1
 cd "$(dirname "$0")"
 ROOT="$PWD"
+if [[ "${FINAL:-0}" == 1 ]]; then
+  python -I tools/check_attribution.py
+fi
 
 # ---- the app ----
 APP="${APP:-Miftah}"          # dist/<APP>.apk, .aab, .html
